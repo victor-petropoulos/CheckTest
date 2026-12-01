@@ -1,0 +1,44 @@
+{
+  "class": "nested-describe",
+  "discriminator": "nested-describe-self-map",
+  "cliArgs": {
+    "flags": [
+      "--test",
+      "tests/fixtures/ea1-adversarial/nested-describe/sample.test.ts",
+      "--type",
+      "UNIT",
+      "--rule",
+      "CT-COV-001",
+      "--per-test-run",
+      "--per-declaration-coverage",
+      "--source-revision",
+      "live-head"
+    ]
+  },
+  "expectedSummary": {
+    "indeterminate": 2
+  },
+  "expectedEvidence": {
+    "value": null,
+    "availability": "UNKNOWN",
+    "coverageStatus": "UNAVAILABLE",
+    "evidenceStrength": "UNKNOWN"
+  },
+  "reasonContains": [
+    "run-scoped file-level coverage, not per-test-causal"
+  ],
+  "expectedPerDeclaration": [
+    {
+      "declIndexOrLine": 3,
+      "availability": "UNKNOWN",
+      "value": null,
+      "reasonContains": "run-scoped file-level coverage"
+    },
+    {
+      "declIndexOrLine": 7,
+      "availability": "UNKNOWN",
+      "value": null,
+      "reasonContains": "run-scoped file-level coverage"
+    }
+  ]
+}

@@ -14,7 +14,7 @@ Authored at ~/.config/opencode/skills/using-checktest/SKILL.md.
 
 # Using CheckTest
 
-Baseline for every command and output shown here: verified live at commit `0dde2a1` on 2026-11-24. Consult `checktest --help`, `checktest doctor --json`, and `checktest explain --rule <id>` for anything that may have changed since. Detailed command inventory and worked scenarios: [command reference](references/command-reference.md) and [examples](references/examples.md).
+Baseline for every command and output shown here: verified live at commit `0387d73` (v1.15.3) on 2026-11-26. Consult `checktest --help`, `checktest doctor --json`, and `checktest explain --rule <id>` for anything that may have changed since. Detailed command inventory and worked scenarios: [command reference](references/command-reference.md) and [examples](references/examples.md).
 
 ## What it is
 
@@ -79,7 +79,7 @@ After such a change, rerun the affected conformance and regression coverage and 
    - `--all-rules` evaluates every ACTIVE registered rule in one run (DRAFT rules stay excluded unless also named via `--rule`).
    - `--provenance <path>` writes a provenance manifest sidecar (input sha256, adapter, decidedBy, rules, external evidence, exit code) for re-derivation. Manifest is metadata, not report output.
 7. Supply `--type` only when the test type is known from reliable context (`UNIT`, `COMPONENT`, `INTEGRATION`, `CONTRACT`, `E2E`). Do not infer it from a filename; the default is `UNKNOWN`.
-8. When a rule needs external evidence, attach it with `--coverage-report`, `--coverage-map`, `--per-test-run`, `--source-revision`, `--mutation-report`, or `--mutation-source-revision`, and confirm the declared revision matches the current state. Never reuse stale evidence as current proof. Mutation evidence is file-level only; never claim per-test attribution for it.
+8. When a rule needs external evidence, attach it with `--coverage-report`, `--coverage-map`, `--per-test-run`, `--source-revision`, `--mutation-report`, `--mutation-source-revision`, or `--per-declaration-coverage`, and confirm the declared revision matches the current state. Never reuse stale evidence as current proof. Mutation evidence is file-level only; never claim per-test attribution for it. `--per-declaration-coverage` is opt-in, default off; it has effect only together with `--coverage-report`; Tier 1 numeric per-declaration `line_coverage` applies only under strict preconditions (attestation + declared revision + self-coverage + single declaration); Tier 2/3 availability is UNKNOWN (no numeric value — UNKNOWN ⇒ no value); it is not per-test causality proof.
 9. Execute, capture the report (JSON is the default; `--format sarif` emits SARIF 2.1.0; `check` has no `--json` flag), and record the exit code and stderr.
 10. Verify completion before interpreting anything: the process ended, the intended adapter ran (`adapter`, `decidedBy`), the report parses, and `analysisStatus`, `evaluationStatus`, and `completeness` are inspected. A failed command, missing report, or partial analysis is not a successful evaluation.
 11. Read the individual results and evidence, inspect the source at the reported `location`, and decide independently whether any change is warranted.

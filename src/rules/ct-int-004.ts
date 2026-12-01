@@ -58,6 +58,7 @@ export const CT_INT_004: RuleMetadata = {
   evaluation: { metric: 'assertion_count', pass_at_least: 0, fail_at_most: -1 },
   severity: 'info',
   status: RuleStatus.ACTIVE,
+  version: '1.0',
   local_decision: (context) => {
     const record = context.record ?? context;
     const unclassified = record.unclassified_constructs;

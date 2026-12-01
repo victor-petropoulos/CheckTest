@@ -28,6 +28,7 @@ export const CT_COV_001: RuleMetadata = {
   thresholds_inert: true,
   severity: 'warning',
   status: RuleStatus.ACTIVE,
+  version: '1.0',
   rationale:
     'When coverage is mapped from a test file to a production file, CT-COV-001 reports whether that production file was exercised (any covered line). It does not claim a specific test body executed: per-declaration attribution is not supported for ordinary mapped coverage, but a report produced by a run scoped to that test file (--per-test-run) with an explicit --coverage-map and a KNOWN + COMPLETE mapped target yields numeric per-declaration verdicts carrying the file-level claim.',
   limitations:

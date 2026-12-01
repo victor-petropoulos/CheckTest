@@ -1,0 +1,10 @@
+{
+  "tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts": {
+    "path": "tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts",
+    "statementMap": {
+      "0": { "start": { "line": 5, "column": 0 }, "end": { "line": 5, "column": 30 } },
+      "1": { "start": { "line": 8, "column": 0 }, "end": { "line": 8, "column": 30 } }
+    },
+    "s": { "0": 1, "1": 0 }
+  }
+}

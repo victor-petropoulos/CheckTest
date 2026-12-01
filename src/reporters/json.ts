@@ -29,6 +29,8 @@
  * serializes byte-identically.
  */
 
+import { createHash } from 'crypto';
+import { relative } from 'path';
 import { AnalysisOutput, Completeness, TestScopeResult } from '../core/analysis';
 import { evaluationScopes } from './common';
 import { EvidenceConflict, EvidenceLocation, EvidenceRecord } from '../core/evidence';
@@ -148,6 +150,7 @@ function serializeFinding(
   setIfPresent(json, 'limitations', finding.limitations);
   setIfPresent(json, 'docsUrl', finding.docsUrl);
   setIfPresent(json, 'evidenceStrength', finding.evidenceStrength);
+  setIfPresent(json, 'ruleVersion', finding.ruleVersion);
   // 6.2: provenance/availability derived from the evidence record the finding
   // references (finding.evidence types + the scope's evidence map). Absent →
   // omitted, never fabricated.
@@ -277,13 +280,41 @@ export interface RuleReport {
   summary: Json;
 }
 
+/**
+ * EA-3 run identity (decision record jev/record/checktest-p2-ea3-field-run-identity-2026-11-27.md).
+ * Deterministic composite over the DECLARED inputs only: canonical JSON with
+ * sorted scope file paths, sorted selected rule ids and the source revision
+ * when supplied. No clock, no randomness.
+ */
+export function runIdentity(
+  files: readonly string[],
+  rules: readonly string[],
+  sourceRevision: string | undefined,
+): { id: string; revPinned: boolean } {
+  // Machine-portable canonicalization: scope paths are relativized to cwd —
+  // the same normalization the reporter applies to rendered paths
+  // (`tests/fixtures/...` in goldens, not `/Users/...`), so the id reproduces
+  // on CI where absolute checkout paths differ. Same invocation shape =>
+  // same id on every machine; the id claims no path-portability beyond cwd.
+  const canonical = JSON.stringify({
+    files: [...new Set(files.map((f) => relative(process.cwd(), f)))].sort(),
+    rules: [...new Set(rules)].sort(),
+    ...(sourceRevision !== undefined ? { source_revision: sourceRevision } : {}),
+  });
+  return {
+    id: `run:${createHash('sha256').update(canonical).digest('hex').slice(0, 16)}`,
+    revPinned: sourceRevision !== undefined,
+  };
+}
+
 export function toJson(
   analysis: AnalysisOutput,
   evaluation: EvaluationResult,
   evaluations: readonly TestEvaluation[] = [],
   rules?: RuleReport[],
+  ruleIds?: readonly string[],
 ): string {
-  // ponytail: one shape of scope list — the per-test set when the envelope
+  // shortcut: one shape of scope list — the per-test set when the envelope
   // SUPPLIED one, otherwise the single subject-level entry a legacy caller means.
   //
   // WP1.1 — ABSENT is not EMPTY. A legacy envelope with no `tests` field keeps
@@ -305,6 +336,15 @@ export function toJson(
   // ABSENT is not EMPTY here either — this loop only decides WHICH declarations
   // get a record, never whether a scope exists that had none.
   const tests = analysis.tests === undefined ? [] : analysis.tests;
+
+  // EA-3: identity over the declared, evaluated inputs. `rules` is the multi-rule
+  // report; `ruleIds` is the single-rule path (CLI passes the evaluated rule id).
+  const identity = runIdentity(
+    [analysis.subject.file, ...tests.map((scope) => scope.test.id.split('#', 1)[0])],
+    rules !== undefined && rules.length > 0 ? rules.map((r) => r.rule) : (ruleIds ?? []),
+    analysis.evidence.coverage?.source_revision,
+  );
+
   const testResults = tests.flatMap((scope, index) => {
     const perTest = index < evaluations.length ? evaluations[index] : undefined;
     // Only a scope the engine actually evaluated per TEST is reported. The
@@ -357,6 +397,11 @@ export function toJson(
     // keys above sees unchanged bytes. The two optional dispatch keys sit
     // inside that block, between `schemaVersion` and the per-test keys.
     schemaVersion: REPORT_SCHEMA_VERSION,
+    // EA-3: deterministic run identity. Additive key, ALWAYS present on every
+    // JSON report path through toJson (reviewer A1: 'optional' would be a
+    // misnomer); tolerated by consumers via the schema's ignore-unknown-keys
+    // contract (schemas/checktest-report.schema.json additionalProperties).
+    run_identity: identity,
     // ADR-035: the dispatch decision travels with the envelope. Both keys are
     // OPTIONAL and additive — present only when the analysis carries them — and
     // they sit between `schemaVersion` and the per-test keys, so a consumer

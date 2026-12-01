@@ -123,3 +123,23 @@ describe('reporting contract schema — tolerance and required keys', () => {
     expect(validateReport(report)).toBe(false);
   });
 });
+
+describe('reporting contract schema — manifestFramework (DR-1)', () => {
+  it('lists manifestFramework as an optional testSubject property', () => {
+    const ts = (SCHEMA as { $defs: { testSubject: { properties: Record<string, unknown>; required: string[] } } }).$defs
+      .testSubject;
+    expect(Object.prototype.hasOwnProperty.call(ts.properties, 'manifestFramework')).toBe(true);
+    expect(ts.required).not.toContain('manifestFramework');
+  });
+
+  it('accepts a subject carrying manifestFramework', () => {
+    const report = JSON.parse(JSON.stringify(readJson(join(FIXTURES, 'case-24.json')))) as Record<string, unknown>;
+    (report.test as Record<string, unknown>).manifestFramework = 'jest';
+    expectValid(validateReport, report);
+  });
+
+  it('accepts a subject omitting manifestFramework', () => {
+    const report = readJson(join(FIXTURES, 'case-24.json'));
+    expectValid(validateReport, report);
+  });
+});

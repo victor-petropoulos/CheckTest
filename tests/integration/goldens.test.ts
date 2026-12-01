@@ -108,7 +108,7 @@ const GOLDENS: readonly Golden[] = [
 // file. Building unconditionally spawns a second tsc alongside jest's own
 // compiler under --coverage; that spike once segfaulted the worker, and on the
 // common already-built path it is pure waste.
-// ponytail: freshness check beats an unconditional build in a test's beforeAll.
+// shortcut: freshness check beats an unconditional build in a test's beforeAll.
 function newestMtime(dir: string): number {
   let newest = 0;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

@@ -1,0 +1,31 @@
+{
+  "class": "stale-contradictory",
+  "discriminator": "stale-contradictory-freshness-mismatch",
+  "cliArgs": {
+    "flags": [
+      "--test",
+      "tests/fixtures/ea1-adversarial/stale-contradictory/sample.test.ts",
+      "--type",
+      "UNIT",
+      "--rule",
+      "CT-COV-001",
+      "--per-test-run",
+      "--per-declaration-coverage",
+      "--source-revision",
+      "deadbeef"
+    ]
+  },
+  "expectedSummary": {
+    "indeterminate": 1
+  },
+  "expectedEvidence": {
+    "value": null,
+    "availability": "UNKNOWN",
+    "coverageStatus": "UNKNOWN",
+    "evidenceStrength": "UNKNOWN"
+  },
+  "reasonContains": [
+    "source revision mismatch"
+  ],
+  "expectedPerDeclaration": null
+}

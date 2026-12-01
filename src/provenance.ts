@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { runIdentity } from './reporters/json';
+
 export type DecidedBy = 'flag' | 'manifest' | 'extension' | 'unsupported';
 
 export interface ProvenanceManifest {
@@ -19,6 +21,35 @@ export interface ProvenanceManifest {
   };
   exit_code: number;
   report_file: string | null;
+  run_identity: { id: string; revPinned: boolean };
+  config?: ProvenanceConfig;
+}
+
+/** Parsed CLI/config values fed to `buildProvenanceManifest`; absent means defaulted. */
+export interface ProvenanceConfigInput {
+  type?: string;
+  format?: string;
+  ruleExplicit?: boolean;
+  adapter?: string;
+  coverageMap?: string[];
+  perTestRun?: boolean;
+  perDeclarationCoverage?: boolean;
+  sourceRevision?: string;
+  configSourceRevision?: string;
+  configPath?: string;
+}
+
+/** Explicit-provided knobs only. Absent key = CLI default; config overrides are not dumped. */
+export interface ProvenanceConfig {
+  type?: string;
+  format?: string;
+  rules_explicit?: boolean;
+  adapter_requested?: string;
+  coverage_map?: string[];
+  per_test_run?: boolean;
+  per_declaration_coverage?: boolean;
+  config_path?: string;
+  config_source_revision?: string;
 }
 
 export interface BuildProvenanceOptions {
@@ -31,9 +62,12 @@ export interface BuildProvenanceOptions {
   mutationReportPath?: string;
   coverageSourceRevision?: string;
   mutationSourceRevision?: string;
+  /** Exact wire revision from the serialized analysis. `null` = wire had none. */
+  runIdentityRevision?: string | null;
   exitCode: number;
   reportFilePath?: string | null;
   command?: string;
+  config?: ProvenanceConfigInput;
 }
 
 export function hashFile(path: string): string {
@@ -52,6 +86,26 @@ function readVersion(): string {
     }
   }
   throw new Error('checktest: could not locate package.json to read version');
+}
+
+/** CLI defaults live in parseArgs (src/cli.ts); skip them so capture is explicit-only. */
+function buildConfigCapture(input: ProvenanceConfigInput | undefined): ProvenanceConfig | undefined {
+  if (input === undefined) return undefined;
+  const capture: ProvenanceConfig = {
+    ...(input.type !== undefined && input.type !== 'UNKNOWN' ? { type: input.type } : {}),
+    ...(input.format !== undefined && input.format !== 'json' ? { format: input.format } : {}),
+    ...(input.ruleExplicit === true ? { rules_explicit: true } : {}),
+    ...(input.adapter !== undefined ? { adapter_requested: input.adapter } : {}),
+    ...(input.coverageMap !== undefined && input.coverageMap.length > 0 ? { coverage_map: input.coverageMap } : {}),
+    ...(input.perTestRun === true ? { per_test_run: true } : {}),
+    ...(input.perDeclarationCoverage === true ? { per_declaration_coverage: true } : {}),
+    ...(input.configPath !== undefined ? { config_path: input.configPath } : {}),
+    // Flag revision is already in external_evidence; record config fallback only.
+    ...(input.sourceRevision === undefined && input.configSourceRevision !== undefined
+      ? { config_source_revision: input.configSourceRevision }
+      : {}),
+  };
+  return Object.keys(capture).length > 0 ? capture : undefined;
 }
 
 export function buildProvenanceManifest(opts: BuildProvenanceOptions): ProvenanceManifest {
@@ -76,6 +130,8 @@ export function buildProvenanceManifest(opts: BuildProvenanceOptions): Provenanc
     };
   }
 
+  const config = buildConfigCapture(opts.config);
+
   return {
     checktest_version: readVersion(),
     timestamp: new Date().toISOString(),
@@ -88,6 +144,14 @@ export function buildProvenanceManifest(opts: BuildProvenanceOptions): Provenanc
     external_evidence: { coverage_report: coverage, mutation_report: mutation },
     exit_code: opts.exitCode,
     report_file: opts.reportFilePath ?? null,
+    // The CLI passes the revision toJson actually read; `null` means absent there.
+    // Direct builder callers without that input keep the legacy revision path.
+    run_identity: runIdentity(
+      [opts.testPath],
+      opts.rules,
+      opts.runIdentityRevision === undefined ? opts.coverageSourceRevision : (opts.runIdentityRevision ?? undefined),
+    ),
+    ...(config !== undefined ? { config } : {}),
   };
 }
 

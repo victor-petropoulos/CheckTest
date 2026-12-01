@@ -1,0 +1,48 @@
+{
+  "class": "tier1-positive",
+  "discriminator": "tier1-positive-self-map",
+  "cliArgs": {
+    "flags": [
+      "--test",
+      "tests/fixtures/ea1-adversarial/tier1-positive/sample.test.ts",
+      "--type",
+      "UNIT",
+      "--rule",
+      "CT-COV-001",
+      "--per-test-run",
+      "--per-declaration-coverage",
+      "--source-revision",
+      "live-head"
+    ]
+  },
+  "expectedSummary": {
+    "indeterminate": 0,
+    "pass": 1
+  },
+  "expectedEvidence": {
+    "availability": "KNOWN"
+  },
+  "reasonContains": [
+    "per-test-run attested",
+    "single-declaration"
+  ],
+  "expectedPerDeclaration": [
+    {
+      "declIndexOrLine": 4,
+      "availability": "KNOWN",
+      "value": 2,
+      "reasonContains": "per-test-run attested"
+    }
+  ],
+  "_discovery": "probe 2026-11-27 (orchestrator direct CLI): single-decl self-map hits-on-body -> subject value 5 KNOWN reason contains per-test-run attested + single-declaration span; per-decl line 4 KNOWN. Runner-context values pinned via sidecar coverageHits probe runs.",
+  "coverageHits": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0
+  ]
+}

@@ -43,11 +43,21 @@ export enum Availability {
  */
 export const EVIDENCE_SCOPE_TEST_BODY = 'test-body';
 
-/** Closed set of evidence type ids thresholded by rules. */
+/**
+ * Closed set of evidence type ids thresholded by rules.
+ *
+ * `uncovered_critical` and `coverage_range` are SIBLING file-level records the
+ * mutation provider emits next to `mutation_score` (Phase 4 Unit 1, backlog #2;
+ * decision `sibling_evidence_records` in
+ * jev/record/ctmut001-payload-2026-11-30.md). They are additive: no existing
+ * record's value shape changes (schema 0.5 stays additive-only).
+ */
 export const EVIDENCE_TYPES = [
   'assertion_count',
   'line_coverage',
   'mutation_score',
+  'uncovered_critical',
+  'coverage_range',
   'unestablished_assertion',
 ] as const;
 export type EvidenceType = (typeof EVIDENCE_TYPES)[number];

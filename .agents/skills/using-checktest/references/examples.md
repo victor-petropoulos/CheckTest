@@ -1,6 +1,6 @@
 # CheckTest worked examples (12 scenarios)
 
-All commands executed at HEAD `f77c38f` on 2026-11-20. Use them as templates; replace only the `--test` path with the actual changed test file. Fixture paths keep the examples runnable in this repo.
+All commands executed at HEAD `f77c38f` on 2026-11-20 (historical fact — observed outputs were captured at that commit and are not re-claimed here). Re-anchored to HEAD `0387d73` (v1.15.3) on 2026-11-26; re-verify output against `checktest --help` before relying. Use them as templates; replace only the `--test` path with the actual changed test file. Fixture paths keep the examples runnable in this repo.
 
 ## 1. Creating a new test
 

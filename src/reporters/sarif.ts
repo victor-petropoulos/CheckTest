@@ -46,7 +46,7 @@ import { EvidenceLocation } from '../core/evidence';
 import { EvaluationResult, EvaluationStatus, RuleFinding, RuleResult, TestEvaluation } from '../core/result';
 import { RuleMetadata } from '../core/rule';
 import { evaluationScopes } from './common';
-// ponytail: the collector's version IS the tool version — one source of truth
+// shortcut: the collector's version IS the tool version — one source of truth
 // (support.ts:40), not a second constant to keep in sync. This is a constant-only
 // import; `support.ts` also imports `typescript`, which the CLI already loads.
 import { COLLECTOR_VERSION } from '../adapters/typescript/support';
@@ -187,6 +187,7 @@ function serializeRule(rule: RuleMetadata): Json {
       ...(rule.rationale !== undefined ? { rationale: rule.rationale } : {}),
       ...(rule.limitations !== undefined ? { limitations: rule.limitations } : {}),
       ...(rule.docsUrl !== undefined ? { docsUrl: rule.docsUrl } : {}),
+      ...(rule.version !== undefined ? { version: rule.version } : {}),
     },
   };
 }

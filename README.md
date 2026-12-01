@@ -20,10 +20,10 @@ npm run build
 ## Usage
 
 ```
-checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--config <path>]
+checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--config <path>]
 ```
 
-Full `--help` output (verified live):
+Full `--help` output (verified live at 2026-11-26 / HEAD 0387d73):
 
 ```
 Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--all-rules] [--format <fmt>] [--config <path>]
@@ -38,9 +38,11 @@ Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--all-rule
   --coverage-report <path>  external Istanbul/c8 coverage report to attach
   --coverage-map <from>=<to>  map analyzed file path to report key (repeatable)
   --per-test-run            mark the coverage report as a single-test-file run (CT-COV-001)
+  --per-declaration-coverage attribute per-declaration line_coverage evidence per declaration (Tier 1 numeric under attestation+revision+self-coverage+single-declaration; Tier 2/3 availability UNKNOWN, value undefined; missing != zero); has effect only together with --coverage-report; default off
   --source-revision <rev>   declared revision the coverage report was produced against
   --mutation-report <path>  external Stryker mutation report to attach
   --mutation-source-revision <rev>  declared revision the mutation report was produced against (valid git rev or unknown)
+  --provenance <path>       write a provenance manifest JSON sidecar to <path> (single path, not repeatable)
   --config <path>           explicit config file (checktest.config.json); no implicit discovery
 
 Writes the report (JSON by default, SARIF 2.1.0 with --format sarif) to
@@ -61,22 +63,23 @@ never runs Stryker. Exits 0 on success, 1 on usage error.
 
 ### Flags
 
-| Flag                               | Description                                                                                                                               |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `--test <path>`                    | Path to the test file to analyze (required)                                                                                               |
-| `--type <TYPE>`                    | Declared test type: `UNIT`, `COMPONENT`, `INTEGRATION`, `CONTRACT`, `E2E`, `UNKNOWN` (default `UNKNOWN`)                                  |
-| `--adapter <id>`                   | Adapter to dispatch with (default: resolved via flag > manifest > extension, ADR-034)                                                     |
-| `--rule <id>`                      | Rule ID to evaluate; repeat the flag to evaluate several rules in one run (deduped, first-occurrence order; default `CT-INT-001`)         |
-| `--all-rules`                      | Evaluate every ACTIVE registered rule in one run (DRAFT rules stay excluded unless also named via `--rule`; sugar for repeating `--rule`) |
-| `--format <fmt>`                   | Report format: `json` or `sarif` (default `json`)                                                                                         |
-| `--coverage-report <path>`         | External Istanbul/c8 coverage report JSON to attach                                                                                       |
-| `--coverage-map <from>=<to>`       | Map analyzed file path to report key (repeatable; expects `<from>=<to>`)                                                                  |
-| `--per-test-run`                   | Mark the coverage report as a single-test-file run (CT-COV-001)                                                                           |
-| `--source-revision <rev>`          | Declared revision the coverage report was produced against (CLI beats config `sourceRevision`)                                            |
-| `--mutation-report <path>`         | External Stryker mutation report JSON to attach                                                                                           |
-| `--mutation-source-revision <rev>` | Declared revision the mutation report was produced against (valid git rev or `unknown`)                                                   |
-| `--config <path>`                  | Explicit config file (`checktest.config.json`); no implicit discovery                                                                     |
-| `--provenance <path>`              | Write a provenance manifest JSON sidecar to `<path>` (single path, not repeatable)                                                        |
+| Flag                               | Description                                                                                                                                                                                                                                                                                                                                              |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--test <path>`                    | Path to the test file to analyze (required)                                                                                                                                                                                                                                                                                                              |
+| `--type <TYPE>`                    | Declared test type: `UNIT`, `COMPONENT`, `INTEGRATION`, `CONTRACT`, `E2E`, `UNKNOWN` (default `UNKNOWN`)                                                                                                                                                                                                                                                 |
+| `--adapter <id>`                   | Adapter to dispatch with (default: resolved via flag > manifest > extension, ADR-034)                                                                                                                                                                                                                                                                    |
+| `--rule <id>`                      | Rule ID to evaluate; repeat the flag to evaluate several rules in one run (deduped, first-occurrence order; default `CT-INT-001`)                                                                                                                                                                                                                        |
+| `--all-rules`                      | Evaluate every ACTIVE registered rule in one run (DRAFT rules stay excluded unless also named via `--rule`; sugar for repeating `--rule`)                                                                                                                                                                                                                |
+| `--format <fmt>`                   | Report format: `json` or `sarif` (default `json`)                                                                                                                                                                                                                                                                                                        |
+| `--coverage-report <path>`         | External Istanbul/c8 coverage report JSON to attach                                                                                                                                                                                                                                                                                                      |
+| `--coverage-map <from>=<to>`       | Map analyzed file path to report key (repeatable; expects `<from>=<to>`)                                                                                                                                                                                                                                                                                 |
+| `--per-test-run`                   | Mark the coverage report as a single-test-file run (CT-COV-001)                                                                                                                                                                                                                                                                                          |
+| `--per-declaration-coverage`       | Attribute per-declaration `line_coverage` evidence per declaration (opt-in, default off; requires `--coverage-report`; Tier 1 numeric under `--per-test-run` + declared `--source-revision` + KNOWN+COMPLETE mapped target + single declaration; Tier 2/3 availability UNKNOWN ⇒ no value; run-scoped file-level evidence, not per-test causality proof) |
+| `--source-revision <rev>`          | Declared revision the coverage report was produced against (CLI beats config `sourceRevision`)                                                                                                                                                                                                                                                           |
+| `--mutation-report <path>`         | External Stryker mutation report JSON to attach                                                                                                                                                                                                                                                                                                          |
+| `--mutation-source-revision <rev>` | Declared revision the mutation report was produced against (valid git rev or `unknown`)                                                                                                                                                                                                                                                                  |
+| `--config <path>`                  | Explicit config file (`checktest.config.json`); no implicit discovery                                                                                                                                                                                                                                                                                    |
+| `--provenance <path>`              | Write a provenance manifest JSON sidecar to `<path>` (single path, not repeatable)                                                                                                                                                                                                                                                                       |
 
 ### Config File
 
@@ -128,6 +131,8 @@ CheckTest never runs Stryker; the helper only prepares the sandbox and prints th
 ### Coverage
 
 Supported: Istanbul JSON, c8 JSON, per-test-run derived shape, and raw vitest `coverage-final.json` (flat Istanbul map, shape A) — parsed natively; malformed shape-A entries fail closed to `UNKNOWN`, never a zero-coverage `KNOWN`. See [docs/limitations.md](./docs/limitations.md) §25 for accepted shapes, freshness, and file-identity matching, and [supported syntax](./docs/supported-syntax.md#coverage-formats) for adapter-specific matching rules.
+
+Per-declaration coverage: the opt-in `--per-declaration-coverage` flag (default off; requires `--coverage-report`) attributes `line_coverage` evidence per declaration behind a tiered model ([Limitations §43](./docs/limitations.md#43-per-declaration-coverage-attribution-behind-a-flag-adr-045-council-verdict-3-2-b-2026-11-26); ADR-045). Tier 1 yields a numeric KNOWN covered-line count only when every precondition holds: `--per-test-run` attestation, a declared `--source-revision` equal to the analyzed revision, a KNOWN+COMPLETE mapped target, self-coverage, and exactly one declaration in the analyzed file. Tier 2/3 report availability UNKNOWN with no numeric value (missing is not zero). Coverage evidence is run-scoped file-level linkage reported per declaration — it is not per-test execution causality proof.
 
 ### Multi-rule reports
 

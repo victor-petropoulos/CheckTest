@@ -1,6 +1,6 @@
 {
   "name": "checktest-cli",
-  "version": "1.15.3",
+  "version": "1.19.0",
   "description": "Static test-quality analysis: deterministic evidence collector + rule engine",
   "license": "MIT",
   "bin": {
@@ -29,7 +29,7 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
     "prepublishOnly": "npm run build",
-    "gate": "npm test -- --coverage && npm run typecheck && npm run build && checkchange check --base master --json"
+    "gate": "npm test -- --coverage && npm run typecheck && npm run build && checkchange check --base origin/master --json"
   },
   "devDependencies": {
     "@stryker-mutator/core": "^10.1.1",

@@ -1,0 +1,31 @@
+{
+  "class": "it-each",
+  "discriminator": "it-each-literal-table",
+  "cliArgs": {
+    "flags": [
+      "--test",
+      "tests/fixtures/ea1-adversarial/it-each/sample.test.ts",
+      "--type",
+      "UNIT",
+      "--rule",
+      "CT-COV-001",
+      "--per-test-run",
+      "--per-declaration-coverage",
+      "--source-revision",
+      "live-head"
+    ]
+  },
+  "expectedSummary": {
+    "indeterminate": 1
+  },
+  "expectedEvidence": {
+    "value": null,
+    "availability": "KNOWN",
+    "coverageStatus": "UNAVAILABLE",
+    "evidenceStrength": "UNKNOWN"
+  },
+  "reasonContains": [
+    "coverage"
+  ],
+  "expectedPerDeclaration": null
+}

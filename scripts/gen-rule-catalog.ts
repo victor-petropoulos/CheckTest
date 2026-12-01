@@ -25,6 +25,7 @@ import { CT_INT_001 } from '../src/rules/ct-int-001';
 import { CT_INT_003 } from '../src/rules/ct-int-003';
 import { CT_INT_004 } from '../src/rules/ct-int-004';
 import { CT_MUT_001 } from '../src/rules/ct-mut-001';
+import { CT_FRESH_001 } from '../src/rules/ct-fresh-001';
 import { allRules, registerRule } from '../src/rules/registry';
 
 export const BEGIN_MARKER =
@@ -32,7 +33,14 @@ export const BEGIN_MARKER =
 export const END_MARKER = '<!-- END GENERATED: rule-data-tables -->';
 
 /** The production registration set — mirror of src/cli.ts:573-577 (main()). */
-export const PRODUCTION_RULES: readonly RuleMetadata[] = [CT_INT_001, CT_INT_003, CT_INT_004, CT_COV_001, CT_MUT_001];
+export const PRODUCTION_RULES: readonly RuleMetadata[] = [
+  CT_INT_001,
+  CT_INT_003,
+  CT_INT_004,
+  CT_COV_001,
+  CT_MUT_001,
+  CT_FRESH_001,
+];
 
 export function registerProductionRules(): void {
   for (const rule of PRODUCTION_RULES) {

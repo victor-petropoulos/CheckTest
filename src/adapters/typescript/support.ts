@@ -267,7 +267,7 @@ export function detectFrameworkDetail(sourceFile: ts.SourceFile): FrameworkDetec
   if (detected.size > 1) {
     return { framework: MIXED_FRAMEWORK, derived: false };
   }
-  // ponytail: Set of 1 — take the single entry without a redundant branch.
+  // shortcut: Set of 1 — take the single entry without a redundant branch.
   return { framework: detected.values().next().value as string, derived: false };
 }
 
@@ -1025,7 +1025,7 @@ export function declarationSite(
   // established) and every non-literal table keeps 'unsupported-form'.
   const rows = declaration.modifier === 'each' ? literalTableRows(eachTableArgument(node)) : null;
   const countableRows = rows !== null && rows > 0 ? rows : null;
-  // ponytail: the gap is fully determined by (has inline callback) x (has modifier).
+  // shortcut: the gap is fully determined by (has inline callback) x (has modifier).
   const gap: DeclarationGap =
     callback === undefined && node.arguments.length > 1
       ? 'unresolved-body'

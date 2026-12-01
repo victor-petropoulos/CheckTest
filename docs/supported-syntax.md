@@ -281,7 +281,7 @@ These are the verbatim elements of `SUPPORTED_ASSERTION_FORMS` in `src/adapters/
 
 ### Coverage formats
 
-Auto-detected for Python: **coverage.py JSON** (`--cov-report=json`, parsed for `files.<name>.executed_lines`) and **lcov** (`--cov-report=lcov`, parsed via `SF:`/`DA:` records). For TypeScript/Jest/Vitest, supported coverage inputs are **Istanbul JSON** (`covered`), **c8 JSON** (`files.<path>.coveredLines`), and the **per-test-run derived shape**; raw Vitest `coverage-final.json` is NOT supported (reason `unsupported coverage report format`). See [Limitations §25](./limitations.md).
+Auto-detected for Python: **coverage.py JSON** (`--cov-report=json`, parsed for `files.<name>.executed_lines`) and **lcov** (`--cov-report=lcov`, parsed via `SF:`/`DA:` records). For TypeScript/Jest/Vitest, supported coverage inputs are **Istanbul JSON** (`covered`), **c8 JSON** (`files.<path>.coveredLines`), raw Vitest `coverage-final.json` (flat Istanbul map, shape A — parsed natively; see [Limitations §25](./limitations.md)), and the **per-test-run derived shape**. See [Limitations §25](./limitations.md).
 
 File identity matching differs by adapter. **Python:** the report must contain an entry for the analyzed test file itself, matched by **basename** (`collector.ts:444`); a report lacking it raises `no entry for <name> in ... report` (`:453`, `:464`). **TypeScript:** the provider matches the exact normalized path first (`coverage.ts:348-353`, `:545-547`); on an exact miss, multiple basename candidates fail closed with `ambiguous basename match: <sorted paths>` (`:553-554`), while zero or one candidate yields `no coverage data for <file>` (`:556`). Basename is never accepted as a substitute for an exact match; no wrong-file selection.
 

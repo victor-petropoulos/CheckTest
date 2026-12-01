@@ -54,6 +54,7 @@ import { CT_INT_003 } from './rules/ct-int-003';
 import { CT_INT_004 } from './rules/ct-int-004';
 import { CT_COV_001 } from './rules/ct-cov-001';
 import { CT_MUT_001 } from './rules/ct-mut-001';
+import { CT_FRESH_001 } from './rules/ct-fresh-001';
 import { allRules, getRule, localDecisionRuleIds, registerRule, thresholdsInertRuleIds } from './rules/registry';
 import { runMutationSandbox, MUTATION_SANDBOX_USAGE } from './sandbox/cli';
 import { buildProvenanceManifest, writeProvenanceManifest, type DecidedBy } from './provenance';
@@ -162,6 +163,8 @@ export interface Options {
   /** Explicit adapter id (--adapter); beats manifest/extension layers (ADR-034). */
   adapter?: string;
   config?: CheckTestConfig;
+  /** Path passed to --config; kept so provenance can record the source. */
+  configPath?: string;
   /**
    * The rule was named EXPLICITLY on the command line (--rule). A DRAFT rule
    * is evaluated only when this is true (D6).
@@ -246,9 +249,10 @@ function parseArgs(argv: readonly string[]): Options {
         options.ruleExplicit = true;
         break;
       case '--config':
+        options.configPath = value;
         options.config = loadConfig(
           value,
-          [CT_INT_001.id, CT_INT_003.id, CT_INT_004.id, CT_COV_001.id, CT_MUT_001.id],
+          [CT_INT_001.id, CT_INT_003.id, CT_INT_004.id, CT_COV_001.id, CT_MUT_001.id, CT_FRESH_001.id],
           localDecisionRuleIds(),
           thresholdsInertRuleIds(),
         );
@@ -409,15 +413,27 @@ function runDoctorDispatch(testPath: string, json: boolean, adapter?: string): n
 
 function runDoctorEnv(configPath: string | undefined, json: boolean): number {
   let configStatus: 'not-supplied' | 'valid' = 'not-supplied';
+  let loaded: CheckTestConfig | undefined;
   if (configPath !== undefined) {
-    loadConfig(
+    loaded = loadConfig(
       configPath,
-      [CT_INT_001.id, CT_INT_003.id, CT_INT_004.id, CT_COV_001.id, CT_MUT_001.id],
+      [CT_INT_001.id, CT_INT_003.id, CT_INT_004.id, CT_COV_001.id, CT_MUT_001.id, CT_FRESH_001.id],
       localDecisionRuleIds(),
       thresholdsInertRuleIds(),
     );
     configStatus = 'valid';
   }
+  // CAM-4(a): effective-settings inspection. Doctor surfaces the RESOLVED config
+  // surface — declared source revision and the rule ids + override keys actually
+  // applied — so a user can confirm a per-invocation overlay without running a
+  // check. Absent config resolves to a null revision and no overrides.
+  const effective = {
+    sourceRevision: loaded?.sourceRevision ?? null,
+    overrides: Object.entries(loaded?.rules ?? {}).map(([ruleId, override]) => ({
+      ruleId,
+      keys: Object.keys(override),
+    })),
+  };
 
   const manifestNames = ['package.json', 'pyproject.toml', 'setup.py', 'requirements.txt'];
   const manifests = manifestNames.map((name) => ({ name, present: existsSync(name) }));
@@ -446,6 +462,7 @@ function runDoctorEnv(configPath: string | undefined, json: boolean): number {
       supplied: configPath !== undefined,
       status: configStatus,
       ...(configPath !== undefined ? { path: configPath } : {}),
+      effective,
     },
     supported: {
       extensions: adapters.flatMap((a) => a.extensions),
@@ -468,6 +485,15 @@ function runDoctorEnv(configPath: string | undefined, json: boolean): number {
       lines.push(`  ${a.id} ${a.version} (${a.extensions.join(', ')}) hints: ${a.providerHints.join(', ')}`);
     }
     lines.push(`Config: ${configStatus === 'valid' ? 'valid' : 'not supplied (validity checked only with --config)'}`);
+    lines.push(`Effective source revision: ${effective.sourceRevision ?? 'none'}`);
+    if (effective.overrides.length > 0) {
+      lines.push('Applied rule overrides:');
+      for (const o of effective.overrides) {
+        lines.push(`  ${o.ruleId}: ${o.keys.join(', ')}`);
+      }
+    } else {
+      lines.push('Applied rule overrides: none');
+    }
     lines.push(`Supported extensions: ${payload.supported.extensions.join(', ')}`);
     lines.push(`Supported frameworks: ${payload.supported.frameworks.join(', ')}`);
     process.stdout.write(`${lines.join('\n')}\n`);
@@ -639,6 +665,7 @@ export function main(argv: readonly string[]): number {
   registerRule(CT_INT_004);
   registerRule(CT_COV_001);
   registerRule(CT_MUT_001);
+  registerRule(CT_FRESH_001);
 
   // Allow a leading 'check' subcommand (npm global usage) without changing
   // the flat flag contract: 'checktest check ...' ≡ 'checktest ...'.
@@ -811,7 +838,10 @@ export function buildRuleReports(
   analysis: AnalysisOutput,
 ): { rule: string; ruleResults: unknown; summary: unknown }[] {
   return runs.map((r) => {
-    const single = JSON.parse(toJson(analysis, r.evaluation, r.scopes)) as { ruleResults: unknown; summary: unknown };
+    const single = JSON.parse(toJson(analysis, r.evaluation, r.scopes, undefined, [r.rule.id])) as {
+      ruleResults: unknown;
+      summary: unknown;
+    };
     return { rule: r.rule.id, ruleResults: single.ruleResults, summary: single.summary };
   });
 }
@@ -825,6 +855,7 @@ function writeProvenanceIfRequested(
   options: Options,
   resolution: { adapterId: string; decidedBy: string },
   exitCode: number,
+  runIdentityRevision: string | null,
   manifestFramework?: string,
 ): void {
   if (options.provenancePath === undefined) return;
@@ -839,8 +870,21 @@ function writeProvenanceIfRequested(
     ...(options.coverageReport !== undefined ? { coverageReportPath: options.coverageReport } : {}),
     ...(options.mutationReport !== undefined ? { mutationReportPath: options.mutationReport } : {}),
     ...(options.sourceRevision !== undefined ? { coverageSourceRevision: options.sourceRevision } : {}),
+    runIdentityRevision,
     ...(options.mutationSourceRevision !== undefined ? { mutationSourceRevision: options.mutationSourceRevision } : {}),
     ...(manifestFramework !== undefined ? { manifestFramework } : {}),
+    config: {
+      type: options.type,
+      format: options.format,
+      ruleExplicit: options.ruleExplicit,
+      adapter: options.adapter,
+      coverageMap: options.coverageMap,
+      perTestRun: options.perTestRun,
+      perDeclarationCoverage: options.perDeclarationCoverage,
+      sourceRevision: options.sourceRevision,
+      configSourceRevision: options.config?.sourceRevision,
+      configPath: options.configPath,
+    },
   });
   mkdirSync(dirname(options.provenancePath), { recursive: true });
   writeProvenanceManifest(options.provenancePath, manifest);
@@ -883,52 +927,13 @@ function resolveManifestFramework(
   return undefined;
 }
 
-export function runAnalysis(options: Options): { report: string; exitCode: number; warning?: string } {
-  // Validate all named rules up front.
-  for (const rid of options.rules) {
-    if (getRule(rid) === undefined) {
-      throw new UsageError(`unknown --rule '${rid}'`);
-    }
-  }
-  // ADR-034 dispatch: registry resolves the adapter (flag > manifest >
-  // extension), with real-filesystem manifest checks. adapterId/decidedBy are
-  // injected into the report envelope below (ADR-035).
-  const resolution = resolveAdapter(
-    options.test,
-    { adapter: options.adapter },
-    {
-      manifestExists: (name) => existsSync(name),
-    },
-  );
-  // The registry pairs a null adapterId with decidedBy 'unsupported', so both
-  // conditions name the same outcome — the guard rejects the unsupported pair.
-  if (resolution.adapterId === null || resolution.decidedBy === 'unsupported') {
-    throw new UnsupportedDispatchError(`UNSUPPORTED: no adapter matched for ${options.test}`);
-  }
-  // Non-null by the guard above (registry returns null only on unsupported).
-  const adapter = defaultRegistry.get(resolution.adapterId);
-  if (adapter === undefined) {
-    throw new Error(`checktest: adapter '${resolution.adapterId}' disappeared from the registry`);
-  }
-  let analysis = adapter.collectAnalysis(options.test, {
-    declaredType: options.type,
-    ...(options.coverageReport !== undefined ? { coverageReport: options.coverageReport } : {}),
-    ...(options.coverageMap !== undefined ? { coverageMap: options.coverageMap } : {}),
-    ...(options.perTestRun !== undefined ? { perTestRun: options.perTestRun } : {}),
-  });
-  // Computed before the providers below rewrite the envelope, so the warning
-  // reads the collector's own parse-diagnostics reason verbatim.
-  const warning = tsxParseWarning(options.test, analysis);
-  // ADR-035: the dispatch decision rides on the envelope, so a consumer can
-  // reconstruct WHY this adapter ran, not just WHICH one. Both fields are
-  // additive and optional; the providers below spread the envelope, so they
-  // survive the coverage/mutation rewrites.
-  analysis.adapter = resolution.adapterId;
-  analysis.decidedBy = resolution.decidedBy;
-  // Manifest-declared framework provenance: when dispatch decidedBy=manifest,
-  // surface framework declared in nearest package.json.
-  const mf = resolveManifestFramework(options.test, analysis.subject.framework, resolution.decidedBy);
-  if (mf !== undefined) analysis.subject.manifestFramework = mf;
+/**
+ * Apply report-backed evidence to the analysis envelope. Composition of the
+ * collector output with the coverage/mutation providers belongs to the CLI
+ * dispatcher; this helper only moves that existing block off runAnalysis's
+ * complexity count. Return value is the rewritten envelope.
+ */
+function applyEvidenceProviders(options: Options, analysis: AnalysisOutput, adapterId: string): AnalysisOutput {
   // Git HEAD auto-detect for report freshness (WP1.3): when a report is
   // supplied, obtain the analyzed revision from git HEAD (falling back to
   // 'unknown' outside a repo) and pass it to the providers as analyzed_revision.
@@ -952,7 +957,7 @@ export function runAnalysis(options: Options): { report: string; exitCode: numbe
       // their coverage evidence end-to-end (they consumed --coverage-report inside
       // collectAnalysis per D-20261112-5); applying the provider here would clobber
       // the adapter-supplied KNOWN record back to UNKNOWN.
-      if (resolution.adapterId === typescriptAdapter.id) {
+      if (adapterId === typescriptAdapter.id) {
         // Declared source revision precedence (design decision): CLI flag beats
         // config key; absent both, nothing is declared and the provider keeps
         // the revision-less INDETERMINATE path (keep_guard).
@@ -980,6 +985,131 @@ export function runAnalysis(options: Options): { report: string; exitCode: numbe
         : {}),
     });
   }
+  return analysis;
+}
+
+/** Validate every named rule up front (extracted from runAnalysis, backlog #5). */
+function validateNamedRules(rules: readonly string[]): void {
+  for (const rid of rules) {
+    if (getRule(rid) === undefined) {
+      throw new UsageError(`unknown --rule '${rid}'`);
+    }
+  }
+}
+
+/**
+ * Resolve the adapter for a test path and fail loudly when dispatch is
+ * unsupported (extracted from runAnalysis, backlog #5). ADR-034 precedence
+ * (flag > manifest > extension) with real-filesystem manifest checks.
+ */
+function resolveAnalysisAdapter(testPath: string, adapterFlag: string | undefined) {
+  const resolution = resolveAdapter(testPath, { adapter: adapterFlag }, { manifestExists: (name) => existsSync(name) });
+  // The registry pairs a null adapterId with decidedBy 'unsupported', so both
+  // conditions name the same outcome — the guard rejects the unsupported pair.
+  if (resolution.adapterId === null || resolution.decidedBy === 'unsupported') {
+    throw new UnsupportedDispatchError(`UNSUPPORTED: no adapter matched for ${testPath}`);
+  }
+  // Non-null by the guard above (registry returns null only on unsupported).
+  const adapter = defaultRegistry.get(resolution.adapterId);
+  if (adapter === undefined) {
+    throw new Error(`checktest: adapter '${resolution.adapterId}' disappeared from the registry`);
+  }
+  return { resolution, adapter };
+}
+
+/**
+ * Collect the analysis, stamp dispatch provenance (ADR-035) and apply the
+ * report-backed evidence providers (extracted from runAnalysis, backlog #5).
+ * `warning` is the TSX parse warning, computed before the providers rewrite the
+ * envelope so it reads the collector's own parse-diagnostics reason verbatim.
+ */
+function collectAnalysisWithEvidence(
+  options: Options,
+  resolution: ReturnType<typeof resolveAdapter>,
+  adapter: NonNullable<ReturnType<typeof defaultRegistry.get>>,
+): { analysis: AnalysisOutput; warning?: string } {
+  let analysis = adapter.collectAnalysis(options.test, {
+    declaredType: options.type,
+    ...(options.coverageReport !== undefined ? { coverageReport: options.coverageReport } : {}),
+    ...(options.coverageMap !== undefined ? { coverageMap: options.coverageMap } : {}),
+    ...(options.perTestRun !== undefined ? { perTestRun: options.perTestRun } : {}),
+  });
+  // Computed before the providers below rewrite the envelope, so the warning
+  // reads the collector's own parse-diagnostics reason verbatim.
+  const warning = tsxParseWarning(options.test, analysis);
+  // ADR-035: the dispatch decision rides on the envelope, so a consumer can
+  // reconstruct WHY this adapter ran, not just WHICH one. Both fields are
+  // additive and optional; the providers below spread the envelope, so they
+  // survive the coverage/mutation rewrites.
+  analysis.adapter = resolution.adapterId as string;
+  analysis.decidedBy = resolution.decidedBy as 'flag' | 'manifest' | 'extension';
+  // Manifest-declared framework provenance: when dispatch decidedBy=manifest,
+  // surface framework declared in nearest package.json.
+  const mf = resolveManifestFramework(options.test, analysis.subject.framework, resolution.decidedBy);
+  if (mf !== undefined) analysis.subject.manifestFramework = mf;
+  analysis = applyEvidenceProviders(options, analysis, resolution.adapterId as string);
+  return { analysis, ...(warning !== undefined ? { warning } : {}) };
+}
+
+/**
+ * Serialize the report for the selected format (extracted from runAnalysis,
+ * backlog #5). Format is a pure serialization choice on the SAME evaluation:
+ * SARIF is additive and takes precedence; JSON remains the default and stays
+ * byte-unchanged.
+ */
+function serializeReport(options: Options, analysis: AnalysisOutput, runs: RuleRun[], first: RuleRun): string {
+  if (options.format === FORMAT_SARIF) {
+    return toSarif(analysis, first.evaluation, first.rule, first.scopes);
+  }
+  if (runs.length > 1) {
+    const ruleReports = buildRuleReports(runs, analysis);
+    return toJson(analysis, first.evaluation, first.scopes, ruleReports as never);
+  }
+  return toJson(analysis, first.evaluation, first.scopes, undefined, [first.rule.id]);
+}
+
+/**
+ * Map the SET of scope evaluations to the exit code (extracted from runAnalysis,
+ * backlog #5). Maps on the set of scope evaluations, NEVER on `analysis.status`:
+ * under the FAILED-first order (evaluation.ts step 0) an aborted scope yields NO
+ * verdict at all — no applicability N/A, no INDETERMINATE — so exit 2 means every
+ * scope aborted, and exit 0 means at least one was decided. A per-test FAIL is a
+ * decided verdict: it is reported in `testResults`/`summary` and does not change
+ * the exit code (plan task 7).
+ *
+ * NO-TESTS LANDS IN THIS SAME BUCKET (user_decisions UD-8, which resolved DPC-2
+ * on 2026-10-16). A file whose collector supplied `tests: []` yields
+ * `evaluateTests` -> [] and therefore ZERO scopes: no scope was evaluated, so it
+ * exits 2 exactly as an aborted evaluation does.
+ *
+ * Exit 2 is the SINGLE "no verdict" bucket. No new exit code is introduced: there
+ * is no fourth value and no dedicated "no tests found" code, and
+ * REPORT_SCHEMA_VERSION is not bumped. Exit 0 means at least one scope reached
+ * EVALUATED, including a decided-but-not-failing N/A or INDETERMINATE. Exit 1
+ * stays reserved for usage errors and genuine crashes.
+ *
+ * A no-tests file is NOT an analysis failure — `analysisStatus` stays SUCCESS
+ * because the analysis itself completed — and it is NOT a rule FAIL: no scope
+ * exists to hold a finding, so `ruleResults` and `testResults` stay empty rather
+ * than carrying a fabricated verdict. Contract mirror: the tests plus this
+ * comment (UD-8). C4: a file-level-only rule (CT-MUT-001) carries its decided
+ * verdict on the subject evaluation even when evaluateTests returns no per-test
+ * scopes, so the exit code follows the subject verdict in that case.
+ */
+function computeExitCode(runs: RuleRun[]): number {
+  const anyDecided = runs.some((r) => {
+    const isFileLevelOnly = r.rule.file_level_only === true;
+    return isFileLevelOnly
+      ? r.evaluation.status === EvaluationStatus.EVALUATED
+      : r.scopes.some((scope) => scope.status === EvaluationStatus.EVALUATED);
+  });
+  return anyDecided ? 0 : 2;
+}
+
+export function runAnalysis(options: Options): { report: string; exitCode: number; warning?: string } {
+  validateNamedRules(options.rules);
+  const { resolution, adapter } = resolveAnalysisAdapter(options.test, options.adapter);
+  const { analysis, warning } = collectAnalysisWithEvidence(options, resolution, adapter);
   // D6 (plan task 5.3): the rule ids the user named EXPLICITLY. A DRAFT rule
   // is evaluated only when its id is in this set; the default run names none,
   // so a draft rule stays excluded unless --rule opts in.
@@ -991,59 +1121,17 @@ export function runAnalysis(options: Options): { report: string; exitCode: numbe
     runs.push(runOneRule(rid, analysis, explicitRuleIds, options.config));
   }
   const first = runs[0];
-  const rule = first.rule;
-  const evaluation = first.evaluation;
-  const scopes = first.scopes;
-  // Format selection is a pure serialization choice on the SAME evaluation:
-  // SARIF is additive, JSON remains the default and byte-unchanged.
-  let report: string;
-  if (options.format === FORMAT_SARIF) {
-    report = toSarif(analysis, evaluation, rule, scopes);
-  } else if (runs.length > 1) {
-    const ruleReports = buildRuleReports(runs, analysis);
-    report = toJson(analysis, evaluation, scopes, ruleReports as never);
-  } else {
-    report = toJson(analysis, evaluation, scopes);
-  }
-  // Map on the SET of scope evaluations, NEVER on `analysis.status`. Under the
-  // FAILED-first order (evaluation.ts step 0) an aborted scope yields NO
-  // verdict at all — no applicability N/A, no INDETERMINATE — so exit 2 means
-  // every scope aborted, and exit 0 means at least one was decided. A per-test
-  // FAIL is a decided verdict: it is reported in `testResults`/`summary` and
-  // does not change the exit code (plan task 7).
-  //
-  // NO-TESTS LANDS IN THIS SAME BUCKET (user_decisions UD-8, which resolved
-  // DPC-2 on 2026-10-16). After WP1.1 a file whose collector supplied
-  // `tests: []` yields `evaluateTests` -> [] and therefore ZERO scopes: no
-  // scope was evaluated, so this line exits 2 exactly as an aborted
-  // evaluation does.
-  //
-  // Exit 2 is the SINGLE "no verdict" bucket. No new exit code is introduced:
-  // there is no fourth value and no dedicated "no tests found" code, and
-  // REPORT_SCHEMA_VERSION is not bumped. Exit 0 means at least one scope
-  // reached EVALUATED, including a decided-but-not-failing N/A or
-  // INDETERMINATE. Exit 1 stays reserved for usage errors and genuine crashes.
-  //
-  // A no-tests file is NOT an analysis failure — `analysisStatus` stays
-  // SUCCESS because the analysis itself completed — and it is NOT a rule FAIL:
-  // no scope exists to hold a finding, so `ruleResults` and `testResults` stay
-  // empty rather than carrying a fabricated verdict.
-  //
-  // Contract mirror: the tests plus this comment (UD-8).
-  // C4: a file-level-only rule (CT-MUT-001) carries its decided verdict on the
-  // subject evaluation even when evaluateTests returns no per-test scopes, so
-  // the exit code follows the subject verdict in that case.
-  const anyDecided = runs.some((r) => {
-    const isFileLevelOnly = r.rule.file_level_only === true;
-    return isFileLevelOnly
-      ? r.evaluation.status === EvaluationStatus.EVALUATED
-      : r.scopes.some((scope) => scope.status === EvaluationStatus.EVALUATED);
-  });
-  const exitCode = anyDecided ? 0 : 2;
+  const report = serializeReport(options, analysis, runs, first);
+  // Exit code maps on the SET of scope evaluations; the full rationale (UD-8
+  // no-tests bucket, FAILED-first order) lives on computeExitCode. Behavior is
+  // byte-identical to the former inline block.
+  const exitCode = computeExitCode(runs);
   writeProvenanceIfRequested(
     options,
     resolution as { adapterId: string; decidedBy: string },
     exitCode,
+    // Same value toJson reads for the wire identity, after all providers ran.
+    analysis.evidence.coverage?.source_revision ?? null,
     analysis.subject.manifestFramework,
   );
   return { report, exitCode, ...(warning !== undefined ? { warning } : {}) };
@@ -1052,5 +1140,16 @@ export function runAnalysis(options: Options): { report: string; exitCode: numbe
 // `process.exitCode` rather than `process.exit()`: stdout is asynchronous when
 // piped, and exiting immediately can truncate the report.
 if (require.main === module) {
+  // Interrupted execution (SIGINT): if the handler is reached it exits with
+  // the crash bucket code (1) so the 0/1/2 contract holds — 130 would be a
+  // fourth exit code (owner ruling 2026-11-30). No async work, no filesystem
+  // mutation: signal-safe. Signal delivery is racy: a process killed before
+  // this registration point (module load) terminates by OS default signal
+  // death, like any SIGINT-killed process. CheckTest creates no long-lived
+  // temp dirs of its own outside mutation-sandbox init (idempotent); an
+  // orphaned .checktest-sandbox/ is safe and removable via rm -rf.
+  process.on('SIGINT', () => {
+    process.exit(1);
+  });
   process.exitCode = main(process.argv.slice(2));
 }

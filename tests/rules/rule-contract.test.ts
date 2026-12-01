@@ -321,6 +321,8 @@ describe('validateRule — behaviour parity with the pre-decomposition implement
     'category must be a non-empty string',
     'description must be a non-empty string',
     'analysis_scope must be a non-empty string',
+    // Phase 4 Unit 1 (CAM-1): RuleMetadata.version guard, identity group.
+    'version must be a non-empty string',
     'applies_to contains unknown test type NOT_A_TYPE',
     'applies_to must not contain UNKNOWN — an unknown type is INDETERMINATE, not a rule input',
     'applies_to contains a duplicate test type',
@@ -354,6 +356,7 @@ describe('validateRule — behaviour parity with the pre-decomposition implement
       'Invalid rule definition bad-id: id must match ^CT-[A-Z]+-[0-9]{3}$ (got bad-id); ' +
         'name must be a non-empty string; category must be a non-empty string; ' +
         'description must be a non-empty string; analysis_scope must be a non-empty string; ' +
+        'version must be a non-empty string; ' +
         'applies_to contains unknown test type NOT_A_TYPE; ' +
         'applies_to must not contain UNKNOWN — an unknown type is INDETERMINATE, not a rule input; ' +
         'applies_to contains a duplicate test type; ' +

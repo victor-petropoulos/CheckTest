@@ -1,4 +1,4 @@
-# CheckTest command reference (verified 2026-11-24, HEAD 7678038)
+# CheckTest command reference (verified 2026-11-26, HEAD 0387d73 (v1.15.3))
 
 Every command below was executed at HEAD. `npx --yes tsx src/cli.ts` is the in-repo form; an installed `checktest` binary takes the same arguments. `--help` is ground truth: no `--json` flag on `check`.
 
@@ -24,7 +24,7 @@ npx --yes tsx src/cli.ts check --test tests/adapters/python/fixtures/pytest_samp
 npx --yes tsx src/cli.ts check --test /tmp/no-such-file.xyz
 ```
 
-Observed: `doctor` basic=0; dispatch on fixture=0 (`typescript-jest-adapter (manifest) resolved`); dispatch `.xyz` `--json`=2 (`adapterId: null`, `decidedBy: "unsupported"`, `reason: "no adapter matched"`, plus `requestedAdapter` when supplied); `explain CT-INT-001`=0, unknown rule=1; `check` case-01 PASS=0; case-02 FAIL=0; probe-mixed PASS+INDETERMINATE=0; case-08 (no `--type`, type UNKNOWN) INDETERMINATE=0; Python pytest sample=0; `--rule CT-INT-003`=0; `--format sarif` emits SARIF 2.1.0=0; garbage coverage → two CT-INT-001 INDETERMINATE=0; `.xyz` check=2 with `analysisStatus: "FAILED"`, `evaluationStatus: "FAILED"`, `completeness: "INCOMPLETE"`, no rule verdicts. Unsupported-dispatch envelope (`kind: "check"`, `analysisStatus: "UNSUPPORTED"`, `reasonCode: "NO_ADAPTER_MATCHED"`, `src/cli.ts:687-695`) is emitted only when dispatch throws; in this checkout a single `package.json` manifest resolves the TypeScript adapter for most paths, so verify live instead of assuming that shape.
+Observed: `doctor` basic=0; dispatch on fixture=0 (`typescript-jest-adapter (manifest) resolved`); dispatch `.xyz` `--json`=2 (`adapterId: null`, `decidedBy: "unsupported"`, `reason: "no adapter matched"`, plus `requestedAdapter` when supplied); `explain CT-INT-001`=0, unknown rule=1; `check` case-01 PASS=0; case-02 FAIL=0; probe-mixed PASS+INDETERMINATE=0; case-08 (no `--type`, type UNKNOWN) INDETERMINATE=0; Python pytest sample=0; `--rule CT-INT-003`=0; `--format sarif` emits SARIF 2.1.0=0; garbage coverage → two CT-INT-001 INDETERMINATE=0; `.xyz` check=2 with `analysisStatus: "FAILED"`, `evaluationStatus: "FAILED"`, `completeness: "INCOMPLETE"`, no rule verdicts. Unsupported-dispatch envelope (`kind: "check"`, `analysisStatus: "UNSUPPORTED"`, `reasonCode: "NO_ADAPTER_MATCHED"`) — live anchor: `src/cli.ts:742-756` builds the no-adapter JSON envelope (`analysisStatus: UNSUPPORTED`, `evaluationStatus: FAILED`, `completeness: NOT_APPLICABLE`, `reasonCode: NO_ADAPTER_MATCHED`); `throw new UnsupportedDispatchError(...)` at `src/cli.ts:906`; dispatch resolution precedes it at `src/cli.ts:381,396`. Emitted only when dispatch throws; in this checkout a single `package.json` manifest resolves the TypeScript adapter for most paths, so verify live instead of assuming that shape.
 
 Bad invocations observed: unknown `--format` → 1 with `unsupported --format 'bogus'; expected one of: json, sarif`; missing `--config` path → 1 with `missing or unreadable --config`.
 
@@ -46,11 +46,11 @@ JSON `schemaVersion: "0.5"`. Envelope: `test{}`, `analysisStatus`, `evaluationSt
 
 ## Exit-code matrix
 
-| Command | 0 | 1 | 2 |
-| --- | --- | --- | --- |
-| `check` | ≥1 scope reached verdict (FAIL included) | usage error / crash | no verdict (no recognized tests, failed analyses, unresolvable dispatch) |
-| `doctor` | diagnostic success | usage error | unresolvable dispatch probe |
-| `explain` | rule printed | missing/unregistered rule | none |
+| Command   | 0                                        | 1                         | 2                                                                        |
+| --------- | ---------------------------------------- | ------------------------- | ------------------------------------------------------------------------ |
+| `check`   | ≥1 scope reached verdict (FAIL included) | usage error / crash       | no verdict (no recognized tests, failed analyses, unresolvable dispatch) |
+| `doctor`  | diagnostic success                       | usage error               | unresolvable dispatch probe                                              |
+| `explain` | rule printed                             | missing/unregistered rule | none                                                                     |
 
 CI gating is policy above the CLI; exit 0 is not PASS.
 
@@ -60,14 +60,14 @@ Flags verified in `--help`: `--coverage-report <path>`, `--coverage-map <from>=<
 
 ## Rationalization table
 
-| Rationalization | Reality |
-| --- | --- |
-| Exit 0 means pass. | 0 = verdict produced; FAIL also exits 0. |
-| UNSUPPORTED = broken test. | No analysis path; out of evidence, not failure. |
-| INDETERMINATE is soft FAIL. | Separate bucket; converting it overclaims. |
-| Golden passed. | Only for that adapter + declared completeness. |
-| CheckTest FAIL ⇒ edit test. | Advisory; independent judgment wins. |
-| I know supported forms. | Ask `doctor --json`; inventories change. |
+| Rationalization             | Reality                                         |
+| --------------------------- | ----------------------------------------------- |
+| Exit 0 means pass.          | 0 = verdict produced; FAIL also exits 0.        |
+| UNSUPPORTED = broken test.  | No analysis path; out of evidence, not failure. |
+| INDETERMINATE is soft FAIL. | Separate bucket; converting it overclaims.      |
+| Golden passed.              | Only for that adapter + declared completeness.  |
+| CheckTest FAIL ⇒ edit test. | Advisory; independent judgment wins.            |
+| I know supported forms.     | Ask `doctor --json`; inventories change.        |
 
 Red flags: "FAIL so test is wrong"; "exit 0, all good"; collapsing UNSUPPORTED/INDETERMINATE into FAIL/PASS; "golden passed" without adapter/completeness; claiming gate/merge decision from output; presenting mismatched-revision evidence as current.
 

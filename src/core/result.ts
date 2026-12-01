@@ -126,4 +126,10 @@ export interface RuleFinding {
    * certainty.
    */
   evidenceStrength?: EvidenceStrength;
+  /**
+   * The rule's own version (RuleMetadata.version), copied onto the finding so a
+   * consumer reads it without resolving the registry. Additive and present-only
+   * (D11): omitted when the rule declares none.
+   */
+  ruleVersion?: string;
 }

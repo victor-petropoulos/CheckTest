@@ -229,7 +229,7 @@ describe('toJson — evaluation status', () => {
     const output = analysis(AnalysisStatus.SUCCESS);
     const json = JSON.parse(toJson(output, evaluateRule(RULE, output))) as Record<string, unknown>;
     const keys = Object.keys(json);
-    expect(keys.slice(-3)).toEqual(['schemaVersion', 'testResults', 'summary']);
+    expect(keys.slice(-4)).toEqual(['schemaVersion', 'run_identity', 'testResults', 'summary']);
     expect(json.schemaVersion).toBe(REPORT_SCHEMA_VERSION);
     // No per-test records: the subject-level fallback emits an EMPTY array.
     expect(json.testResults).toEqual([]);
@@ -242,7 +242,14 @@ describe('toJson — evaluation status', () => {
       decidedBy: 'extension',
     };
     const json = JSON.parse(toJson(output, evaluateRule(RULE, output))) as Record<string, unknown>;
-    expect(Object.keys(json).slice(-5)).toEqual(['schemaVersion', 'adapter', 'decidedBy', 'testResults', 'summary']);
+    expect(Object.keys(json).slice(-6)).toEqual([
+      'schemaVersion',
+      'run_identity',
+      'adapter',
+      'decidedBy',
+      'testResults',
+      'summary',
+    ]);
     expect(json.adapter).toBe('typescript');
     expect(json.decidedBy).toBe('extension');
     expect(json.schemaVersion).toBe(REPORT_SCHEMA_VERSION);

@@ -119,6 +119,24 @@ Generated from `RuleMetadata` by `scripts/gen-rule-catalog.ts` — do not edit t
 | Numeric-threshold honesty marker | `thresholds_inert: true`                                                                                                                                                                                                                                                                       |
 | File-level-only evidence         | `file_level_only: true`                                                                                                                                                                                                                                                                        |
 
+### CT-FRESH-001 — external-artifact-freshness
+
+| Catalog field                    | Value                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Purpose                          | external-artifact-freshness diagnostic: reports whether every supplied external coverage/mutation record carries decidable freshness for the analyzed source revision. Transparency rule: PASS when all present records are KNOWN, INDETERMINATE quoting provider reasons otherwise; never FAILs and applies no staleness policy. |
+| Applicability                    | UNIT, COMPONENT, INTEGRATION, CONTRACT, E2E                                                                                                                                                                                                                                                                                       |
+| Required evidence                | `line_coverage`, `mutation_score`                                                                                                                                                                                                                                                                                                 |
+| Analysis scope                   | `test-body`                                                                                                                                                                                                                                                                                                                       |
+| Evaluation                       | metric `line_coverage`, pass_at_least 1, fail_at_most 0; minimum_evidence_completeness PARTIAL; unknown → INDETERMINATE; conflicting → INDETERMINATE; local_decision hook replaces numeric step 7                                                                                                                                 |
+| Evidence completeness policy     | rank (default) for every type                                                                                                                                                                                                                                                                                                     |
+| Rationale                        | Stale or undatable external reports are already flagged UNKNOWN by the coverage and mutation providers (coverage.ts freshness reason; mutation.ts reasonRevision). Surfacing that signal keeps a verdict from resting silently on evidence that may describe a different source revision (rp1-candidate-inventory.md:163-175).    |
+| Limitations                      | Descriptive freshness surface only: it never says a report is good or bad, never FAILs, and applies no staleness-threshold policy. It covers file-level external evidence; absent artifacts are INDETERMINATE, not a freshness verdict.                                                                                           |
+| Lifecycle status                 | active                                                                                                                                                                                                                                                                                                                            |
+| Severity                         | info                                                                                                                                                                                                                                                                                                                              |
+| Documentation reference          | https://github.com/victor-petropoulos/CheckTest/blob/main/docs/rules/catalog.md#ct-fresh-001--external-artifact-freshness                                                                                                                                                                                                         |
+| Numeric-threshold honesty marker | `thresholds_inert: true`                                                                                                                                                                                                                                                                                                          |
+| File-level-only evidence         | `file_level_only: true`                                                                                                                                                                                                                                                                                                           |
+
 <!-- END GENERATED: rule-data-tables -->
 
 ## CT-INT-001 — assertion-required
@@ -185,11 +203,11 @@ Generated from `RuleMetadata` by `scripts/gen-rule-catalog.ts` — do not edit t
 
 `src/rules/ct-demo-001.ts` exists **solely to exercise the engine's N/A path**: it applies only to UNIT, so a COMPONENT fixture case proves the applicability guard short-circuits first; it is not a real quality rule and reports no verdict about component tests (`src/rules/ct-demo-001.ts:1-10`). Its metadata (`src/rules/ct-demo-001.ts:17-31`) declares `applies_to: [UNIT]` (`:22`), `severity: info` (`:29`), and `status: RuleStatus.ACTIVE` (`:30`), but **status alone does not make a rule shipped** — registration is the composition point (`src/cli.ts`, `main()` registration block).
 
-Evidence of non-registration, verified live: `grep -n registerRule src/cli.ts` returns one import and exactly **five** `registerRule(CT_*)` calls inside `src/cli.ts` `main()` (observed at `:589-593` on 2026-11-20), naming CT-INT-001, CT-INT-003, CT-INT-004, CT-COV-001, CT-MUT-001 — no `CT_DEMO_001`. The stub is referenced only in tests as an unregistered N/A witness (`tests/integration/fixtures.test.ts:262-264`) to drive the N/A fixture case (`case-14-not-applicable`); requesting it from the production CLI is rejected as unknown (`tests/rules/rule-contract.test.ts:151,170-173`). Treat it as an unregistered test fixture, not a sixth active rule, when reading `RuleStatus` values in `src/rules/ct-*.ts`.
+Evidence of non-registration, verified live: `grep -n registerRule src/cli.ts` returns one import and exactly **five** `registerRule(CT_*)` calls inside `src/cli.ts` `main()` (re-verified live at `:637-641` on 2026-11-27), naming CT-INT-001, CT-INT-003, CT-INT-004, CT-COV-001, CT-MUT-001 — no `CT_DEMO_001`. The stub is referenced only in tests as an unregistered N/A witness (`tests/integration/fixtures.test.ts:262-264`) to drive the N/A fixture case (`case-14-not-applicable`); requesting it from the production CLI is rejected as unknown (`tests/rules/rule-contract.test.ts:151,170-173`). Treat it as an unregistered test fixture, not a sixth active rule, when reading `RuleStatus` values in `src/rules/ct-*.ts`.
 
 ## Baseline representative fixture set — `tests/fixtures/ct-int-001/`
 
-`ls -d tests/fixtures/ct-int-001/*/ | wc -l` = **44** directories. This is the baseline representative set for CT-INT-001. The integration suite declares **41** of them in its `CASES` table (`tests/integration/fixtures.test.ts:42-84`, length asserted `:202`) and checks each against a `*.expected.json` sidecar (`:203-205,208-210`). Verdict column below is the `rule_result` in each fixture's sidecar; `null` means no verdict is emitted.
+`ls -d tests/fixtures/ct-int-001/*/ | wc -l` = **59** directories (recounted live 2026-11-27; was 44 at the 2026-11-20 baseline). This is the baseline representative set for CT-INT-001. The integration suite declares **56** of them in its `CASES` table (`tests/integration/fixtures.test.ts:58-224`, length asserted `:252`) and checks each against a `*.expected.json` sidecar (`:203-205,208-210`). Verdict column below is the `rule_result` in each fixture's sidecar; `null` means no verdict is emitted.
 
 | Fixture dir                          | Declared in CASES | Sidecar                     | Expected rule / result              |
 | ------------------------------------ | ----------------- | --------------------------- | ----------------------------------- |
@@ -240,7 +258,7 @@ Evidence of non-registration, verified live: `grep -n registerRule src/cli.ts` r
 
 ### Dirs lacking a `*.expected.json` sidecar (verified)
 
-Exactly three, confirmed by iterating all 44 dirs and testing for `*.expected.json`:
+Exactly three, confirmed by iterating all 59 dirs and testing for `*.expected.json` (recounted live 2026-11-27):
 
 - `python-slice-click`
 - `python-slice-packaging`
@@ -258,7 +276,7 @@ Each contains only a `report.json` (observed via `ls -la`); none is listed in `C
 ## Sources
 
 - Field contract: `src/core/rule.ts:39-55,138-225`.
-- Registration: `src/cli.ts` `main()` — five `registerRule(...)` calls (observed at `:589-593` on 2026-11-20); registry validation `src/rules/registry.ts:34-150,171-173`.
+- Registration: `src/cli.ts` `main()` — five `registerRule(...)` calls (re-verified live at `:637-641` on 2026-11-27); registry validation `src/rules/registry.ts:34-150,171-173`.
 - Rule metadata: `src/rules/ct-int-001.ts:54-76`, `ct-int-003.ts:29-93`, `ct-int-004.ts:37-91`, `ct-cov-001.ts:15-37`, `ct-mut-001.ts:31-94`; stub `ct-demo-001.ts:1-31`.
 - Rule contracts: `docs/rules/ct-cov-001-contract.md`, `docs/rules/ct-mut-001-contract.md`.
-- Fixture baseline: `tests/fixtures/ct-int-001/` (44 dirs); `tests/integration/fixtures.test.ts:42-84,202-210,318-329`.
+- Fixture baseline: `tests/fixtures/ct-int-001/` (59 dirs, recounted 2026-11-27); `tests/integration/fixtures.test.ts:58-224,252,318-329`.

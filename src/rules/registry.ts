@@ -42,6 +42,14 @@ function guardIdentity(rule: RuleMetadata): string[] {
       errors.push(`${field} must be a non-empty string`);
     }
   }
+  // Rule version (Phase 4 Unit 1, CAM-1): scheme MAJOR.MINOR. Required at this
+  // registration boundary; the type keeps it optional so unregistered fixtures
+  // stay expressible (src/core/rule.ts RuleMetadata.version).
+  if (rule.version === undefined || rule.version === null || rule.version === '') {
+    errors.push('version must be a non-empty string');
+  } else if (typeof rule.version !== 'string' || !/^\d+\.\d+$/.test(rule.version)) {
+    errors.push('version must be MAJOR.MINOR (e.g. 1.0)');
+  }
   return errors;
 }
 

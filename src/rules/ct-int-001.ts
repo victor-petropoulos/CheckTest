@@ -65,6 +65,7 @@ export const CT_INT_001: RuleMetadata = {
   evaluation: { metric: 'assertion_count', pass_at_least: 1, fail_at_most: 0 },
   severity: 'error',
   status: RuleStatus.ACTIVE,
+  version: '1.0',
   // Advisory, milestone-1 only (validated as non-empty by registry.validateRule,
   // otherwise unused by the engine).
   rationale:

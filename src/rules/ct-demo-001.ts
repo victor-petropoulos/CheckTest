@@ -28,4 +28,5 @@ export const CT_DEMO_001: RuleMetadata = {
   evaluation: { metric: 'assertion_count', pass_at_least: 1, fail_at_most: 0 },
   severity: 'info',
   status: RuleStatus.ACTIVE,
+  version: '1.0',
 };

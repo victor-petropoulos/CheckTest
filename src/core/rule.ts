@@ -187,6 +187,24 @@ export interface RuleMetadata {
    */
   status: RuleStatus;
   /**
+   * The rule's own version — scheme `MAJOR.MINOR` (e.g. '1.0').
+   *
+   * BUMP TRIGGER: any change to the rule's REPORT IMPACT — a report-visible
+   * behaviour change for the same rule id (added or removed finding path,
+   * changed verdict reachability, changed reason contract). Refactors that leave
+   * every report byte identical do NOT bump. Every shipped rule starts at '1.0'
+   * (Phase 4 Unit 1, CAM-1).
+   *
+   * OPTIONAL IN THE TYPE, REQUIRED AT THE REGISTRATION BOUNDARY: rule metadata is
+   * validated DATA, not compiler-enforced shape, so `validateRule` rejects a
+   * missing / empty / non-`MAJOR.MINOR` value (src/rules/registry.ts) and every
+   * registered rule therefore carries one. Keep the compiler permissive so
+   * unregistered experiment fixtures (e.g. CT-DEMO-001) stay expressible.
+   *
+   * Semantics are documented in docs/evaluation-model.md §4 ("Rule model").
+   */
+  version?: string;
+  /**
    * The version in which a DEPRECATED rule was deprecated, e.g. '1.11.0'.
    *
    * REQUIRED when `status` is `RuleStatus.DEPRECATED`: a deprecated rule with

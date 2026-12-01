@@ -135,7 +135,7 @@ const AST_SCRIPT = [
   '    return out',
   'HELPERS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)',
   'def has_self_assert(fn):',
-  '    # ponytail: node-walk body; skip strings/nested defs so snippet literals do not false-positive',
+  '    # shortcut: node-walk body; skip strings/nested defs so snippet literals do not false-positive',
   '    def walk(node):',
   '        if isinstance(node, ast.Constant):',
   '            return False',
@@ -444,7 +444,7 @@ function countAsserts(node: StNode): AssertCount {
 }
 
 function hasSelfAssertCall(node: StNode): boolean {
-  // ponytail: tree-sitter body walk, skip string nodes so snippet literals cannot false-positive
+  // shortcut: tree-sitter body walk, skip string nodes so snippet literals cannot false-positive
   if (node.type === 'call') {
     const fn = node.childForFieldName('function');
     if (fn !== null && fn.type === 'attribute') {
@@ -1062,7 +1062,7 @@ export function collectAnalysis(
   // Per-line declaration index — two declarations on the SAME line would
   // otherwise share an id. Valid python cannot produce that (a `def` owns its
   // logical line), so the index is 0 in practice; it keeps the python id
-  // shape identical to the typescript adapter's. ponytail: one counter per
+  // shape identical to the typescript adapter's, shortcut: one counter per
   // line, incremented in source order (`parsed.tests` is already in source
   // order).
   const perLine = new Map<number, number>();

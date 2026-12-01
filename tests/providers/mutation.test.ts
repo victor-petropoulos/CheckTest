@@ -71,13 +71,15 @@ describe('mutation provider — failure behavior (never fabricate)', () => {
     expect(rec.reason).toContain('malformed');
   });
 
-  it('unsupported format (no files key) -> UNKNOWN + reason', () => {
+  // 2026-11-29 co3-vocab: missing `files` now has its own malformed-report reason;
+  // the old `unsupported` string covered root/schema/files outcomes indistinguishably.
+  it('missing files object -> UNKNOWN + distinct malformed reason', () => {
     const p = tmpFile('unsupported.json', JSON.stringify({ schemaVersion: '2', note: 'nope' }));
     const out = applyMutationReport(analysisWith('src/a.ts'), p);
     const rec = out.evidence.mutation_score;
     expect(rec.availability).toBe(Availability.UNKNOWN);
     expect(rec.value).toBeUndefined();
-    expect(rec.reason).toContain('unsupported');
+    expect(rec.reason).toContain('malformed mutation report: missing or invalid files object');
   });
 });
 
@@ -470,5 +472,71 @@ describe('mutation provider — coverage-map-style mapping (CT-MUT-001 wiring un
     const rec = out.evidence.mutation_score;
     expect(rec.scope).toBe(EVIDENCE_SCOPE_TEST_BODY);
     expect(rec.location).toBeUndefined();
+  });
+});
+
+describe('sibling evidence records — uncovered_critical + coverage_range (Unit 1 backlog #2, RED)', () => {
+  // Pinned: jev/record/ctmut001-payload-2026-11-30.md (sibling_evidence_records, 0.95).
+  // Sibling EvidenceRecords in the SAME file-level evidence map alongside
+  // mutation_score. mutation_score value stays a number (score) — unchanged.
+  // uncovered_critical.value = number of mutants with status 'NoCoverage'
+  //   (mutants in NO test coverage = uncovered critical lines).
+  // coverage_range.value = number[][] of [startLine, endLine] pairs from
+  //   mutants that ARE covered (status other than NoCoverage), union of mutant
+  //   locations. Absent/unparseable report => UNKNOWN + reason (never fabricated).
+
+  it('applyMutationReport emits sibling records alongside mutation_score', () => {
+    const p = tmpFile('siblings-real.json', REAL_SAMPLE);
+    const out = applyMutationReport(analysisWith('src/a.ts'), p);
+    const unc = out.evidence['uncovered_critical'];
+    const rng = out.evidence['coverage_range'];
+    expect(unc).toBeDefined();
+    expect(rng).toBeDefined();
+    // REAL_SAMPLE: one Survived (coveredBy T1) + one Killed (coveredBy T1) => 0 NoCoverage.
+    expect(unc.availability).toBe('KNOWN');
+    expect(unc.value).toBe(0);
+    expect(unc.provenance).toBe(Provenance.EXTERNAL);
+    expect(unc.scope).toBe(EVIDENCE_SCOPE_TEST_BODY);
+    // Both mutants covered: lines 2 and 3 => adjacent ranges merge into [2,3]
+    // (dispatch spec: merged when overlapping OR adjacent; cf. the NoCoverage
+    // case below expecting [1,3]).
+    expect(rng.availability).toBe('KNOWN');
+    expect(rng.value).toEqual([[2, 3]]);
+    expect(rng.provenance).toBe(Provenance.EXTERNAL);
+    expect(rng.scope).toBe(EVIDENCE_SCOPE_TEST_BODY);
+    // score value is the MutationScore object; number semantics = .value.score
+    // (pinned mutation.test.ts:111-119,:441)
+    expect((out.evidence['mutation_score'].value as { score: number }).score).toBe(0.5);
+  });
+
+  it('NoCoverage mutants count into uncovered_critical', () => {
+    const sample =
+      '{"schemaVersion":"2","files":{"src/a.ts":{"mutants":[{"id":"0","mutatorName":"X","location":{"start":{"line":4,"column":0},"end":{"line":6,"column":1}},"status":"NoCoverage"},{"id":"1","mutatorName":"Y","location":{"start":{"line":1,"column":0},"end":{"line":1,"column":5}},"status":"Killed","coveredBy":["T1"]},{"id":"2","mutatorName":"Z","location":{"start":{"line":2,"column":0},"end":{"line":3,"column":9}},"status":"Survived","coveredBy":["T1"]}]}}}';
+    const p = tmpFile('siblings-nocov.json', sample);
+    const out = applyMutationReport(analysisWith('src/a.ts'), p);
+    expect(out.evidence['uncovered_critical'].value).toBe(1);
+    // covered mutants: line1-1, line2-3 => merged [1,3]
+    expect(out.evidence['coverage_range'].value).toEqual([[1, 3]]);
+  });
+
+  it('unreadable/malformed report yields UNKNOWN siblings with reason (never fabricated)', () => {
+    const out = applyMutationReport(analysisWith('src/missing.ts'), join(TMP, 'does-not-exist.json'));
+    const unc = out.evidence['uncovered_critical'];
+    const rng = out.evidence['coverage_range'];
+    expect(unc.availability).toBe('UNKNOWN');
+    expect(unc.value).toBeUndefined();
+    expect(typeof unc.reason).toBe('string');
+    expect(rng.availability).toBe('UNKNOWN');
+    expect(rng.value).toBeUndefined();
+    expect(typeof rng.reason).toBe('string');
+  });
+
+  it('zero-valid-mutants report (ignored only) yields UNKNOWN siblings with reason', () => {
+    const sample =
+      '{"schemaVersion":"2","files":{"src/a.ts":{"mutants":[{"id":"0","mutatorName":"X","location":{"start":{"line":1,"column":0},"end":{"line":1,"column":1}},"status":"Ignored"}]}}}';
+    const p = tmpFile('siblings-ignored.json', sample);
+    const out = applyMutationReport(analysisWith('src/a.ts'), p);
+    expect(out.evidence['uncovered_critical'].availability).toBe('UNKNOWN');
+    expect(out.evidence['coverage_range'].availability).toBe('UNKNOWN');
   });
 });

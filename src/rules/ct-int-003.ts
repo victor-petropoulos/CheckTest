@@ -48,6 +48,7 @@ export const CT_INT_003: RuleMetadata = {
   evaluation: { metric: 'unestablished_assertion', pass_at_least: 1, fail_at_most: 0 },
   severity: 'warning',
   status: RuleStatus.ACTIVE,
+  version: '1.0',
   local_decision: (context) => {
     const record = context.record ?? context;
     const unestablished = record.unestablished_assertions;

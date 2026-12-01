@@ -95,7 +95,7 @@ function finding(
   record?: EvidenceRecord,
   location?: EvidenceLocation,
 ): RuleFinding {
-  // ponytail: reason is mandatory (result.ts) — a verdict without a reason is not
+  // shortcut: reason is mandatory (result.ts) — a verdict without a reason is not
   // reportable, so every return path below builds one instead of defaulting to ''.
   // Location is appended LAST and only when an evidence record carries one, so
   // no verdict ever fabricates a source position (B7 prerequisite).
@@ -119,6 +119,9 @@ function finding(
   }
   if (rule.docsUrl !== undefined) {
     out.docsUrl = rule.docsUrl;
+  }
+  if (rule.version !== undefined) {
+    out.ruleVersion = rule.version;
   }
   if (record !== undefined) {
     // The hook's own location wins over the record's — same rule as before, now
@@ -212,7 +215,7 @@ interface ScopeView {
   framework?: string;
 }
 
-/** ponytail: present so the missing-entry case is a real guard, not a crash. */
+/** shortcut: present so the missing-entry case is a real guard, not a crash. */
 function lookup(scope: ScopeView, type: string): EvidenceRecord | undefined {
   return scope.evidence[type];
 }

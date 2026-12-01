@@ -102,5 +102,6 @@
   "knownLimitations": [
     "Grouping names are descriptive; identities must remain distinct.",
     "WP11 task-16 (jev/record/post-v1151-cluster-rulings-2026-11-21.md) GAP-PY-6 expectation-side ('Amend expectations'): python CT-INT-003 pins INDETERMINATE; ts branch stays PASS."
-  ]
+  ],
+  "justifiedDifferences": {}
 }

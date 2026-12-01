@@ -1,0 +1,40 @@
+{
+  "class": "helpers",
+  "discriminator": "helpers-cross-file",
+  "cliArgs": {
+    "flags": [
+      "--test",
+      "tests/fixtures/ea1-adversarial/helpers/sample.test.ts",
+      "--type",
+      "UNIT",
+      "--rule",
+      "CT-COV-001",
+      "--per-test-run",
+      "--per-declaration-coverage",
+      "--source-revision",
+      "live-head"
+    ]
+  },
+  "expectedSummary": {
+    "indeterminate": 1
+  },
+  "expectedEvidence": {
+    "value": null,
+    "availability": "UNKNOWN",
+    "coverageStatus": "UNAVAILABLE",
+    "evidenceStrength": "UNKNOWN"
+  },
+  "reasonContains": [
+    "run-scoped file-level coverage, not per-test-causal"
+  ],
+  "expectedPerDeclaration": [
+    {
+      "declIndexOrLine": 4,
+      "availability": "UNKNOWN",
+      "value": null,
+      "reasonContains": [
+        "not per-test-causal"
+      ]
+    }
+  ]
+}

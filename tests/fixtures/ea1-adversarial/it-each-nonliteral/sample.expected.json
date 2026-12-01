@@ -1,0 +1,41 @@
+{
+  "class": "it-each-nonliteral",
+  "discriminator": "it-each-nonliteral-table-no-declarations",
+  "cliArgs": {
+    "flags": [
+      "--test",
+      "tests/fixtures/ea1-adversarial/it-each-nonliteral/sample.test.ts",
+      "--type",
+      "UNIT",
+      "--rule",
+      "CT-COV-001",
+      "--per-test-run",
+      "--per-declaration-coverage",
+      "--source-revision",
+      "live-head"
+    ]
+  },
+  "expectedSummary": {
+    "indeterminate": 1
+  },
+  "expectedEvidence": {
+    "availability": "KNOWN",
+    "coverageStatus": "COMPLETE"
+  },
+  "reasonContains": [
+    "per user mapping"
+  ],
+  "expectedPerDeclaration": [],
+  "skipPerDeclReason": "probe 2026-11-27: non-literal it.each(rows=env-parsed) yields testResults: [] (no declarations enumerated) -> no per-decl records; subject-level per-subject no-coverage-data path",
+  "coverageHits": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "_discovery": "probe 2026-11-27 (orchestrator direct CLI, env EA1_ROWS unset): non-literal it.each(rows) -> testResults: [] (NO declarations enumerated; per-decl records absent), but subject-level line_coverage stays KNOWN value 8 COMPLETE reason per user mapping; CT-COV-001 subject verdict INDETERMINATE (summary.indeterminate 1). Gap: rows=env-ternary table not enumerated statically -> zero declarations; subject evidence NOT fabricated, verdict stays INDETERMINATE \u2014 no declaration-level numbers fabricated."
+}

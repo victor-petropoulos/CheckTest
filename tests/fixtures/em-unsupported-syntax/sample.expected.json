@@ -1,0 +1,1 @@
+{"class":"em-unsupported-syntax","cliArgs":{"flags":["--test","tests/fixtures/em-unsupported-syntax/sample.test.ts","--type","UNIT","--rule","CT-INT-004"]},"expectedEvidence":{"value":0,"availability":"UNKNOWN","coverageStatus":"PARTIAL","evidenceStrength":"UNSUPPORTED"},"reasonContains":["could not be classified"],"expectedSummary":{"indeterminate":1}}

@@ -448,7 +448,7 @@ function testScopeResult(filePath: string, declaredType: TestType, entry: Declar
   const established = recognized.filter((finding) => finding.established);
   const gapped = site.gap !== 'none';
 
-  // ponytail: same coverage rule as the file-level record, scoped to ONE
+  // shortcut: same coverage rule as the file-level record, scoped to ONE
   // declaration; a gap forces PARTIAL/UNAVAILABLE instead of a scan verdict.
   const nonePresent = findings.length === 0;
   const allEstablished = unclassified.length === 0 && established.length === recognized.length;
@@ -736,7 +736,7 @@ function collectTestBodyFindings(
   const declarations = new Set<ts.Node>(sites.map((site) => site.node));
   const perDeclaration: DeclarationFindings[] = [];
   // Per-line declaration index — two declarations on the SAME line would
-  // otherwise share an id. ponytail: one counter per line, incremented in
+  // otherwise share an id, shortcut: one counter per line, incremented in
   // source order (`sites` is already in source order).
   const perLine = new Map<number, number>();
   for (const site of sites) {

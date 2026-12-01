@@ -69,8 +69,31 @@ export interface MutationScore {
   pending: number;
 }
 
+/**
+ * File-level sibling signals emitted next to `mutation_score` (Phase 4 Unit 1,
+ * backlog #2; jev/record/ctmut001-payload-2026-11-30.md adopted
+ * `sibling_evidence_records`). Both are derived from the SAME `mutants[]` array
+ * that produced the score, so they can never describe a different report.
+ */
+export interface MutationSiblingSignals {
+  /** Mutants Stryker reports as `NoCoverage`: no test exercises them. */
+  uncovered_critical: number;
+  /** Inclusive `[startLine, endLine]` ranges of COVERED mutants, sorted and merged. */
+  coverage_range: Array<[number, number]>;
+}
+
+/** Per-file sibling derivation: same ok/failure union shape as `scoreMutants`. */
+export type MutationSiblingResult = { ok: true; value: MutationSiblingSignals } | { ok: false; reason: string };
+
 export interface MutationReportResult {
   records: Map<string, EvidenceRecord>;
+  /**
+   * Per-file sibling signals, keyed exactly like `records`. A file is absent
+   * when its score record is UNKNOWN (no valid mutants, revision mismatch) or
+   * when a covered mutant carries no usable location — the caller then emits
+   * UNKNOWN sibling records, never a fabricated empty range.
+   */
+  siblingsFor: Map<string, MutationSiblingResult>;
   provider: string;
   provider_version: string;
   source_revision: string;
@@ -176,6 +199,56 @@ function scoreMutants(mutants: unknown[]): { ok: true; value: MutationScore } | 
   return { ok: true, value: { score: detected / valid, detected, valid, ...c } };
 }
 
+/** A mutant's inclusive source-line range, or undefined when it has none usable. */
+function mutantLineRange(mutant: unknown): [number, number] | undefined {
+  const location = (mutant as Record<string, unknown>).location;
+  if (location === null || typeof location !== 'object') return undefined;
+  const { start, end } = location as { start?: { line?: unknown }; end?: { line?: unknown } };
+  const startLine = start?.line;
+  const endLine = end?.line ?? startLine;
+  if (typeof startLine !== 'number' || !Number.isInteger(startLine)) return undefined;
+  if (typeof endLine !== 'number' || !Number.isInteger(endLine) || endLine < startLine) return undefined;
+  return [startLine, endLine];
+}
+
+/**
+ * Derive `uncovered_critical` + `coverage_range` from the SAME mutants array the
+ * score uses. NoCoverage mutants are the uncovered-critical count and contribute
+ * no range; every other mutant is "covered" and contributes its location.
+ * A covered mutant without a usable location fails the derivation (caller emits
+ * UNKNOWN siblings) rather than silently shrinking the reported range.
+ */
+function siblingSignals(mutants: unknown[]): MutationSiblingResult {
+  let uncovered = 0;
+  const ranges: Array<[number, number]> = [];
+  for (let i = 0; i < mutants.length; i += 1) {
+    const status = (mutants[i] as Record<string, unknown> | null)?.status;
+    if (status === 'NoCoverage') {
+      uncovered += 1;
+      continue;
+    }
+    const range = mutantLineRange(mutants[i]);
+    if (range === undefined) {
+      return { ok: false, reason: `mutant ${i} has no valid location; coverage_range not computable` };
+    }
+    ranges.push(range);
+  }
+
+  ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged: Array<[number, number]> = [];
+  for (const [start, end] of ranges) {
+    const last = merged[merged.length - 1];
+    // Overlapping OR adjacent ranges describe one continuous span (line N+1
+    // directly follows line N), so both merge.
+    if (last !== undefined && start <= last[1] + 1) {
+      last[1] = Math.max(last[1], end);
+    } else {
+      merged.push([start, end]);
+    }
+  }
+  return { ok: true, value: { uncovered_critical: uncovered, coverage_range: merged } };
+}
+
 function isUnavailableRevision(revision: string, analyzed: string | undefined): boolean {
   return analyzed !== undefined && (revision === 'unknown' || analyzed !== revision);
 }
@@ -250,8 +323,9 @@ function parseFiles(
   revision: string,
   mismatch: boolean,
   analyzed: string | undefined,
-): Map<string, EvidenceRecord> {
+): { records: Map<string, EvidenceRecord>; siblingsFor: Map<string, MutationSiblingResult> } {
   const records = new Map<string, EvidenceRecord>();
+  const siblingsFor = new Map<string, MutationSiblingResult>();
   for (const [file, info] of Object.entries(files)) {
     const recInfo = (info ?? {}) as Record<string, unknown>;
     const mutants = Array.isArray(recInfo.mutants) ? (recInfo.mutants as unknown[]) : [];
@@ -260,8 +334,13 @@ function parseFiles(
       ? buildRecord(provider, version, revision, scored.value, mismatch, analyzed, undefined)
       : buildRecord(provider, version, revision, undefined, mismatch, analyzed, scored.reason);
     records.set(file, record);
+    // Siblings describe only a KNOWN score: an unavailable (mismatched revision)
+    // or uncomputable file has no honest sibling claim to make.
+    if (scored.ok && record.availability === Availability.KNOWN) {
+      siblingsFor.set(file, siblingSignals(mutants));
+    }
   }
-  return records;
+  return { records, siblingsFor };
 }
 
 export function parseMutationReport(path: string, opts?: MutationReportOptions): MutationReportResult {
@@ -280,6 +359,7 @@ export function parseMutationReport(path: string, opts?: MutationReportOptions):
   } catch (error) {
     return {
       records: new Map(),
+      siblingsFor: new Map(),
       provider,
       provider_version: version,
       source_revision: revision,
@@ -293,6 +373,7 @@ export function parseMutationReport(path: string, opts?: MutationReportOptions):
   } catch (error) {
     return {
       records: new Map(),
+      siblingsFor: new Map(),
       provider,
       provider_version: version,
       source_revision: revision,
@@ -303,10 +384,11 @@ export function parseMutationReport(path: string, opts?: MutationReportOptions):
   if (json === null || typeof json !== 'object') {
     return {
       records: new Map(),
+      siblingsFor: new Map(),
       provider,
       provider_version: version,
       source_revision: revision,
-      reason: 'unsupported mutation report format',
+      reason: 'malformed mutation report: root is not an object',
       mismatch: mismatch || undefined,
     };
   }
@@ -319,10 +401,11 @@ export function parseMutationReport(path: string, opts?: MutationReportOptions):
   if (typeof schema !== 'string' || !/^[12](\.\d+)*$/.test(schema)) {
     return {
       records: new Map(),
+      siblingsFor: new Map(),
       provider,
       provider_version: version,
       source_revision: revision,
-      reason: 'unsupported mutation report format',
+      reason: `unsupported mutation report schema version: ${String(schema)}`,
       mismatch: mismatch || undefined,
     };
   }
@@ -330,17 +413,26 @@ export function parseMutationReport(path: string, opts?: MutationReportOptions):
   if (obj.files === undefined || typeof obj.files !== 'object' || obj.files === null) {
     return {
       records: new Map(),
+      siblingsFor: new Map(),
       provider,
       provider_version: version,
       source_revision: revision,
-      reason: 'unsupported mutation report format',
+      reason: 'malformed mutation report: missing or invalid files object',
       mismatch: mismatch || undefined,
     };
   }
 
-  const records = parseFiles(obj.files as Record<string, unknown>, provider, version, revision, mismatch, analyzed);
+  const { records, siblingsFor } = parseFiles(
+    obj.files as Record<string, unknown>,
+    provider,
+    version,
+    revision,
+    mismatch,
+    analyzed,
+  );
   const result: MutationReportResult = {
     records,
+    siblingsFor,
     provider,
     provider_version: version,
     source_revision: revision,
@@ -350,10 +442,14 @@ export function parseMutationReport(path: string, opts?: MutationReportOptions):
   return result;
 }
 
-function findFileRecord(parsed: MutationReportResult, filePath: string): EvidenceRecord | undefined {
+/** The matching key/record pair — sibling signals are keyed by the same file key. */
+function findFileEntry(
+  parsed: MutationReportResult,
+  filePath: string,
+): { key: string; record: EvidenceRecord } | undefined {
   const target = normalizePath(filePath);
-  for (const [key, value] of parsed.records) {
-    if (normalizePath(key) === target) return value;
+  for (const [key, record] of parsed.records) {
+    if (normalizePath(key) === target) return { key, record };
   }
   return undefined;
 }
@@ -377,7 +473,79 @@ function unknownRecord(parsed: MutationReportResult, reason: string): EvidenceRe
 }
 
 /**
- * Attach a file-level `mutation_score` record to `AnalysisOutput.evidence`.
+ * One sibling record. Availability and coverage mirror the resolved
+ * `mutation_score` record's state, so a consumer can never see a KNOWN sibling
+ * next to an UNKNOWN score for the same file/revision.
+ */
+function buildSiblingRecord(
+  parsed: MutationReportResult,
+  type: 'uncovered_critical' | 'coverage_range',
+  availability: Availability,
+  value: unknown,
+  reason: string | undefined,
+): EvidenceRecord {
+  const known = availability === Availability.KNOWN;
+  return makeEvidenceRecord({
+    type,
+    value,
+    availability,
+    provenance: Provenance.EXTERNAL,
+    source: parsed.provider,
+    collector_version: parsed.provider_version,
+    scope: EVIDENCE_SCOPE_TEST_BODY,
+    coverage: coverageBlock(known ? CollectionStatus.COMPLETE : CollectionStatus.UNAVAILABLE),
+    provider: parsed.provider,
+    provider_version: parsed.provider_version,
+    source_revision: parsed.source_revision,
+    reason,
+    evidenceStrength: known ? undefined : EvidenceStrength.UNSUPPORTED,
+  });
+}
+
+/**
+ * Sibling records for the file whose `mutation_score` record was resolved.
+ * KNOWN only when that record is KNOWN AND the per-file signals derived; every
+ * unknown path reuses the score record's own reason (mapping note included), so
+ * siblings never invent a reason or an empty `[]` range.
+ */
+function siblingRecords(
+  parsed: MutationReportResult,
+  key: string | undefined,
+  scoreRecord: EvidenceRecord,
+): { uncovered_critical: EvidenceRecord; coverage_range: EvidenceRecord } {
+  const signals = key === undefined ? undefined : parsed.siblingsFor.get(key);
+  if (scoreRecord.availability === Availability.KNOWN && signals !== undefined && signals.ok) {
+    return {
+      uncovered_critical: buildSiblingRecord(
+        parsed,
+        'uncovered_critical',
+        Availability.KNOWN,
+        signals.value.uncovered_critical,
+        scoreRecord.reason,
+      ),
+      coverage_range: buildSiblingRecord(
+        parsed,
+        'coverage_range',
+        Availability.KNOWN,
+        signals.value.coverage_range,
+        scoreRecord.reason,
+      ),
+    };
+  }
+  const reason =
+    (signals !== undefined && !signals.ok ? signals.reason : undefined) ??
+    scoreRecord.reason ??
+    'mutation sibling signals not computable';
+  return {
+    uncovered_critical: buildSiblingRecord(parsed, 'uncovered_critical', Availability.UNKNOWN, undefined, reason),
+    coverage_range: buildSiblingRecord(parsed, 'coverage_range', Availability.UNKNOWN, undefined, reason),
+  };
+}
+
+/**
+ * Attach a file-level `mutation_score` record to `AnalysisOutput.evidence`,
+ * together with its SIBLING records `uncovered_critical` and `coverage_range`
+ * (Phase 4 Unit 1, backlog #2) built from the same per-file mutants.
  * Mutation evidence never reaches a per-declaration scope (roadmap:1086), so no
  * `TestScopeResult` is touched. CT-MUT-001 (active since SP3.2, ct-mut-001.ts:48)
  * consumes this record and flips the verdict when a parseable Stryker report is
@@ -399,20 +567,24 @@ export function applyMutationReport(
     mappedTo !== undefined ? `mutation mapped from ${mappedEntry!.from} to ${mappedTo} per user mapping` : undefined;
 
   let record: EvidenceRecord;
+  let siblingKey: string | undefined;
   if (mappedTo !== undefined) {
-    const targetRecord = findFileRecord(parsed, mappedTo);
+    const target = findFileEntry(parsed, mappedTo);
+    siblingKey = target?.key;
     record =
-      targetRecord !== undefined
+      target !== undefined
         ? {
-            ...targetRecord,
-            reason: targetRecord.reason ? `${mappingReason} (${targetRecord.reason})` : mappingReason,
+            ...target.record,
+            reason: target.record.reason ? `${mappingReason} (${target.record.reason})` : mappingReason,
           }
         : unknownRecord(parsed, `${mappingReason} (no mutation data for ${mappedTo})`);
   } else {
     // Whole-report failure (missing/malformed/unsupported) keeps its parse reason;
     // a parsed report that simply lacks this file gets a per-file reason.
+    const target = findFileEntry(parsed, analysis.subject.file);
+    siblingKey = target?.key;
     record =
-      findFileRecord(parsed, analysis.subject.file) ??
+      target?.record ??
       unknownRecord(
         parsed,
         parsed.records.size === 0 && parsed.reason !== undefined
@@ -423,6 +595,6 @@ export function applyMutationReport(
 
   return {
     ...analysis,
-    evidence: { ...analysis.evidence, mutation_score: record },
+    evidence: { ...analysis.evidence, mutation_score: record, ...siblingRecords(parsed, siblingKey, record) },
   };
 }

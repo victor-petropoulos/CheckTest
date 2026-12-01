@@ -170,6 +170,7 @@
       "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
       "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
       "evidenceStrength": "EXECUTION_ESTABLISHED",
+      "ruleVersion": "1.0",
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<fixture-root>/case-24-vitest-standard/sample.test.ts#it@4:0",
@@ -181,6 +182,10 @@
     }
   ],
   "schemaVersion": "0.5",
+  "run_identity": {
+    "id": "run:a3e09004a2c391b7",
+    "revPinned": false
+  },
   "adapter": "typescript-jest-adapter",
   "decidedBy": "manifest",
   "testResults": [
@@ -344,6 +349,7 @@
           "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
           "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
           "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "ruleVersion": "1.0",
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<fixture-root>/case-24-vitest-standard/sample.test.ts#it@4:0",

@@ -1,0 +1,31 @@
+{
+  "class": "cross-file-ambiguous",
+  "discriminator": "cross-file-ambiguous-basename",
+  "cliArgs": {
+    "flags": [
+      "--test",
+      "tests/fixtures/ea1-adversarial/cross-file-ambiguous/subdirA/sample.test.ts",
+      "--type",
+      "UNIT",
+      "--rule",
+      "CT-COV-001",
+      "--per-test-run",
+      "--per-declaration-coverage",
+      "--source-revision",
+      "live-head"
+    ]
+  },
+  "expectedSummary": {
+    "indeterminate": 1
+  },
+  "expectedEvidence": {
+    "value": null,
+    "availability": "UNKNOWN",
+    "coverageStatus": "UNKNOWN",
+    "evidenceStrength": "UNKNOWN"
+  },
+  "reasonContains": [
+    "no coverage data"
+  ],
+  "expectedPerDeclaration": null
+}

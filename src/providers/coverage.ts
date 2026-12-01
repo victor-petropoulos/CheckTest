@@ -444,7 +444,13 @@ function parseCoverageObject(
       provider_version: version,
       source_revision: revision,
     };
-    if (records.size === 0) result.reason = 'coverage report contained no file entries';
+    if (records.size === 0) {
+      const source = obj.covered as Record<string, unknown>;
+      result.reason =
+        Object.keys(source).length === 0
+          ? 'coverage report contained no file entries'
+          : 'coverage report contained no mappable file entries';
+    }
     if (mismatch) result.mismatch = true;
     return result;
   }
@@ -466,7 +472,13 @@ function parseCoverageObject(
       provider_version: version,
       source_revision: revision,
     };
-    if (records.size === 0) result.reason = 'coverage report contained no file entries';
+    if (records.size === 0) {
+      const source = obj.files as Record<string, unknown>;
+      result.reason =
+        Object.keys(source).length === 0
+          ? 'coverage report contained no file entries'
+          : 'coverage report contained no mappable file entries';
+    }
     if (mismatch) result.mismatch = true;
     return result;
   }
@@ -480,7 +492,12 @@ function parseCoverageObject(
       provider_version: version,
       source_revision: revision,
     };
-    if (records.size === 0) result.reason = 'coverage report contained no file entries';
+    if (records.size === 0) {
+      result.reason =
+        Object.keys(obj).length === 0
+          ? 'coverage report contained no file entries'
+          : 'coverage report contained no mappable file entries';
+    }
     if (mismatch) result.mismatch = true;
     return result;
   }

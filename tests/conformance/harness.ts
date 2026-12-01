@@ -63,6 +63,8 @@ export interface Sidecar {
   expectedApplicability?: string[];
   expectedFindings?: FindingExpectation[] | Record<string, FindingExpectation[]>;
   expectedDiagnostics?: { reasons?: string[] };
+  /** Per-language override paths that must have explicit justification metadata. Keyed by the override path string. */
+  justifiedDifferences?: Record<string, { reason: string; decisionRef: string }>;
   [key: string]: unknown;
 }
 
@@ -130,7 +132,7 @@ interface Ctx {
   mismatches: Diagnostic[];
 }
 
-/** The five registered rules (cli.ts:589-593), imported directly — no registry side effects. */
+/** The five registered rules imported directly from their rule modules — no registry side effects. */
 const REGISTERED_RULES: Record<string, RuleMetadata> = {
   'CT-INT-001': CT_INT_001,
   'CT-INT-003': CT_INT_003,
@@ -618,6 +620,7 @@ export function runFixture(fixtureId: string, language: Language, options?: Adap
   compareEvidence(ctx, fixture.sidecar, language, analysis);
   compareFindings(ctx, fixture.sidecar, language, analysis, evaluations);
   compareReasons(ctx, fixture.sidecar, analysis);
+  checkJustifiedDifferences(ctx, fixture.sidecar, language);
   return {
     fixtureId,
     language,
@@ -632,6 +635,105 @@ export function runFixture(fixtureId: string, language: Language, options?: Adap
 
 /** Plan acceptance alias for runFixture. */
 export const evaluateFixture = runFixture;
+
+/**
+ * Check that every ByLanguage override path has a corresponding justifiedDifferences entry.
+ * For each language branch in expectedEvidenceByLanguage and expectedEnvelopeByLanguage,
+ * compute the diff against the shared block; any path that differs from shared must have
+ * a justifiedDifferences entry, otherwise produce a mismatch diagnostic.
+ */
+export function checkJustifiedDifferences(ctx: Ctx, sidecar: Sidecar, language: Language): void {
+  const justified = sidecar.justifiedDifferences ?? {};
+  const detected = new Set<string>([...overridePaths(sidecar, 'ts'), ...overridePaths(sidecar, 'python')]);
+  // Actually only check detected for THIS language? Per spec: detected = overridePaths(sidecar, 'ts') ∪ overridePaths(sidecar,'python')
+  // But mismatch reporting uses detected set. Keep as specified.
+  for (const path of detected) {
+    if (!justified[path]) {
+      mismatch(
+        ctx,
+        'override without justification: ' + path,
+        { path, justified: false },
+        null,
+        `override without justification: ${path}`,
+      );
+    }
+  }
+  for (const key of Object.keys(justified)) {
+    if (!detected.has(key)) {
+      mismatch(
+        ctx,
+        'justification for non-existing override: ' + key,
+        { path: key, justified: true },
+        null,
+        `justification for non-existing override: ${key}`,
+      );
+    }
+  }
+}
+
+/** Compute the set of override paths for one language branch. */
+export function overridePaths(sidecar: Sidecar, language: Language): string[] {
+  const out = new Set<string>();
+  const evBranch = sidecar.expectedEvidenceByLanguage?.[language];
+  const enBranch = sidecar.expectedEnvelopeByLanguage?.[language];
+  const sharedEv = sidecar.expectedEvidence;
+  const sharedEn = sidecar.expectedEnvelope;
+
+  if (evBranch) {
+    const merged = mergeExpected(evBranch, sharedEv) as Record<string, unknown> | undefined;
+    const mergedPaths = leafPaths(merged);
+    const sharedPaths = new Set<string>(leafPaths(sharedEv));
+    for (const p of mergedPaths) {
+      if (!sharedPaths.has(p)) {
+        out.add(p);
+      } else {
+        const mv = getLeaf(merged, p);
+        const sv = getLeaf(sharedEv, p);
+        if (JSON.stringify(mv) !== JSON.stringify(sv)) out.add(p);
+      }
+    }
+  }
+  if (enBranch) {
+    const merged = mergeExpected(enBranch, sharedEn) as Record<string, unknown> | undefined;
+    const mergedPaths = leafPaths(merged);
+    const sharedPaths = new Set<string>(leafPaths(sharedEn));
+    for (const p of mergedPaths) {
+      if (!sharedPaths.has(p)) {
+        out.add(p);
+      } else {
+        const mv = getLeaf(merged, p);
+        const sv = getLeaf(sharedEn, p);
+        if (JSON.stringify(mv) !== JSON.stringify(sv)) out.add(p);
+      }
+    }
+  }
+  return [...out];
+}
+
+/** Get all leaf paths of a record tree (recursive plain-object traversal). */
+export function leafPaths(node: unknown, prefix = ''): string[] {
+  if (node !== null && typeof node === 'object' && !Array.isArray(node)) {
+    const entries = Object.entries(node as Record<string, unknown>);
+    if (entries.length === 0) return prefix ? [prefix] : [];
+    return entries.flatMap(([k, v]) => leafPaths(v, prefix ? `${prefix}.${k}` : k));
+  }
+  return [prefix];
+}
+
+/** Walk dotted path keys in a tree. */
+export function getLeaf(tree: unknown, path: string): unknown {
+  if (tree === null || tree === undefined) return undefined;
+  const parts = path.split('.');
+  let cur: unknown = tree;
+  for (const part of parts) {
+    if (cur !== null && typeof cur === 'object' && !Array.isArray(cur)) {
+      cur = (cur as Record<string, unknown>)[part];
+    } else {
+      return undefined;
+    }
+  }
+  return cur;
+}
 
 /** §D diagnostic-shape validation, extracted from selfCheck so it is unit-testable (tests-only export). */
 export function assertDiagnosticShape(bad: Diagnostic): void {

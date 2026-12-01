@@ -1642,7 +1642,10 @@ describe('default check stdout byte-stability (WP11 task 24)', () => {
   // `supertest-expect-body` (capabilities.ts 28→30), so the default report bytes
   // changed. T6's cli.ts change writes its TSX warning to stderr only — stdout
   // (and this digest) is unaffected by it.
-  const PINNED_STDOUT_SHA256 = 'af23bd366f1708fccfc4aedde3eff1ca29adcb6782cb9ccca1edf4f5099a1e71';
+  // Rebased 2026-11-27 (WP2.3 EA-3 run_identity additive key — decision record
+  // jev/record/checktest-p2-ea3-field-run-identity-2026-11-27.md; additive block
+  // after schemaVersion, all other bytes unchanged).
+  const PINNED_STDOUT_SHA256 = '6e3aa90080b043f127502ca330e78451d438345893203b4d9d41a24a57c7d168';
   const SUBJECT = 'tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts';
 
   it('default `check` stdout sha256 equals the pinned digest (byte-stability contract)', () => {
