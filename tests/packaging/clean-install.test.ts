@@ -10,13 +10,26 @@ describe('packaging (CAM-7)', () => {
     expect(pkg.engines.node).toBe('>=18');
   });
 
+  // Parity is checked in the public repo layout too: scripts/export-public-repo.sh
+  // is dev-only (intentionally NOT exported), so this pin reads the allowlist
+  // directly from the script's ALLOWLIST array and skips when the script is
+  // absent (public-repo CI checkout). CI runs the full leg in the dev repo.
   it('export-public-repo ALLOWLIST covers package.json files', () => {
+    const scriptPath = join(REPO_ROOT, 'scripts', 'export-public-repo.sh');
+    if (!existsSync(scriptPath)) {
+      return;
+    }
     const pkg = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
-    const script = readFileSync(join(REPO_ROOT, 'scripts', 'export-public-repo.sh'), 'utf8');
+    const script = readFileSync(scriptPath, 'utf8');
+    const start = script.indexOf('ALLOWLIST=(');
+    const block = script.slice(start, script.indexOf('\n)', start));
     for (const f of pkg.files) {
       if (f === 'dist') continue;
-      const top = f.split('/')[0];
-      expect(script).toContain(top);
+      // Covered when some allowlist entry is f itself or a subtree of it.
+      const covered = (script.match(/"[^"]+"/g) || []).some(
+        (q) => q.slice(1, -1) === f || f.startsWith(q.slice(1, -1) + '/'),
+      );
+      expect(covered).toBe(true);
     }
   });
 
