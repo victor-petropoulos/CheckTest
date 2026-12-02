@@ -14,7 +14,7 @@
  * required line is PRINTED for the user to add (see `planGitignore`).
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, isAbsolute, join, resolve } from 'path';
 
 /** The sandbox directory, relative to the target repository root. */
@@ -110,6 +110,12 @@ export function initMutationSandbox(options: SandboxInitOptions = {}): SandboxIn
 
   const sandboxDir = join(dir, SANDBOX_DIR_NAME);
   mkdirSync(sandboxDir, { recursive: true });
+  // S1 hardening: owner-only sandbox (0755 would expose copies of the source
+  // tree to other local users). mkdir inherits the umask, so chmod after it;
+  // POSIX-only — Windows has no POSIX mode bits.
+  if (process.platform !== 'win32') {
+    chmodSync(sandboxDir, 0o700);
+  }
 
   const configPath = join(dir, STRYKER_CONFIG_PATH);
   mkdirSync(dirname(configPath), { recursive: true });

@@ -33,7 +33,7 @@
  * never guessed from the file (plan A3, SPEC:450-458).
  */
 
-import { existsSync, mkdirSync } from 'fs';
+import { existsSync, mkdirSync, statSync } from 'fs';
 import { readFileSync } from 'fs';
 import { execFileSync } from 'child_process';
 import { join, dirname } from 'path';
@@ -928,6 +928,37 @@ function resolveManifestFramework(
 }
 
 /**
+ * S3 hardening: upper bound on a `--mutation-report` file, checked BEFORE the
+ * file is read/parsed so an unbounded report cannot exhaust parse memory.
+ * 10 MiB is ~36x the largest JSON artifact in this repo and ~20000x the largest
+ * real Stryker fixture we ship; real-world Stryker reports are single-digit MB.
+ */
+export const MAX_MUTATION_REPORT_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Refuse an EXISTING mutation report above MAX_MUTATION_REPORT_BYTES (S3) before
+ * `applyMutationReport` reads it. A missing/unreadable file is left to the
+ * provider's documented UNKNOWN-record path (exit 0); only an oversize existing
+ * file is a usage error, mirroring the `unsupported --format` precedent
+ * (docs/exit-codes.md row 1, "invalid value").
+ */
+function assertMutationReportSize(path: string): void {
+  let size: number;
+  try {
+    size = statSync(path).size;
+  } catch {
+    // Missing/unreadable: applyMutationReport emits its UNKNOWN record with the
+    // read reason (mutation.ts:346). Not this guard's concern.
+    return;
+  }
+  if (size > MAX_MUTATION_REPORT_BYTES) {
+    throw new UsageError(
+      `--mutation-report '${path}' is ${size} bytes; the limit is ${MAX_MUTATION_REPORT_BYTES} bytes (S3 guard against unbounded report parsing)`,
+    );
+  }
+}
+
+/**
  * Apply report-backed evidence to the analysis envelope. Composition of the
  * collector output with the coverage/mutation providers belongs to the CLI
  * dispatcher; this helper only moves that existing block off runAnalysis's
@@ -977,6 +1008,8 @@ function applyEvidenceProviders(options: Options, analysis: AnalysisOutput, adap
   // mutation_score record and can flip the verdict (PASS ≥ 0.5, FAIL < 0.5);
   // missing / malformed / zero-valid / mismatched evidence stays INDETERMINATE.
   if (options.mutationReport !== undefined) {
+    // S3: size cap enforced pre-parse (see assertMutationReportSize).
+    assertMutationReportSize(options.mutationReport);
     analysis = applyMutationReport(analysis, options.mutationReport, {
       analyzedRevision,
       coverageMap: options.coverageMap,

@@ -443,7 +443,7 @@ export function parseMutationReport(path: string, opts?: MutationReportOptions):
 }
 
 /** The matching key/record pair — sibling signals are keyed by the same file key. */
-function findFileEntry(
+export function findFileEntry(
   parsed: MutationReportResult,
   filePath: string,
 ): { key: string; record: EvidenceRecord } | undefined {
@@ -477,7 +477,7 @@ function unknownRecord(parsed: MutationReportResult, reason: string): EvidenceRe
  * `mutation_score` record's state, so a consumer can never see a KNOWN sibling
  * next to an UNKNOWN score for the same file/revision.
  */
-function buildSiblingRecord(
+export function buildSiblingRecord(
   parsed: MutationReportResult,
   type: 'uncovered_critical' | 'coverage_range',
   availability: Availability,
@@ -508,7 +508,7 @@ function buildSiblingRecord(
  * unknown path reuses the score record's own reason (mapping note included), so
  * siblings never invent a reason or an empty `[]` range.
  */
-function siblingRecords(
+export function siblingRecords(
   parsed: MutationReportResult,
   key: string | undefined,
   scoreRecord: EvidenceRecord,

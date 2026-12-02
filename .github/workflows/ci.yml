@@ -57,7 +57,7 @@ jobs:
           # package-lock.json legitimately differs from the dev repo: the tarball
           # ships without devDependencies, so `npm install` in CI regenerates the
           # lock. Compare only source files.
-          git diff --exit-code -- src tests
+          git diff --exit-code -- src tests schemas
       - name: smoke CLI
         run: node dist/src/cli.js --version && node dist/src/cli.js check --test tests/cli.test.ts --type UNIT > report.json && jq -e '.analysisStatus' report.json
       - name: rule catalog drift check

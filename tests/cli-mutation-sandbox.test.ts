@@ -10,7 +10,7 @@
  */
 
 import { createHash } from 'crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 
@@ -81,6 +81,23 @@ describe('mutation-sandbox init — sandbox dir creation', () => {
   it('missing init verb exits 1', () => {
     const code = main(['mutation-sandbox']);
     expect(code).toBe(1);
+  });
+
+  // S1 hardening (WP5.7-A): the sandbox holds copies of the source tree during
+  // a mutation run, so it is owner-only (0700), not umask-defaulted 0755.
+  const itPosix = process.platform === 'win32' ? it.skip : it;
+  itPosix('sandbox dir is owner-only (0700) after init', () => {
+    const dir = foreignRepoFixture();
+    try {
+      const code = main(['mutation-sandbox', 'init', '--dir', dir, '--json']);
+      expect(code).toBe(0);
+      const json = JSON.parse(stdout);
+      expect(statSync(json.sandboxDir).mode & 0o777).toBe(0o700);
+      // Owner still writes into the sandbox after the chmod.
+      expect(existsSync(json.configPath)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

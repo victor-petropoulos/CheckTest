@@ -78,11 +78,7 @@
     },
     "decidedBy": {
       "description": "Which dispatch layer selected the adapter. Optional and present-only; only meaningful together with `adapter`. 'unsupported' never reaches the report because it takes the no-adapter envelope path.",
-      "enum": [
-        "flag",
-        "manifest",
-        "extension"
-      ]
+      "enum": ["flag", "manifest", "extension"]
     },
     "deprecatedSince": {
       "type": "string",
@@ -113,30 +109,16 @@
     "testType": {
       "type": "string",
       "description": "Test type. UNKNOWN is the default and is never silently inferred as one of the other values.",
-      "enum": [
-        "UNIT",
-        "COMPONENT",
-        "INTEGRATION",
-        "CONTRACT",
-        "E2E",
-        "UNKNOWN"
-      ]
+      "enum": ["UNIT", "COMPONENT", "INTEGRATION", "CONTRACT", "E2E", "UNKNOWN"]
     },
     "classificationSource": {
       "type": "string",
       "description": "How test_type.value was decided. INFERRED is never authoritative.",
-      "enum": [
-        "EXPLICIT",
-        "INFERRED",
-        "DEFAULT"
-      ]
+      "enum": ["EXPLICIT", "INFERRED", "DEFAULT"]
     },
     "testTypeAssignment": {
       "type": "object",
-      "required": [
-        "value",
-        "source"
-      ],
+      "required": ["value", "source"],
       "properties": {
         "value": {
           "$ref": "#/$defs/testType"
@@ -150,12 +132,7 @@
     "testSubject": {
       "type": "object",
       "description": "Identity of the analyzed file. `framework` and `type` are present only when the collector knew them.",
-      "required": [
-        "id",
-        "name",
-        "file",
-        "language"
-      ],
+      "required": ["id", "name", "file", "language"],
       "properties": {
         "id": {
           "type": "string"
@@ -185,99 +162,56 @@
     "analysisStatus": {
       "type": "string",
       "description": "Collector status: SUCCESS = required steps ran and returned interpretable output; UNSUPPORTED = source, language, framework or capability outside supported scope; FAILED = a required step failed or its output could not be interpreted.",
-      "enum": [
-        "SUCCESS",
-        "UNSUPPORTED",
-        "FAILED"
-      ]
+      "enum": ["SUCCESS", "UNSUPPORTED", "FAILED"]
     },
     "evaluationStatus": {
       "type": "string",
       "description": "Engine reach: EVALUATED = the rule was decided and a finding exists; FAILED = a required analysis step failed and the rule was never asked, so no RuleResult exists and none is invented. FAILED is never a verdict, never a rule FAIL, and never laundered into INDETERMINATE. Across several scopes, EVALUATED wins if ANY scope produced a verdict.",
-      "enum": [
-        "EVALUATED",
-        "FAILED"
-      ]
+      "enum": ["EVALUATED", "FAILED"]
     },
     "completeness": {
       "type": "string",
       "description": "Evidence completeness. Separate from analysisStatus and from verdicts; NOT_APPLICABLE is used only where explicitly justified.",
-      "enum": [
-        "COMPLETE",
-        "INCOMPLETE",
-        "NOT_APPLICABLE"
-      ]
+      "enum": ["COMPLETE", "INCOMPLETE", "NOT_APPLICABLE"]
     },
     "capabilityStatus": {
       "type": "string",
-      "enum": [
-        "AVAILABLE",
-        "PARTIAL",
-        "UNAVAILABLE"
-      ]
+      "enum": ["AVAILABLE", "PARTIAL", "UNAVAILABLE"]
     },
     "provenance": {
       "type": "string",
       "description": "Where an evidence value came from. This is not a confidence score.",
-      "enum": [
-        "DIRECT",
-        "DERIVED",
-        "EXTERNAL"
-      ]
+      "enum": ["DIRECT", "DERIVED", "EXTERNAL"]
     },
     "availability": {
       "type": "string",
       "description": "Whether the collector could decide the value at all. Independent of provenance and of evidenceStrength; the three axes never substitute for one another.",
-      "enum": [
-        "KNOWN",
-        "UNKNOWN",
-        "NOT_APPLICABLE"
-      ]
+      "enum": ["KNOWN", "UNKNOWN", "NOT_APPLICABLE"]
     },
     "collectionStatus": {
       "type": "string",
       "description": "Collection coverage for one evidence type: COMPLETE = the scan ran to completion; PARTIAL = some forms were unscannable; UNAVAILABLE = the collector could not scan.",
-      "enum": [
-        "COMPLETE",
-        "PARTIAL",
-        "UNAVAILABLE"
-      ]
+      "enum": ["COMPLETE", "PARTIAL", "UNAVAILABLE"]
     },
     "evidenceStrength": {
       "type": "string",
       "description": "How an assertion was established along the syntax-to-execution axis. Never a substitute for availability: a strength never turns UNKNOWN into KNOWN, and an omitted strength must not be read as EXECUTION_ESTABLISHED.",
-      "enum": [
-        "SYNTAX_OBSERVED",
-        "EXECUTION_ESTABLISHED",
-        "UNSUPPORTED"
-      ]
+      "enum": ["SYNTAX_OBSERVED", "EXECUTION_ESTABLISHED", "UNSUPPORTED"]
     },
     "ruleResult": {
       "type": "string",
       "description": "The rule's verdict. N/A means the rule does not apply to this subject; INDETERMINATE means it applies but evidence is insufficient, incomplete or conflicting.",
-      "enum": [
-        "PASS",
-        "FAIL",
-        "INDETERMINATE",
-        "N/A"
-      ]
+      "enum": ["PASS", "FAIL", "INDETERMINATE", "N/A"]
     },
     "ruleStatus": {
       "type": "string",
       "description": "Lifecycle status of the rule that produced the finding. Required: a finding is one rule's verdict, so its lifecycle state is part of that verdict's identity.",
-      "enum": [
-        "active",
-        "draft",
-        "deprecated"
-      ]
+      "enum": ["active", "draft", "deprecated"]
     },
     "location": {
       "type": "object",
       "description": "A source position the collector can point at. Never fabricated: the key is absent when no position is known.",
-      "required": [
-        "file",
-        "line"
-      ],
+      "required": ["file", "line"],
       "properties": {
         "file": {
           "type": "string"
@@ -296,11 +230,7 @@
     },
     "evidenceCoverage": {
       "type": "object",
-      "required": [
-        "status",
-        "supported_frameworks",
-        "supported_assertion_forms"
-      ],
+      "required": ["status", "supported_frameworks", "supported_assertion_forms"],
       "properties": {
         "status": {
           "$ref": "#/$defs/collectionStatus"
@@ -323,12 +253,7 @@
     "evidenceConflict": {
       "type": "object",
       "description": "A second, disagreeing value for the same evidence type. Both values and their provenance are preserved; a conflict does not by itself imply incompleteness \u2014 the rule applies its conflicting-evidence policy.",
-      "required": [
-        "value",
-        "source",
-        "provenance",
-        "collector_version"
-      ],
+      "required": ["value", "source", "provenance", "collector_version"],
       "properties": {
         "value": {
           "description": "The conflicting value. null when the provider reported none (JSON has no undefined)."
@@ -348,10 +273,7 @@
     "countReasons": {
       "type": "object",
       "description": "Count plus the reasons for it, attached to a per-declaration evidence record. Present-only: the producing field itself is omitted when the adapter has nothing to report.",
-      "required": [
-        "count",
-        "reasons"
-      ],
+      "required": ["count", "reasons"],
       "properties": {
         "count": {
           "type": "integer",
@@ -369,15 +291,7 @@
     "evidenceRecord": {
       "type": "object",
       "description": "One normalized evidence item. `type` is deliberately absent: the map key this record sits under already names it, and repeating it would be the only field needing a rename. `scope` names the analysis construct scanned, not the subject: it never says WHICH test or file the value belongs to. Attribution is structural (file-level evidence map vs per-declaration testResults[].evidence). The mutation_score record is file-level by design and must NEVER be read as individual-test attribution.",
-      "required": [
-        "value",
-        "availability",
-        "provenance",
-        "source",
-        "collector_version",
-        "scope",
-        "coverage"
-      ],
+      "required": ["value", "availability", "provenance", "source", "collector_version", "scope", "coverage"],
       "properties": {
         "value": {
           "description": "The evidence value. null (not absent) when the producer had no value, so the field set never depends on what the collector knew."
@@ -451,13 +365,7 @@
     "finding": {
       "type": "object",
       "description": "One rule's verdict for one scope. `reason` is always present \u2014 no silent verdicts. Optional metadata is copied from the evaluated rule, never re-authored, and omitted (not empty) when the rule declares none.",
-      "required": [
-        "rule_id",
-        "result",
-        "reason",
-        "evidence",
-        "ruleStatus"
-      ],
+      "required": ["rule_id", "result", "reason", "evidence", "ruleStatus"],
       "properties": {
         "rule_id": {
           "type": "string"
@@ -528,12 +436,7 @@
     "testIdentity": {
       "type": "object",
       "description": "Identity of one test declaration site. The id is deterministic: <file>#<declaration>@<line>:<index>, with no clock or randomness.",
-      "required": [
-        "id",
-        "name",
-        "line",
-        "declaration"
-      ],
+      "required": ["id", "name", "line", "declaration"],
       "properties": {
         "id": {
           "type": "string"
@@ -560,14 +463,7 @@
     "testResult": {
       "type": "object",
       "description": "One declaration's slice of the report: its own identity, analysis status, evidence and findings. Nothing here is derived from a sibling, so a per-test FAIL cannot be masked by a file-level PASS and a file-level FAIL cannot be attributed to a test that did not earn it.",
-      "required": [
-        "test",
-        "analysisStatus",
-        "evaluationStatus",
-        "completeness",
-        "evidence",
-        "ruleResults"
-      ],
+      "required": ["test", "analysisStatus", "evaluationStatus", "completeness", "evidence", "ruleResults"],
       "properties": {
         "test": {
           "$ref": "#/$defs/testIdentity"
@@ -604,14 +500,7 @@
     },
     "summary": {
       "type": "object",
-      "required": [
-        "total",
-        "pass",
-        "fail",
-        "indeterminate",
-        "not_applicable",
-        "failed"
-      ],
+      "required": ["total", "pass", "fail", "indeterminate", "not_applicable", "failed"],
       "properties": {
         "total": {
           "type": "integer",
@@ -646,14 +535,7 @@
     "noAdapterSummary": {
       "type": "object",
       "description": "The zeroed summary of the no-adapter envelope: absence of analysis is explicit, never a PASS or FAIL.",
-      "required": [
-        "total",
-        "pass",
-        "fail",
-        "indeterminate",
-        "not_applicable",
-        "failed"
-      ],
+      "required": ["total", "pass", "fail", "indeterminate", "not_applicable", "failed"],
       "properties": {
         "total": {
           "const": 0
@@ -718,9 +600,7 @@
         "test": {
           "type": "object",
           "description": "Subject identity is limited to the file because no adapter ran.",
-          "required": [
-            "file"
-          ],
+          "required": ["file"],
           "properties": {
             "file": {
               "type": "string"

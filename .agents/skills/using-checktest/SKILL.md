@@ -146,6 +146,10 @@ CheckTest verdicts and workflow decisions are different records. Dispositions: `
 
 Example: a rule returns FAIL, investigation confirms the condition exists, and the team decides it is intentional. The record is: verdict `FAIL`, disposition `ACCEPTED`, and the reason. The original verdict is never rewritten as PASS.
 
+## Workflow dispositions contract (WF-1)
+
+The six dispositions (`FIXED`, `ACCEPTED`, `NOT_A_DEFECT`, `NEEDS_EVIDENCE`, `DEFERRED`, `NOT_APPLICABLE`), the preserved-verdict rule, the evidence-before-changes rule, and the rerun-after-changes rule are documented in agent-workflow.md §9; the authoritative disposition table and rerun rules live in agent-invocation-triggers.md §8.7–§8.8. Dispositions are workflow records kept beside — never instead of — the original CheckTest verdict; REPORT_SCHEMA_VERSION 0.5 is additive-only and carries no disposition keys.
+
 ## When to rerun
 
 Rerun when a relevant test, assertion, structure, helper, fixture, setup/teardown, test data, or required evidence changes; when coverage or mutation evidence is regenerated; when a prior INCOMPLETE cause has been fixed; or when the existing report is stale relative to the current test state. Do not rerun for unrelated production-code changes, unchanged evidence, or a still-valid report. When unsure, verify freshness rather than assume.
@@ -153,6 +157,22 @@ Rerun when a relevant test, assertion, structure, helper, fixture, setup/teardow
 ## Reporting
 
 When CheckTest findings are relevant, report: whether CheckTest was run and why or why not; the evaluation scope; the adapter and framework; the evidence sources and their revisions; counts by verdict; unsupported capabilities and incomplete analysis; key diagnostics; the findings that need attention; dispositions; whether remediation or a rerun happened; and where the authoritative report lives. Reuse the report's own fields; do not invent a second reporting schema. A template is in the [command reference](references/command-reference.md).
+
+## Role boundaries and canonical role flow
+
+CheckTest roles consume the same engine output; no role runs a separate evaluation engine, and role-specific interpretation never rewrites a verdict. Role boundaries (agent-workflow.md §8.1; agent-role-matrix.md §8.2):
+
+- Orchestrator — determines triggers, coordinates, tracks, hands off.
+- Implementer — evaluates tests after relevant changes; investigates findings and changes tests only when warranted.
+- Reviewer — independently inspects findings and evidence; dispositions stay separate from verdicts.
+- Tester — executes analysis, collects supported evidence, invokes CheckTest.
+- Planner — consults capabilities, rules, and evidence limitations; no routine full analysis.
+- Researcher — investigates findings and product gaps.
+- Security Tester — evaluates only supported test-analysis characteristics of automated tests; do not infer application security (secure, vulnerability-free, complete coverage) from CheckTest (agent-workflow.md §8.1, Security Tester).
+
+Canonical role flow (stated once, agent-workflow.md §8.5): implementer → tester → evidence → CheckTest → investigation/remediation → rerun → reviewer → orchestrator.
+
+Production-only changes with unchanged tests do not trigger a run by default (agent-invocation-triggers.md §8.3; agent-role-matrix.md §8.4); regeneration of coverage or mutation evidence is Conditional and needs the §8.4 impact check first.
 
 CheckTest is advisory evidence. The final engineering decision remains yours.
 

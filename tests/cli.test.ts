@@ -25,7 +25,7 @@ import { join } from 'path';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 
-import { main, runAnalysis } from '../src/cli';
+import { main, runAnalysis, MAX_MUTATION_REPORT_BYTES } from '../src/cli';
 import { UsageError } from '../src/cli';
 import { getRule, registerRule } from '../src/rules/registry';
 import { collectAnalysis } from '../src/adapters/typescript/collector';
@@ -454,6 +454,22 @@ describe('CLI --mutation-report', () => {
     expect(ev.availability).toBe('UNKNOWN');
     expect(ev.value).toBeNull();
     expect(ev.reason).toContain('unable to read mutation report');
+  });
+
+  it('S3: existing report above MAX_MUTATION_REPORT_BYTES -> exit 1, limit named on stderr, nothing on stdout', () => {
+    const p = reportFile('s3-oversize.json', 'x'.repeat(MAX_MUTATION_REPORT_BYTES + 1));
+    const code = main(['--test', fixture('case-01-standard-assertion'), '--type', 'UNIT', '--mutation-report', p]);
+    expect(code).toBe(1);
+    expect(stderr).toContain(`the limit is ${MAX_MUTATION_REPORT_BYTES} bytes`);
+    expect(stdout).toBe('');
+  });
+
+  it('S3: report exactly at the cap is not rejected (boundary is >, not >=)', () => {
+    const p = reportFile('s3-at-cap.json', 'x'.repeat(MAX_MUTATION_REPORT_BYTES));
+    const code = main(['--test', fixture('case-01-standard-assertion'), '--type', 'UNIT', '--mutation-report', p]);
+    // Guard passed: the provider ran and degraded the unparseable body to UNKNOWN.
+    expect(code).toBe(0);
+    expect(report().evidence.mutation_score.reason).toContain('malformed mutation report JSON');
   });
 
   it('flag absent: no mutation_score evidence key, output identical to baseline', () => {
