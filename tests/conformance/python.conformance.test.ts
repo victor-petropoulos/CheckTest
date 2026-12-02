@@ -46,6 +46,7 @@ const PY_FIXTURE_IDS = [
   'CF-SETUP-001',
   'CF-NEST-001',
   'CF-PARAM-001',
+  'CF-PARAM-002',
   'CF-UNSUP-001',
   'CF-INCOMP-001',
   'CF-NORULE-001',
@@ -318,29 +319,31 @@ describe('NOT_VERIFIED closure evidence — observed python behavior (matrix row
     });
   });
 
-  describe('matrix 3 — CF-HELPER-001 helper-name detection (actual: absent)', () => {
-    it('assert_valid() call is not counted; no unclassified_constructs, no helper reason', () => {
+  describe('matrix 3 — CF-HELPER-001 helper-name detection (actual: present)', () => {
+    it('assert_valid() call is counted + classified; declaration_gap null', () => {
       const a = analyses.get('CF-HELPER-001')!;
       const tests = a.tests ?? [];
       expect(tests).toHaveLength(1);
       const ac = tests[0].evidence['assertion_count']!;
-      expect(ac.value).toBe(0);
+      expect(ac.value).toBe(1);
       expect(ac.availability).toBe(Availability.KNOWN);
       expect(ac.coverage.status).toBe(CollectionStatus.COMPLETE);
-      expect(ac).not.toHaveProperty('unclassified_constructs');
+      expect(ac.unclassified_constructs).toEqual({
+        count: 1,
+        reasons: ['custom assertion helper call'],
+      });
       expect(ac).not.toHaveProperty('unestablished_assertions');
       expect(ac.reason).toBeUndefined();
       expect(tests[0].declaration_gap).toBeNull();
       expect(a.subject.framework).toBe('pytest');
-      // The ts twin's signal ("unresolvable custom assertion helper") has no
-      // python emitter: matrix row "custom assertion helper detection" closes
-      // as VERIFIED-ABSENT behavior; disposition (adapter gap vs expectation)
-      // is the owner §6.5 gate.
+      // Python emitter now exists per owner ruling 2026-12-02 GAP-PY-1
+      // count+classify (ts twin note kept: TS keeps its own out-of-scope helper
+      // reason; cross-language difference is justified in the conformance sidecar).
     });
   });
 
-  describe('matrix 3 — CF-PARAM-001 parametrize expansion (actual: none)', () => {
-    it('single declaration test_parameterized@4:0, count 1, value 1, no parameterized-construct signal', () => {
+  describe('matrix 3 — CF-PARAM-001 parametrize expansion (actual: additive Option B)', () => {
+    it('single declaration test_parameterized@4:0, count 1, value 1, additive parametrize_case_count 2 (C4 ruling)', () => {
       const source = loadFixture('CF-PARAM-001').sources.python!;
       const a = analyses.get('CF-PARAM-001')!;
       expect(idsOf(a)).toEqual([`${source}#test_parameterized@4:0`]); // 1 declaration, NOT 2 expanded
@@ -350,6 +353,10 @@ describe('NOT_VERIFIED closure evidence — observed python behavior (matrix row
       expect(ac.coverage.status).toBe(CollectionStatus.COMPLETE);
       expect(ac).not.toHaveProperty('unclassified_constructs');
       expect(JSON.stringify(a)).not.toContain('parameterized construct');
+      // C4 Option B (owner ruling 2026-12-02): cases surface additively, no new identity.
+      const acAny = ac as unknown as Record<string, unknown>;
+      expect(acAny['parametrize_case_count']).toBe(2);
+      expect(acAny['parametrize_cases']).toEqual([{ index: 0 }, { index: 1 }]);
     });
   });
 
@@ -464,7 +471,7 @@ describe('GROUP B: observation pass — sidecar comparisons recorded, not assert
     const md = readFileSync(OBS_PATH, 'utf8');
     const summary = md.split('## Mismatch detail')[0];
     const rows = summary.split('\n').filter((l) => l.startsWith('| CF-'));
-    expect(rows.length).toBe(12);
+    expect(rows.length).toBe(PY_FIXTURE_IDS.length);
     const rowIds = rows.map((l) => l.split('|')[1].trim());
     expect(new Set(rowIds)).toEqual(new Set<string>(PY_FIXTURE_IDS));
   });

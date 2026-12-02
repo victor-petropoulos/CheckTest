@@ -48,10 +48,16 @@ import {
   ANALYZER_ID,
   ANALYSIS_SCOPE,
   COLLECTOR_VERSION,
+  CUSTOM_HELPER_REASON,
   EVIDENCE_ASSERTION_COUNT,
+  FIXTURE_ARG_PARAMETRIZE,
+  INDIRECT_PARAMETRIZE,
+  MIXED_PARAMETRIZE,
+  NON_LITERAL_PARAMETRIZE,
   NO_MUTATION_REPORT,
   SUPPORTED_ASSERTION_FORMS,
   SUPPORTED_FRAMEWORKS,
+  UNRESOLVED_CALL_REASON,
   UNSUPPORTED_FORM_GAP,
   UNPARSEABLE_REPORT_GAP,
   gapReason,
@@ -61,6 +67,146 @@ import {
 const ASSERTION_METHODS: ReadonlySet<string> = new Set(
   SUPPORTED_ASSERTION_FORMS.map((form) => (form.startsWith('self.') ? form.slice(5) : '')).filter(Boolean),
 );
+
+/** AD-2 C12: common Python builtins excluded from unresolved-call classification. */
+const PYTHON_BUILTINS: ReadonlySet<string> = new Set([
+  'ArithmeticError',
+  'AssertionError',
+  'AttributeError',
+  'BaseException',
+  'BlockingIOError',
+  'BrokenPipeError',
+  'BufferError',
+  'BytesWarning',
+  'ChildProcessError',
+  'ConnectionAbortedError',
+  'ConnectionError',
+  'ConnectionRefusedError',
+  'ConnectionResetError',
+  'DeprecationWarning',
+  'EOFError',
+  'EnvironmentError',
+  'Exception',
+  'FileExistsError',
+  'FileNotFoundError',
+  'FloatingPointError',
+  'FutureWarning',
+  'GeneratorExit',
+  'IOError',
+  'ImportError',
+  'ImportWarning',
+  'IndentationError',
+  'IndexError',
+  'InterruptedError',
+  'IsADirectoryError',
+  'KeyError',
+  'KeyboardInterrupt',
+  'LookupError',
+  'MemoryError',
+  'ModuleNotFoundError',
+  'NameError',
+  'NotADirectoryError',
+  'NotImplementedError',
+  'OSError',
+  'OverflowError',
+  'PendingDeprecationWarning',
+  'PermissionError',
+  'ProcessLookupError',
+  'RecursionError',
+  'ReferenceError',
+  'ResourceWarning',
+  'RuntimeError',
+  'RuntimeWarning',
+  'StopAsyncIteration',
+  'StopIteration',
+  'SyntaxError',
+  'SyntaxWarning',
+  'SystemError',
+  'SystemExit',
+  'TabError',
+  'TimeoutError',
+  'TypeError',
+  'UnboundLocalError',
+  'UnicodeDecodeError',
+  'UnicodeEncodeError',
+  'UnicodeError',
+  'UnicodeTranslateError',
+  'UnicodeWarning',
+  'UserWarning',
+  'ValueError',
+  'Warning',
+  'ZeroDivisionError',
+  'abs',
+  'aiter',
+  'all',
+  'anext',
+  'any',
+  'ascii',
+  'bin',
+  'bool',
+  'breakpoint',
+  'bytearray',
+  'bytes',
+  'callable',
+  'chr',
+  'classmethod',
+  'compile',
+  'complex',
+  'delattr',
+  'dict',
+  'dir',
+  'divmod',
+  'enumerate',
+  'eval',
+  'exec',
+  'filter',
+  'float',
+  'format',
+  'frozenset',
+  'getattr',
+  'globals',
+  'hasattr',
+  'hash',
+  'help',
+  'hex',
+  'id',
+  'input',
+  'int',
+  'isinstance',
+  'issubclass',
+  'iter',
+  'len',
+  'list',
+  'locals',
+  'map',
+  'max',
+  'memoryview',
+  'min',
+  'next',
+  'object',
+  'oct',
+  'open',
+  'ord',
+  'pow',
+  'print',
+  'property',
+  'range',
+  'repr',
+  'reversed',
+  'round',
+  'set',
+  'setattr',
+  'slice',
+  'sorted',
+  'staticmethod',
+  'str',
+  'sum',
+  'super',
+  'tuple',
+  'type',
+  'vars',
+  'zip',
+]);
 
 /* ------------------------------------------------------------------ *
  * Substrate loading (lazily, optional-safe)
@@ -109,6 +255,10 @@ export interface ParsedPythonCoverage {
 interface AssertCount {
   total: number;
   strength: EvidenceStrength[];
+  /** AD-2 C12: same-file custom helper calls counted as assertions. */
+  helperCallCount: number;
+  /** AD-2 C12: unresolved simple-name calls (no fabrication). */
+  unresolvedCallReasons: string[];
 }
 
 interface PythonTest {
@@ -120,12 +270,19 @@ interface PythonTest {
   asserts: AssertCount;
   /** Framework inferred from this declaration's syntax (pytest vs unittest). */
   framework: string;
+  /** AD-2 C5: present-only when a parametrize decorator is detected. */
+  cases?: { count: number; reason?: string };
+  /** AD-2 C5 row 62: plain def with fixture-provided arg, no conftest (no parametrize). */
+  fixtureArgReason?: string;
 }
 
 /** stdlib-ast fallback script: emits the SAME JSON shape the tree-sitter walk builds. */
 const AST_SCRIPT = [
   'import ast, json, sys',
   'METHODS = set(sys.argv[2].split(",")) if len(sys.argv) > 2 else set()',
+  'PY_BUILTINS = set(["ArithmeticError","AssertionError","AttributeError","BaseException","BlockingIOError","BrokenPipeError","BufferError","BytesWarning","ChildProcessError","ConnectionAbortedError","ConnectionError","ConnectionRefusedError","ConnectionResetError","DeprecationWarning","EOFError","EnvironmentError","Exception","FileExistsError","FileNotFoundError","FloatingPointError","FutureWarning","GeneratorExit","IOError","ImportError","ImportWarning","IndentationError","IndexError","InterruptedError","IsADirectoryError","KeyError","KeyboardInterrupt","LookupError","MemoryError","ModuleNotFoundError","NameError","NotADirectoryError","NotImplementedError","OSError","OverflowError","PendingDeprecationWarning","PermissionError","ProcessLookupError","RecursionError","ReferenceError","ResourceWarning","RuntimeError","RuntimeWarning","StopAsyncIteration","StopIteration","SyntaxError","SyntaxWarning","SystemError","SystemExit","TabError","TimeoutError","TypeError","UnboundLocalError","UnicodeDecodeError","UnicodeEncodeError","UnicodeError","UnicodeTranslateError","UnicodeWarning","UserWarning","ValueError","Warning","ZeroDivisionError","abs","aiter","all","anext","any","ascii","bin","bool","breakpoint","bytearray","bytes","callable","chr","classmethod","compile","complex","delattr","dict","dir","divmod","enumerate","eval","exec","filter","float","format","frozenset","getattr","globals","hasattr","hash","help","hex","id","input","int","isinstance","issubclass","iter","len","list","locals","map","max","memoryview","min","next","object","oct","open","ord","pow","print","property","range","repr","reversed","round","set","setattr","slice","sorted","staticmethod","str","sum","super","tuple","type","vars","zip"])',
+  'CUSTOM_HELPER_REASON = "custom assertion helper call"',
+  'UNRESOLVED_CALL_REASON = "unresolved call"',
   'def decs(node):',
   '    out = []',
   '    for d in getattr(node, "decorator_list", []):',
@@ -134,6 +291,48 @@ const AST_SCRIPT = [
   '        out.append(name)',
   '    return out',
   'HELPERS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)',
+  'def is_direct_assertion_node(n):',
+  '    if isinstance(n, ast.Assert):',
+  '        return True',
+  '    if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute):',
+  '        attr = n.func.attr',
+  '        if attr in METHODS:',
+  '            return True',
+  '        if attr == "raises" and isinstance(n.func.value, ast.Name) and n.func.value.id == "pytest":',
+  '            return True',
+  '    return False',
+  'def body_has_direct_assert(node):',
+  '    if is_direct_assertion_node(node):',
+  '        return True',
+  '    if isinstance(node, ast.Constant):',
+  '        return False',
+  '    for child in ast.iter_child_nodes(node):',
+  '        if body_has_direct_assert(child):',
+  '            return True',
+  '    return False',
+  'def collect_file_defs(tree):',
+  '    helper_names = set()',
+  '    defined_names = set()',
+  '    def walk(n):',
+  '        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):',
+  '            defined_names.add(n.name)',
+  '            if body_has_direct_assert(n):',
+  '                helper_names.add(n.name)',
+  '            for a in n.args.args + n.args.kwonlyargs + n.args.posonlyargs:',
+  '                defined_names.add(a.arg)',
+  '            if n.args.vararg: defined_names.add(n.args.vararg.arg)',
+  '            if n.args.kwarg: defined_names.add(n.args.kwarg.arg)',
+  '        elif isinstance(n, ast.ClassDef):',
+  '            defined_names.add(n.name)',
+  '        elif isinstance(n, (ast.Import, ast.ImportFrom)):',
+  '            for alias in n.names:',
+  '                defined_names.add(alias.asname or alias.name.split(".")[0])',
+  '        if isinstance(n, ast.Constant):',
+  '            return',
+  '        for child in ast.iter_child_nodes(n):',
+  '            walk(child)',
+  '    walk(tree)',
+  '    return {"helperNames": helper_names, "definedNames": defined_names}',
   'def has_self_assert(fn):',
   '    # shortcut: node-walk body; skip strings/nested defs so snippet literals do not false-positive',
   '    def walk(node):',
@@ -150,8 +349,44 @@ const AST_SCRIPT = [
   '        return False',
   '    return walk(fn)',
   'BRANCHES = tuple(getattr(ast, n) for n in ("If", "For", "AsyncFor", "While", "Try", "TryStar", "Match", "match_case", "ExceptHandler", "comprehension", "IfExp") if hasattr(ast, n))',
-  'def count_asserts(fn):',
-  '    out = {"total": 0, "strength": []}',
+  'def collect_pattern_identifiers(node, out_set):',
+  '    if isinstance(node, ast.Name):',
+  '        out_set.add(node.id)',
+  '        return',
+  '    if isinstance(node, (ast.Tuple, ast.List)):',
+  '        for e in node.elts: collect_pattern_identifiers(e, out_set)',
+  '        return',
+  '    if isinstance(node, ast.Starred):',
+  '        collect_pattern_identifiers(node.value, out_set)',
+  '        return',
+  '    for child in ast.iter_child_nodes(node):',
+  '        if isinstance(child, ast.Name): out_set.add(child.id)',
+  '        elif isinstance(child, (ast.Tuple, ast.List, ast.Starred)): collect_pattern_identifiers(child, out_set)',
+  'def collect_local_names(node, out_set):',
+  '    if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):',
+  '        targets = node.targets if isinstance(node, ast.Assign) else [node.target]',
+  '        for t in targets: collect_pattern_identifiers(t, out_set)',
+  '    elif isinstance(node, ast.NamedExpr):',
+  '        if isinstance(node.target, ast.Name): out_set.add(node.target.id)',
+  '    elif isinstance(node, (ast.For, ast.AsyncFor)):',
+  '        collect_pattern_identifiers(node.target, out_set)',
+  '    elif isinstance(node, ast.withitem) and node.optional_vars is not None:',
+  '        collect_pattern_identifiers(node.optional_vars, out_set)',
+  '    elif isinstance(node, ast.ExceptHandler) and node.name:',
+  '        out_set.add(node.name)',
+  '    elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):',
+  '        out_set.add(node.name)',
+  '    elif isinstance(node, (ast.Import, ast.ImportFrom)):',
+  '        for alias in node.names: out_set.add(alias.asname or alias.name.split(".")[0])',
+  '    if isinstance(node, ast.Constant):',
+  '        return',
+  '    for child in ast.iter_child_nodes(node):',
+  '        collect_local_names(child, out_set)',
+  'def count_asserts(fn, ctx=None):',
+  '    out = {"total": 0, "strength": [], "helperCallCount": 0, "unresolvedCallReasons": []}',
+  '    local_names = set()',
+  '    if ctx is not None:',
+  '        collect_local_names(fn, local_names)',
   '    def classify(node):',
   '        if isinstance(node, ast.Assert):',
   '            return "EXECUTION_ESTABLISHED"',
@@ -163,6 +398,14 @@ const AST_SCRIPT = [
   '                if isinstance(node.func.value, ast.Name) and node.func.value.id == "pytest":',
   '                    return "EXECUTION_ESTABLISHED"',
   '                return "UNSUPPORTED"',
+  '        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and ctx is not None:',
+  '            name = node.func.id',
+  '            if name in ctx["helperNames"]:',
+  '                out["helperCallCount"] += 1',
+  '                return "SYNTAX_OBSERVED"',
+  '            if name not in ctx["definedNames"] and name not in local_names and name not in PY_BUILTINS:',
+  '                if UNRESOLVED_CALL_REASON not in out["unresolvedCallReasons"]:',
+  '                    out["unresolvedCallReasons"].append(UNRESOLVED_CALL_REASON)',
   '        return None',
   '    def walk(node, nested):',
   '        kind = classify(node)',
@@ -173,15 +416,89 @@ const AST_SCRIPT = [
   '            walk(child, nested or isinstance(child, HELPERS) or isinstance(child, BRANCHES))',
   '    walk(fn, False)',
   '    return out',
+  '# AD-2 C5: parametrize parsing (substrate parity with walkNative)',
+  'def is_literal_constant(n):',
+  '    if isinstance(n, ast.Constant):',
+  '        return isinstance(n.value, (int, float, str, bool, type(None)))',
+  '    if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.UAdd, ast.USub)):',
+  '        return is_literal_constant(n.operand)',
+  '    return False',
+  'def is_literal_element(n):',
+  '    if is_literal_constant(n):',
+  '        return True',
+  '    if isinstance(n, (ast.Tuple, ast.List)):',
+  '        return len(n.elts) == 0 or all(is_literal_element(e) for e in n.elts)',
+  '    return False',
+  'def classify_parametrize(d):',
+  '    if not isinstance(d, ast.Call):',
+  '        return {"kind": "non-literal", "count": 1, "reason": "non-literal parametrize values"}',
+  '    indirect_true = False',
+  '    for kw in d.keywords:',
+  '        if kw.arg == "indirect":',
+  '            if isinstance(kw.value, ast.Constant) and kw.value.value is True:',
+  '                indirect_true = True',
+  '            elif isinstance(kw.value, ast.Constant) and kw.value.value is False:',
+  '                pass',
+  '            else:',
+  '                indirect_true = True',
+  '    if indirect_true:',
+  '        return {"kind": "indirect", "count": 1, "reason": "indirect=True parametrize"}',
+  '    if len(d.args) >= 1:',
+  '        a0 = d.args[0]',
+  '        a0ok = (isinstance(a0, ast.Constant) and isinstance(a0.value, str)) or (isinstance(a0, ast.List) and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in a0.elts))',
+  '        if not a0ok:',
+  '            return {"kind": "non-literal", "count": 1, "reason": "non-literal parametrize values"}',
+  '    if len(d.args) < 2:',
+  '        return {"kind": "non-literal", "count": 1, "reason": "non-literal parametrize values"}',
+  '    argvalues = d.args[1]',
+  '    if not isinstance(argvalues, ast.List):',
+  '        return {"kind": "non-literal", "count": 1, "reason": "non-literal parametrize values"}',
+  '    has_lit = any(is_literal_element(e) for e in argvalues.elts)',
+  '    has_nonlit = any(not is_literal_element(e) for e in argvalues.elts)',
+  '    if has_nonlit and has_lit:',
+  '        return {"kind": "mixed", "count": 1, "reason": "mixed literal/non-literal parametrize values"}',
+  '    if has_nonlit:',
+  '        return {"kind": "non-literal", "count": 1, "reason": "non-literal parametrize values"}',
+  '    return {"kind": "expandable", "count": len(argvalues.elts)}',
+  'def param_names(fn, in_class):',
+  '    args = fn.args.args',
+  '    names = [a.arg for a in args]',
+  '    if in_class and names and names[0] in ("self", "cls"):',
+  '        names = names[1:]',
+  '    return names',
+  'def compute_cases(fn, in_class):',
+  '    param_decos = [d for d in getattr(fn, "decorator_list", []) if (getattr(d.func if isinstance(d, ast.Call) else d, "id", None) or getattr(d.func if isinstance(d, ast.Call) else d, "attr", None)) == "parametrize"]',
+  '    if not param_decos:',
+  '        if "given" not in decs(fn) and len(param_names(fn, in_class)) > 0:',
+  '            return {"fixtureArgReason": "fixture-provided parametrize arg"}',
+  '        return {}',
+  '    classes = [classify_parametrize(d) for d in param_decos]',
+  '    for c in classes:',
+  '        if c["kind"] == "indirect":',
+  '            return {"cases": {"count": 1, "reason": "indirect=True parametrize"}}',
+  '    for c in classes:',
+  '        if c["kind"] in ("non-literal", "mixed"):',
+  '            return {"cases": {"count": 1, "reason": c.get("reason", "non-literal parametrize values")}}',
+  '    count = 1',
+  '    for c in classes:',
+  '        count *= c["count"]',
+  '    return {"cases": {"count": count}}',
   'tree = ast.parse(open(sys.argv[1], "rb").read(), sys.argv[1])',
+  'ctx = collect_file_defs(tree)',
   'tests = []',
   'def is_test(n):',
   '    return isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name.startswith("test_")',
+  'def mk_test(s, in_class, framework):',
+  '    t = {"name": s.name, "line": s.lineno, "end": getattr(s, "end_lineno", None) or s.lineno, "given": "given" in decs(s), "asserts": count_asserts(s, ctx), "framework": framework}',
+  '    extra = compute_cases(s, in_class)',
+  '    if "cases" in extra: t["cases"] = extra["cases"]',
+  '    if "fixtureArgReason" in extra: t["fixtureArgReason"] = extra["fixtureArgReason"]',
+  '    return t',
   'for node in tree.body:',
   '    if isinstance(node, ast.ClassDef) and node.name.startswith("Test"):',
-  '        tests += [{"name": s.name, "line": s.lineno, "end": getattr(s, "end_lineno", None) or s.lineno, "given": "given" in decs(s), "asserts": count_asserts(s), "framework": "unittest"} for s in node.body if is_test(s)]',
+  '        tests += [mk_test(s, True, "unittest") for s in node.body if is_test(s)]',
   '    if is_test(node):',
-  '        tests.append({"name": node.name, "line": node.lineno, "end": getattr(node, "end_lineno", None) or node.lineno, "given": "given" in decs(node), "asserts": count_asserts(node), "framework": ("unittest" if has_self_assert(node) else "pytest")})',
+  '        tests.append(mk_test(node, False, "unittest" if has_self_assert(node) else "pytest"))',
   'print(json.dumps({"tests": tests, "totalAsserts": sum(t["asserts"]["total"] for t in tests)}))',
 ].join('\n');
 
@@ -386,6 +703,217 @@ function decoratedWithGiven(node: StNode): boolean {
   return (parent.children ?? []).some((child) => child.type === 'decorator' && decoratorName(child) === 'given');
 }
 
+/** AD-2 C5: collect decorator nodes on a function (decorated_definition wrapper). */
+function decoratorNodes(node: StNode): StNode[] {
+  const parent = (node as StNode & { parent?: StNode }).parent;
+  if (parent !== undefined && parent !== null && parent.type === 'decorated_definition') {
+    return (parent.children ?? []).filter((child) => child.type === 'decorator');
+  }
+  return (node.children ?? []).filter((child) => child.type === 'decorator');
+}
+
+function callNodeFromDecorator(decorator: StNode): StNode | null {
+  return (decorator.children ?? []).find((child) => child.type === 'call') ?? null;
+}
+
+function callArgs(call: StNode): StNode[] {
+  const argsNode = call.childForFieldName('arguments') ?? (call.children ?? []).find((c) => c.type === 'argument_list');
+  if (argsNode === null || argsNode === undefined) return [];
+  return (argsNode.children ?? []).filter(
+    (c) => c.type !== '(' && c.type !== ')' && c.type !== ',' && c.type !== 'comment',
+  );
+}
+
+const LITERAL_CONSTANT_TYPES = new Set(['string', 'concatenated_string', 'integer', 'float', 'true', 'false', 'none']);
+const BOOL_NONE_IDENTIFIERS = new Set(['None', 'True', 'False']);
+
+function isLiteralConstant(node: StNode): boolean {
+  if (LITERAL_CONSTANT_TYPES.has(node.type)) return true;
+  // tree-sitter-python may represent None/True/False as identifiers in some grammars
+  if (node.type === 'identifier') return BOOL_NONE_IDENTIFIERS.has(node.text);
+  if (node.type !== 'unary_operator') return false;
+  // negative/positive numbers: unary_operator with -/+ and literal child
+  const hasSign = (node.children ?? []).some((c) => c.type === '-' || c.type === '+');
+  if (!hasSign) return false;
+  const arg = (node.children ?? []).find((c) => c.type !== '-' && c.type !== '+' && c.type !== 'comment');
+  return arg !== undefined && isLiteralConstant(arg);
+}
+
+function isLiteralElement(node: StNode): boolean {
+  if (isLiteralConstant(node)) return true;
+  if (node.type === 'tuple' || node.type === 'list') {
+    const items = (node.children ?? []).filter(
+      (c) => c.type !== '(' && c.type !== ')' && c.type !== '[' && c.type !== ']' && c.type !== ',',
+    );
+    return items.length > 0 ? items.every(isLiteralElement) : true;
+  }
+  return false;
+}
+
+function listElements(node: StNode): StNode[] | null {
+  if (node.type !== 'list') return null;
+  return (node.children ?? []).filter(
+    (c) => c.type !== '[' && c.type !== ']' && c.type !== ',' && c.type !== 'comment',
+  );
+}
+
+const PARAM_NAME_FIELD_TYPES = new Set(['default_parameter', 'typed_parameter', 'typed_default_parameter']);
+const PARAM_SPLAT_TYPES = new Set(['list_splat_pattern', 'dictionary_splat_pattern']);
+
+function paramNameFromChild(child: StNode): string | undefined {
+  if (child.type === 'identifier') return child.text;
+  if (PARAM_NAME_FIELD_TYPES.has(child.type)) {
+    return (child.childForFieldName('name') ?? (child.children ?? []).find((c) => c.type === 'identifier'))?.text;
+  }
+  if (PARAM_SPLAT_TYPES.has(child.type)) {
+    return (child.children ?? []).find((c) => c.type === 'identifier')?.text;
+  }
+  return undefined;
+}
+
+function extractParamNames(node: StNode): string[] {
+  const params = node.childForFieldName('parameters') ?? (node.children ?? []).find((c) => c.type === 'parameters');
+  if (params === null || params === undefined) return [];
+  const names: string[] = [];
+  for (const child of params.children ?? []) {
+    const name = paramNameFromChild(child);
+    if (name !== undefined) names.push(name);
+  }
+  return names;
+}
+
+interface ParametrizeClassification {
+  kind: 'expandable' | 'non-literal' | 'indirect' | 'mixed';
+  count: number;
+  reason?: string;
+}
+
+function keywordArgValue(arg: StNode): StNode | undefined {
+  const kids = (arg.children ?? []).filter((c) => c.type !== 'comment');
+  const eqIdx = kids.findIndex((c) => c.type === '=');
+  if (eqIdx >= 0) return kids[eqIdx + 1];
+  return arg.childForFieldName('value') ?? kids.filter((c) => c.type !== 'identifier' && c.type !== '=').pop();
+}
+
+function isIndirectFlagTrue(arg: StNode): boolean {
+  const key = arg.childForFieldName('name') ?? (arg.children ?? []).find((c) => c.type === 'identifier');
+  if (!key || key.text !== 'indirect') return false;
+  const vNode = keywordArgValue(arg);
+  if (vNode === undefined) return true; // C5 §2: non-literal/unresolvable => INDIRECT
+  if (vNode.type === 'true' || (vNode.type === 'identifier' && vNode.text === 'True')) return true;
+  if (vNode.type === 'false' || (vNode.type === 'identifier' && vNode.text === 'False')) return false;
+  return true; // C5 §2: indirect=<non-literal> => INDIRECT
+}
+
+function splitParametrizeArgs(args: StNode[]): { positional: StNode[]; indirect: boolean } {
+  const positional: StNode[] = [];
+  let indirect = false;
+  for (const arg of args) {
+    if (arg.type !== 'keyword_argument') {
+      positional.push(arg);
+      continue;
+    }
+    if (isIndirectFlagTrue(arg)) indirect = true;
+  }
+  return { positional, indirect };
+}
+
+function isValidArgnames(node: StNode): boolean {
+  if (node.type === 'string' || node.type === 'concatenated_string') return true;
+  if (node.type !== 'list') return false;
+  return (listElements(node) ?? []).every((e) => e.type === 'string' || e.type === 'concatenated_string');
+}
+
+// C5 §2 decision table for argvalues classification (total function over element kinds).
+const ARGVALUES_CLASSIFIERS: Array<{
+  when: (hasLiteral: boolean, hasNonLiteral: boolean) => boolean;
+  result: (count: number) => ParametrizeClassification;
+}> = [
+  {
+    when: (hasLiteral, hasNonLiteral) => hasNonLiteral && hasLiteral,
+    result: () => ({ kind: 'mixed', count: 1, reason: MIXED_PARAMETRIZE }),
+  },
+  {
+    when: (_hasLiteral, hasNonLiteral) => hasNonLiteral,
+    result: () => ({ kind: 'non-literal', count: 1, reason: NON_LITERAL_PARAMETRIZE }),
+  },
+  {
+    when: () => true,
+    result: (count) => ({ kind: 'expandable', count }),
+  },
+];
+
+function classifyArgvalues(argvalues: StNode | undefined): ParametrizeClassification {
+  if (argvalues === undefined) return { kind: 'non-literal', count: 1, reason: NON_LITERAL_PARAMETRIZE };
+  const elements = listElements(argvalues);
+  if (elements === null) return { kind: 'non-literal', count: 1, reason: NON_LITERAL_PARAMETRIZE };
+  let hasLiteral = false;
+  let hasNonLiteral = false;
+  for (const el of elements) {
+    if (isLiteralElement(el)) hasLiteral = true;
+    else hasNonLiteral = true;
+  }
+  const classifier = ARGVALUES_CLASSIFIERS.find((c) => c.when(hasLiteral, hasNonLiteral));
+  return (classifier ?? ARGVALUES_CLASSIFIERS[ARGVALUES_CLASSIFIERS.length - 1]).result(elements.length);
+}
+
+function classifyParametrizeDecorator(call: StNode): ParametrizeClassification {
+  const { positional, indirect } = splitParametrizeArgs(callArgs(call));
+  if (indirect) return { kind: 'indirect', count: 1, reason: INDIRECT_PARAMETRIZE };
+
+  // C5 §2: arg1 (argnames) non-literal => NON-LITERAL
+  const argnames = positional[0];
+  if (argnames !== undefined && !isValidArgnames(argnames)) {
+    return { kind: 'non-literal', count: 1, reason: NON_LITERAL_PARAMETRIZE };
+  }
+
+  return classifyArgvalues(positional[1]);
+}
+
+function computeCasesForTest(
+  node: StNode,
+  inClass: boolean,
+): { cases?: PythonTest['cases']; fixtureArgReason?: string } {
+  const decos = decoratorNodes(node);
+  const paramDecos = decos.filter((d) => decoratorName(d) === 'parametrize');
+  if (paramDecos.length === 0) {
+    // C5 §2 row 62: plain def with fixture-provided param, no conftest.
+    // @given supplies args via hypothesis, not pytest fixtures — do not flag.
+    const hasGiven = decos.some((d) => decoratorName(d) === 'given');
+    if (!hasGiven) {
+      const names = extractParamNames(node).filter((n) => !(inClass && n === 'self') && n !== 'cls');
+      if (names.length > 0) {
+        return { fixtureArgReason: FIXTURE_ARG_PARAMETRIZE };
+      }
+    }
+    return {};
+  }
+
+  const classifications: ParametrizeClassification[] = [];
+  for (const deco of paramDecos) {
+    const call = callNodeFromDecorator(deco);
+    if (call === null) {
+      classifications.push({ kind: 'non-literal', count: 1, reason: NON_LITERAL_PARAMETRIZE });
+      continue;
+    }
+    classifications.push(classifyParametrizeDecorator(call));
+  }
+
+  // Any indirect => INDIRECT (whole declaration)
+  const indirect = classifications.find((c) => c.kind === 'indirect');
+  if (indirect) {
+    return { cases: { count: 1, reason: INDIRECT_PARAMETRIZE } };
+  }
+  // Any non-literal or mixed => whole-declaration NON-LITERAL (C5 §2)
+  const nonLit = classifications.find((c) => c.kind === 'non-literal' || c.kind === 'mixed');
+  if (nonLit) {
+    return { cases: { count: 1, reason: nonLit.reason ?? NON_LITERAL_PARAMETRIZE } };
+  }
+  // All expandable: cartesian product
+  const count = classifications.reduce((acc, c) => acc * c.count, 1);
+  return { cases: { count } };
+}
+
 /** Node types that make any contained assertion non-straight-line (D10). */
 const PYTHON_NESTED_DEF_TYPES: ReadonlySet<string> = new Set(['function_definition', 'class_definition', 'lambda']);
 const PYTHON_BRANCH_TYPES: ReadonlySet<string> = new Set([
@@ -406,9 +934,155 @@ const PYTHON_BRANCH_TYPES: ReadonlySet<string> = new Set([
   'generator_expression',
 ]);
 
-function countAsserts(node: StNode): AssertCount {
+interface FileCallContext {
+  helperNames: ReadonlySet<string>;
+  definedNames: ReadonlySet<string>;
+}
+
+function isDirectAssertionNode(n: StNode): boolean {
+  if (n.type === 'assert_statement') return true;
+  if (n.type !== 'call') return false;
+  const fn = n.childForFieldName('function');
+  const attr = fn !== null && fn.type === 'attribute' ? fn.childForFieldName('attribute') : null;
+  if (attr === null) return false;
+  if (ASSERTION_METHODS.has(attr.text)) return true;
+  if (attr.text === 'raises') {
+    const receiver = fn!.childForFieldName('object');
+    return receiver !== null && receiver.type === 'identifier' && receiver.text === 'pytest';
+  }
+  return false;
+}
+
+function bodyHasDirectAssert(node: StNode): boolean {
+  if (isDirectAssertionNode(node)) return true;
+  if (node.type === 'string' || node.type === 'concatenated_string') return false;
+  for (let i = 0; i < node.childCount; i += 1) {
+    const child = node.child(i);
+    if (child !== null && bodyHasDirectAssert(child)) return true;
+  }
+  return false;
+}
+
+function collectBoundImportNames(node: StNode, out: Set<string>): void {
+  // Conservative: collect identifier texts in import nodes (false-negative-safe for unresolved detection).
+  if (node.type === 'identifier') {
+    out.add(node.text);
+    return;
+  }
+  if (node.type === 'string' || node.type === 'concatenated_string') return;
+  for (let i = 0; i < node.childCount; i += 1) {
+    const child = node.child(i);
+    if (child !== null) collectBoundImportNames(child, out);
+  }
+}
+
+function collectFileDefs(root: StNode): FileCallContext {
+  const helperNames = new Set<string>();
+  const definedNames = new Set<string>();
+  const visit = (n: StNode): void => {
+    if (n.type === 'function_definition') {
+      const nameNode = n.childForFieldName('name');
+      if (nameNode !== null) {
+        definedNames.add(nameNode.text);
+        const body = n.childForFieldName('body') ?? n;
+        if (bodyHasDirectAssert(body)) helperNames.add(nameNode.text);
+      }
+      for (const p of extractParamNames(n)) definedNames.add(p);
+    } else if (n.type === 'class_definition') {
+      const nameNode = n.childForFieldName('name');
+      if (nameNode !== null) definedNames.add(nameNode.text);
+    } else if (n.type === 'import_statement' || n.type === 'import_from_statement') {
+      collectBoundImportNames(n, definedNames);
+    }
+    if (n.type === 'string' || n.type === 'concatenated_string') return;
+    for (let i = 0; i < n.childCount; i += 1) {
+      const child = n.child(i);
+      if (child !== null) visit(child);
+    }
+  };
+  visit(root);
+  return { helperNames, definedNames };
+}
+
+function collectPatternIdentifiers(node: StNode, out: Set<string>): void {
+  if (node.type === 'identifier') {
+    out.add(node.text);
+    return;
+  }
+  if (node.type === 'string' || node.type === 'concatenated_string') return;
+  for (let i = 0; i < node.childCount; i += 1) {
+    const child = node.child(i);
+    if (child !== null) collectPatternIdentifiers(child, out);
+  }
+}
+
+type LocalNameHandler = (node: StNode, out: Set<string>) => void;
+
+const addFieldIdentifiers =
+  (field: string): LocalNameHandler =>
+  (node, out) => {
+    const target = node.childForFieldName(field);
+    if (target !== null) collectPatternIdentifiers(target, out);
+  };
+
+const addNameField = (): LocalNameHandler => (node, out) => {
+  const name = node.childForFieldName('name');
+  if (name !== null) out.add(name.text);
+};
+
+const addAsPatternAlias: LocalNameHandler = (node, out) => {
+  const alias = node.childForFieldName('alias') ?? (node.children ?? []).filter((c) => c.type === 'identifier').pop();
+  if (alias !== undefined && alias.type === 'identifier') out.add(alias.text);
+};
+
+const LOCAL_NAME_HANDLERS: Readonly<Record<string, LocalNameHandler>> = {
+  assignment: addFieldIdentifiers('left'),
+  augmented_assignment: addFieldIdentifiers('left'),
+  named_expression: (node, out) => {
+    const name = node.childForFieldName('name');
+    if (name !== null && name.type === 'identifier') out.add(name.text);
+  },
+  for_statement: addFieldIdentifiers('left'),
+  for_in_clause: addFieldIdentifiers('left'),
+  as_pattern: addAsPatternAlias,
+  as_pattern_target: addAsPatternAlias,
+  except_clause: (node, out) => {
+    const name = node.childForFieldName('name') ?? (node.children ?? []).find((c) => c.type === 'identifier');
+    if (name !== undefined) out.add(name.text);
+  },
+  function_definition: addNameField(),
+  class_definition: addNameField(),
+  import_statement: collectBoundImportNames,
+  import_from_statement: collectBoundImportNames,
+};
+
+function collectLocalNames(node: StNode, out: Set<string>): void {
+  LOCAL_NAME_HANDLERS[node.type]?.(node, out);
+  if (node.type === 'string' || node.type === 'concatenated_string') return;
+  for (let i = 0; i < node.childCount; i += 1) {
+    const child = node.child(i);
+    if (child !== null) collectLocalNames(child, out);
+  }
+}
+
+function unresolvedCallReasonForName(
+  name: string,
+  ctx: FileCallContext,
+  localNames: ReadonlySet<string>,
+): string | undefined {
+  if (ctx.definedNames.has(name)) return undefined;
+  if (localNames.has(name)) return undefined;
+  if (PYTHON_BUILTINS.has(name)) return undefined;
+  return UNRESOLVED_CALL_REASON;
+}
+
+function countAsserts(node: StNode, ctx?: FileCallContext): AssertCount {
   const strength: EvidenceStrength[] = [];
   let total = 0;
+  let helperCallCount = 0;
+  const unresolvedCallReasons: string[] = [];
+  const localNames = new Set<string>();
+  if (ctx !== undefined) collectLocalNames(node, localNames);
   const visit = (n: StNode, nested: boolean): void => {
     let kind: EvidenceStrength | null = null;
     if (n.type === 'assert_statement') {
@@ -426,6 +1100,17 @@ function countAsserts(node: StNode): AssertCount {
         } else {
           kind = EvidenceStrength.EXECUTION_ESTABLISHED;
         }
+      } else if (fn !== null && fn.type === 'identifier') {
+        const name = fn.text;
+        if (ctx !== undefined && ctx.helperNames.has(name)) {
+          kind = EvidenceStrength.SYNTAX_OBSERVED;
+          helperCallCount += 1;
+        } else if (ctx !== undefined) {
+          const unresolved = unresolvedCallReasonForName(name, ctx, localNames);
+          if (unresolved !== undefined && !unresolvedCallReasons.includes(unresolved)) {
+            unresolvedCallReasons.push(unresolved);
+          }
+        }
       }
     }
     if (kind !== null) {
@@ -440,7 +1125,7 @@ function countAsserts(node: StNode): AssertCount {
     }
   };
   visit(node, false);
-  return { total, strength };
+  return { total, strength, helperCallCount, unresolvedCallReasons };
 }
 
 function hasSelfAssertCall(node: StNode): boolean {
@@ -478,10 +1163,12 @@ function inferPythonFramework(node: StNode, inClass: boolean): string {
 }
 
 function walkNative(root: StNode): ParsedPython {
+  const ctx = collectFileDefs(root);
   const tests: PythonTest[] = [];
   const addTest = (node: StNode, inClass: boolean): void => {
     const nameNode = node.childForFieldName('name');
     if (nameNode === null) return;
+    const { cases, fixtureArgReason } = computeCasesForTest(node, inClass);
     tests.push({
       name: nameNode.text,
       // startPosition.row is 0-based; TestIdentity lines are 1-based.
@@ -490,8 +1177,10 @@ function walkNative(root: StNode): ParsedPython {
       // body, so +1 is the inclusive 1-based last line of the declaration.
       end: node.endPosition.row + 1,
       given: decoratedWithGiven(node),
-      asserts: countAsserts(node.childForFieldName('body') ?? node),
+      asserts: countAsserts(node.childForFieldName('body') ?? node, ctx),
       framework: inferPythonFramework(node, inClass),
+      ...(cases !== undefined ? { cases } : {}),
+      ...(fixtureArgReason !== undefined ? { fixtureArgReason } : {}),
     });
   };
   for (const node of root.children ?? []) {
@@ -720,25 +1409,46 @@ function testEvidence(
           v === EvidenceStrength.UNSUPPORTED ? 2 : v === EvidenceStrength.SYNTAX_OBSERVED ? 1 : 0;
         return rank(s) > rank(weakest) ? s : weakest;
       }, undefined) ?? undefined);
+  const unclassifiedReasons: string[] = [];
+  if (test.cases?.reason !== undefined) {
+    unclassifiedReasons.push(test.cases.reason);
+  }
+  if (test.fixtureArgReason !== undefined) {
+    unclassifiedReasons.push(test.fixtureArgReason);
+  }
+  if (test.asserts.helperCallCount > 0 && !unclassifiedReasons.includes(CUSTOM_HELPER_REASON)) {
+    unclassifiedReasons.push(CUSTOM_HELPER_REASON);
+  }
+  for (const r of test.asserts.unresolvedCallReasons) {
+    if (!unclassifiedReasons.includes(r)) unclassifiedReasons.push(r);
+  }
+  const assertionCountRecord = makeEvidenceRecord({
+    type: EVIDENCE_ASSERTION_COUNT,
+    value: test.asserts.total,
+    availability: test.given ? Availability.KNOWN : deriveAvailability(CollectionStatus.COMPLETE),
+    provenance: Provenance.DIRECT,
+    source: ANALYZER_ID,
+    collector_version: COLLECTOR_VERSION,
+    scope: ANALYSIS_SCOPE,
+    coverage: coverageBlock(test.given ? CollectionStatus.PARTIAL : CollectionStatus.COMPLETE),
+    ...(test.given
+      ? {
+          // B5 C-1 (Decisions #12): compose from the canonical gap constant.
+          reason: `${gapReason('unsupported-form')}: hypothesis @given property-based count (not case-exhaustive)`,
+          property_based: true,
+        }
+      : {}),
+    ...(unclassifiedReasons.length > 0 ? { unclassified_constructs: { count: 1, reasons: unclassifiedReasons } } : {}),
+    evidenceStrength: testStrength,
+  });
+  // AD-2 C6: additive per-case surface on assertion_count (present-only, EXPANDABLE literal only).
+  if (test.cases !== undefined && test.cases.reason === undefined) {
+    const acAny = assertionCountRecord as unknown as Record<string, unknown>;
+    acAny.parametrize_case_count = test.cases.count;
+    acAny.parametrize_cases = Array.from({ length: test.cases.count }, (_, i) => ({ index: i }));
+  }
   const evidence: Record<string, ReturnType<typeof makeEvidenceRecord>> = {
-    [EVIDENCE_ASSERTION_COUNT]: makeEvidenceRecord({
-      type: EVIDENCE_ASSERTION_COUNT,
-      value: test.asserts.total,
-      availability: test.given ? Availability.KNOWN : deriveAvailability(CollectionStatus.COMPLETE),
-      provenance: Provenance.DIRECT,
-      source: ANALYZER_ID,
-      collector_version: COLLECTOR_VERSION,
-      scope: ANALYSIS_SCOPE,
-      coverage: coverageBlock(test.given ? CollectionStatus.PARTIAL : CollectionStatus.COMPLETE),
-      ...(test.given
-        ? {
-            // B5 C-1 (Decisions #12): compose from the canonical gap constant.
-            reason: `${gapReason('unsupported-form')}: hypothesis @given property-based count (not case-exhaustive)`,
-            property_based: true,
-          }
-        : {}),
-      evidenceStrength: testStrength,
-    }),
+    [EVIDENCE_ASSERTION_COUNT]: assertionCountRecord,
     mutation_score: makeEvidenceRecord({
       type: 'mutation_score',
       value: undefined,

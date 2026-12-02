@@ -58,6 +58,24 @@ export const NO_MUTATION_REPORT = 'no mutation report supplied';
 /** Coverage provider named without a parseable report file. */
 export const UNPARSEABLE_REPORT_GAP = 'unparseable-coverage-report';
 
+/** AD-2 C5 §5: parametrize value(s) not statically literal-resolvable. */
+export const NON_LITERAL_PARAMETRIZE = 'non-literal parametrize values';
+
+/** AD-2 C5 §5: parametrize indirect=True (fixture-bound, not enumerable statically). */
+export const INDIRECT_PARAMETRIZE = 'indirect=True parametrize';
+
+/** AD-2 C5 §5: fixture-provided arg without conftest resolution (static limit). */
+export const FIXTURE_ARG_PARAMETRIZE = 'fixture-provided parametrize arg';
+
+/** AD-2 C5 §5: mixed literal/non-literal parametrize values (whole-decl non-literal). */
+export const MIXED_PARAMETRIZE = 'mixed literal/non-literal parametrize values';
+
+/** AD-2 C12: same-file custom assertion helper call (counted + classified). */
+export const CUSTOM_HELPER_REASON = 'custom assertion helper call';
+
+/** AD-2 C12: unresolved call in test body (classified, not fabricated as assertion). */
+export const UNRESOLVED_CALL_REASON = 'unresolved call';
+
 /**
  * Why a collected piece of evidence is not KNOWN, mirroring the TS adapter's
  * gap-reason pattern: every gap has a single canonical reason string the

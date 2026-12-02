@@ -1,1 +1,192 @@
-{"fixtureId": "CF-HELPER-001", "schemaVersionExpectation": "0.5", "expectedDiscovery": {"ts": {"count": 1, "sites": [{"line": 3, "declaration": "it", "helperCallLine": 5}]}, "python": {"count": 1, "sites": [{"line": 4}], "declarationToken": "NOT_VERIFIED"}}, "expectedEnvelope": {"analysisStatus": "SUCCESS", "evaluationStatus": "EVALUATED", "completeness": "INCOMPLETE"}, "expectedEvidence": {"perTest": {"assertion_count": {"value": null, "availability": "UNKNOWN", "provenance": "DIRECT", "source": "ADAPTER_SOURCE", "collector_version": "0.1.0", "scope": "test-body", "coverage": {"status": "PARTIAL", "supported_frameworks": "ADAPTER_FRAMEWORKS", "supported_assertion_forms": "ADAPTER_FORMS"}, "unclassified_constructs": {"count": 1, "reasons": ["unresolvable custom assertion helper"]}}}, "fileLevel": {}}, "expectedEnvelopeByLanguage": {"ts": {"completeness": "INCOMPLETE"}, "python": {"completeness": "COMPLETE"}}, "expectedEvidenceByLanguage": {"ts": {"perTest": {"assertion_count": {"value": 0, "availability": "UNKNOWN", "coverage": {"status": "PARTIAL"}, "evidenceStrength": "UNSUPPORTED", "unclassified_constructs": {"count": 1, "reasons": ["custom assertion helper is out of the declared test-body scope"]}}}}, "python": {"perTest": {"assertion_count": {"value": 0, "availability": "KNOWN", "coverage": {"status": "COMPLETE"}}}}}, "expectedApplicability": ["CT-INT-001", "CT-INT-003", "CT-INT-004"], "expectedFindings": {"ts": [{"rule_id": "CT-INT-001", "result": "INDETERMINATE", "test_id_present": true}, {"rule_id": "CT-INT-003", "result": "INDETERMINATE", "test_id_present": true}, {"rule_id": "CT-INT-004", "result": "INDETERMINATE", "test_id_present": true}], "python": [{"rule_id": "CT-INT-001", "result": "FAIL", "test_id_present": true}, {"rule_id": "CT-INT-003", "result": "INDETERMINATE", "test_id_present": true}, {"rule_id": "CT-INT-004", "result": "PASS", "test_id_present": true}]}, "expectedExplanation": "Cross-file helper resolution is out of scope; an unclassified construct is absence of evidence, never a FAIL.", "expectedDiagnostics": {"reasons": ["unresolvable custom assertion helper"]}, "attribution": {"level": "individual-test"}, "knownLimitations": ["TS helper patterns verified at src/adapters/typescript/support.ts:66-74; Python helper-name detection NOT_VERIFIED at WP5.", "WP11 task-16 (jev/record/post-v1151-cluster-rulings-2026-11-21.md) GAP-TS-4/GAP-PY-1 expectation-side ('Amend expectations'): per-language envelope/evidence/findings recorded (ts UNSUPPORTED + out-of-scope helper reason vs python KNOWN/COMPLETE, helper detection absent). Shared expectedDiagnostics kept (18a ruling (2))."], "justifiedDifferences": {"perTest.assertion_count.value": {"reason": "Language-specific override: perTest.assertion_count.value has language-specific value per sidecar branch", "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"}, "perTest.assertion_count.unclassified_constructs.reasons": {"reason": "Language-specific override: perTest.assertion_count.unclassified_constructs.reasons has language-specific value per sidecar branch", "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"}, "perTest.assertion_count.evidenceStrength": {"reason": "Language-specific override: perTest.assertion_count.evidenceStrength differs from shared block per language adaptation requirements", "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"}, "perTest.assertion_count.availability": {"reason": "Language-specific override: perTest.assertion_count.availability has language-specific value per sidecar branch", "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"}, "perTest.assertion_count.coverage.status": {"reason": "Language-specific override: perTest.assertion_count.coverage.status has language-specific value per sidecar branch", "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"}, "completeness": {"reason": "Language-specific override: completeness has language-specific value per sidecar branch", "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"}}}
+{
+  "fixtureId": "CF-HELPER-001",
+  "schemaVersionExpectation": "0.5",
+  "expectedDiscovery": {
+    "ts": {
+      "count": 1,
+      "sites": [
+        {
+          "line": 3,
+          "declaration": "it",
+          "helperCallLine": 5
+        }
+      ]
+    },
+    "python": {
+      "count": 1,
+      "sites": [
+        {
+          "line": 4
+        }
+      ],
+      "declarationToken": "NOT_VERIFIED"
+    }
+  },
+  "expectedEnvelope": {
+    "analysisStatus": "SUCCESS",
+    "evaluationStatus": "EVALUATED",
+    "completeness": "INCOMPLETE"
+  },
+  "expectedEvidence": {
+    "perTest": {
+      "assertion_count": {
+        "value": null,
+        "availability": "UNKNOWN",
+        "provenance": "DIRECT",
+        "source": "ADAPTER_SOURCE",
+        "collector_version": "0.1.0",
+        "scope": "test-body",
+        "coverage": {
+          "status": "PARTIAL",
+          "supported_frameworks": "ADAPTER_FRAMEWORKS",
+          "supported_assertion_forms": "ADAPTER_FORMS"
+        },
+        "unclassified_constructs": {
+          "count": 1,
+          "reasons": [
+            "unresolvable custom assertion helper"
+          ]
+        }
+      }
+    },
+    "fileLevel": {}
+  },
+  "expectedEnvelopeByLanguage": {
+    "ts": {
+      "completeness": "INCOMPLETE"
+    },
+    "python": {
+      "completeness": "COMPLETE"
+    }
+  },
+  "expectedEvidenceByLanguage": {
+    "ts": {
+      "perTest": {
+        "assertion_count": {
+          "value": 0,
+          "availability": "UNKNOWN",
+          "coverage": {
+            "status": "PARTIAL"
+          },
+          "evidenceStrength": "UNSUPPORTED",
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "custom assertion helper is out of the declared test-body scope"
+            ]
+          }
+        }
+      }
+    },
+    "python": {
+      "perTest": {
+        "assertion_count": {
+          "value": 1,
+          "availability": "KNOWN",
+          "coverage": {
+            "status": "COMPLETE"
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "custom assertion helper call"
+            ]
+          },
+          "evidenceStrength": "SYNTAX_OBSERVED"
+        }
+      }
+    }
+  },
+  "expectedApplicability": [
+    "CT-INT-001",
+    "CT-INT-003",
+    "CT-INT-004"
+  ],
+  "expectedFindings": {
+    "ts": [
+      {
+        "rule_id": "CT-INT-001",
+        "result": "INDETERMINATE",
+        "test_id_present": true
+      },
+      {
+        "rule_id": "CT-INT-003",
+        "result": "INDETERMINATE",
+        "test_id_present": true
+      },
+      {
+        "rule_id": "CT-INT-004",
+        "result": "INDETERMINATE",
+        "test_id_present": true
+      }
+    ],
+    "python": [
+      {
+        "rule_id": "CT-INT-001",
+        "result": "PASS",
+        "test_id_present": true
+      },
+      {
+        "rule_id": "CT-INT-003",
+        "result": "INDETERMINATE",
+        "test_id_present": true
+      },
+      {
+        "rule_id": "CT-INT-004",
+        "result": "INDETERMINATE",
+        "test_id_present": true
+      }
+    ]
+  },
+  "expectedExplanation": "TS: cross-file helper resolution is out of scope; an unclassified construct is absence of evidence, never a FAIL. Python: same-file custom assertion helper call is counted and classified (owner ruling 2026-12-02 GAP-PY-1 count+classify).",
+  "expectedDiagnostics": {
+    "reasons": [
+      "unresolvable custom assertion helper"
+    ]
+  },
+  "attribution": {
+    "level": "individual-test"
+  },
+  "knownLimitations": [
+    "TS helper patterns verified at src/adapters/typescript/support.ts:66-74; Python helper-name detection emits same-file helper classification (owner ruling 2026-12-02 GAP-PY-1 count+classify; AD-2 C12).",
+    "WP11 task-16 (jev/record/post-v1151-cluster-rulings-2026-11-21.md) GAP-TS-4/GAP-PY-1 expectation-side ('Amend expectations'): per-language envelope/evidence/findings recorded (ts UNSUPPORTED + out-of-scope helper reason vs python KNOWN/COMPLETE with classified custom assertion helper call). Shared expectedDiagnostics kept for TS fallback; python uses expectedDiagnosticsByLanguage (18a ruling (2), AD-2 C12)."
+  ],
+  "justifiedDifferences": {
+    "perTest.assertion_count.value": {
+      "reason": "Language-specific override: perTest.assertion_count.value has language-specific value per sidecar branch; owner ruling 2026-12-02 (GAP-PY-1 count+classify)",
+      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+    },
+    "perTest.assertion_count.unclassified_constructs.reasons": {
+      "reason": "Language-specific override: perTest.assertion_count.unclassified_constructs.reasons has language-specific value per sidecar branch; owner ruling 2026-12-02 (GAP-PY-1 count+classify)",
+      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+    },
+    "perTest.assertion_count.evidenceStrength": {
+      "reason": "Language-specific override: perTest.assertion_count.evidenceStrength differs from shared block per language adaptation requirements; owner ruling 2026-12-02 (GAP-PY-1 count+classify)",
+      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+    },
+    "perTest.assertion_count.availability": {
+      "reason": "Language-specific override: perTest.assertion_count.availability has language-specific value per sidecar branch; owner ruling 2026-12-02 (GAP-PY-1 count+classify)",
+      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+    },
+    "perTest.assertion_count.coverage.status": {
+      "reason": "Language-specific override: perTest.assertion_count.coverage.status has language-specific value per sidecar branch; owner ruling 2026-12-02 (GAP-PY-1 count+classify)",
+      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+    },
+    "completeness": {
+      "reason": "Language-specific override: completeness has language-specific value per sidecar branch; owner ruling 2026-12-02 (GAP-PY-1 count+classify)",
+      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+    }
+  },
+  "expectedDiagnosticsByLanguage": {
+    "python": {
+      "reasons": [
+        "custom assertion helper call"
+      ]
+    },
+    "ts": {
+      "reasons": [
+        "unresolvable custom assertion helper"
+      ]
+    }
+  }
+}

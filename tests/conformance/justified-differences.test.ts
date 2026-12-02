@@ -24,6 +24,7 @@ const FIXTURE_IDS = [
   'CF-NEST-001',
   'CF-NORULE-001',
   'CF-PARAM-001',
+  'CF-PARAM-002',
   'CF-SETUP-001',
   'CF-UNSUP-001',
 ] as const;

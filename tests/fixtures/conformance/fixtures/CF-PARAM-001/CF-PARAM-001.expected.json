@@ -84,7 +84,16 @@
           "coverage": {
             "status": "COMPLETE"
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "parametrize_case_count": 2,
+          "parametrize_cases": [
+            {
+              "index": 0
+            },
+            {
+              "index": 1
+            }
+          ]
         }
       }
     }
@@ -130,7 +139,7 @@
       }
     ]
   },
-  "expectedExplanation": "Generated cases are not expanded into invented declarations; uncertainty preserved.",
+  "expectedExplanation": "One declaration per `def`; cases surface additively as `parametrize_case_count`/`parametrize_cases` on the declaration's `assertion_count` record; identity unchanged (`<file>#test_parameterized@4:0`); non-literal/indirect parametrize stays unexpanded and INDETERMINATE via `unclassified_constructs`.",
   "expectedDiagnostics": {
     "reasons": [
       "parameterized construct"
@@ -171,6 +180,14 @@
     "completeness": {
       "reason": "Language-specific override: completeness has language-specific value per sidecar branch",
       "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"
+    },
+    "perTest.assertion_count.parametrize_case_count": {
+      "reason": "Option B additive per-case surface (C4 ruling 2026-12-02): literal parametrize expands to case-count metadata on the declaration's assertion_count record; identity unchanged",
+      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+    },
+    "perTest.assertion_count.parametrize_cases": {
+      "reason": "Option B additive per-case surface (C4 ruling 2026-12-02): per-case descriptors (index-only for statically enumerable literal cases); identity unchanged",
+      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
     }
   }
 }

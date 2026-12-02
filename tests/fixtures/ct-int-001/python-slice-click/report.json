@@ -925,6 +925,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -1012,6 +1018,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "non-literal parametrize values"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -1103,6 +1115,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -1190,6 +1208,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -1459,6 +1483,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -1546,6 +1576,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -1637,6 +1673,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -1724,6 +1766,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "non-literal parametrize values"
             ]
           },
           "evidenceStrength": "SYNTAX_OBSERVED"
@@ -1815,6 +1863,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "non-literal parametrize values"
+            ]
+          },
           "evidenceStrength": "SYNTAX_OBSERVED"
         },
         "mutation_score": {
@@ -1902,6 +1956,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "non-literal parametrize values"
             ]
           },
           "evidenceStrength": "SYNTAX_OBSERVED"
@@ -1993,6 +2053,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "non-literal parametrize values"
+            ]
+          },
           "evidenceStrength": "SYNTAX_OBSERVED"
         },
         "mutation_score": {
@@ -2080,6 +2146,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "non-literal parametrize values"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -2171,6 +2243,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "non-literal parametrize values"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -2258,6 +2336,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "non-literal parametrize values"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -2349,6 +2433,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "non-literal parametrize values"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -2436,6 +2526,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -2527,6 +2623,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -2614,6 +2716,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -2705,6 +2813,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -2792,6 +2906,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -2883,6 +3003,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "SYNTAX_OBSERVED"
         },
         "mutation_score": {
@@ -2970,6 +3096,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
             ]
           },
           "evidenceStrength": "SYNTAX_OBSERVED"
@@ -3061,6 +3193,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "SYNTAX_OBSERVED"
         },
         "mutation_score": {
@@ -3148,6 +3286,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -3239,6 +3383,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -3326,6 +3476,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -3417,6 +3573,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -3504,6 +3666,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -3595,6 +3763,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -3682,6 +3856,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -3773,6 +3953,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -3860,6 +4046,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -3951,6 +4143,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -4038,6 +4236,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -4129,6 +4333,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -4218,6 +4428,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -4305,6 +4521,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -4485,6 +4707,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "fixture-provided parametrize arg"
+            ]
+          },
           "evidenceStrength": "EXECUTION_ESTABLISHED"
         },
         "mutation_score": {
@@ -4572,6 +4800,12 @@
               "self.assertRaises",
               "self.assertIn",
               "self.assertAlmostEqual"
+            ]
+          },
+          "unclassified_constructs": {
+            "count": 1,
+            "reasons": [
+              "non-literal parametrize values"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"

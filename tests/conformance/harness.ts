@@ -63,6 +63,7 @@ export interface Sidecar {
   expectedApplicability?: string[];
   expectedFindings?: FindingExpectation[] | Record<string, FindingExpectation[]>;
   expectedDiagnostics?: { reasons?: string[] };
+  expectedDiagnosticsByLanguage?: Record<Language, { reasons?: string[] }>;
   /** Per-language override paths that must have explicit justification metadata. Keyed by the override path string. */
   justifiedDifferences?: Record<string, { reason: string; decisionRef: string }>;
   [key: string]: unknown;
@@ -502,8 +503,8 @@ function collectReasons(analysis: AnalysisOutput): string[] {
   return [...out];
 }
 
-function compareReasons(ctx: Ctx, sidecar: Sidecar, analysis: AnalysisOutput): void {
-  const expected = sidecar.expectedDiagnostics?.reasons;
+function compareReasons(ctx: Ctx, sidecar: Sidecar, language: Language, analysis: AnalysisOutput): void {
+  const expected = sidecar.expectedDiagnosticsByLanguage?.[language]?.reasons ?? sidecar.expectedDiagnostics?.reasons;
   if (expected === undefined) return;
   const actual = collectReasons(analysis);
   for (const r of expected) {
@@ -619,7 +620,7 @@ export function runFixture(fixtureId: string, language: Language, options?: Adap
   compareEnvelope(ctx, fixture.sidecar, language, analysis, evaluations);
   compareEvidence(ctx, fixture.sidecar, language, analysis);
   compareFindings(ctx, fixture.sidecar, language, analysis, evaluations);
-  compareReasons(ctx, fixture.sidecar, analysis);
+  compareReasons(ctx, fixture.sidecar, language, analysis);
   checkJustifiedDifferences(ctx, fixture.sidecar, language);
   return {
     fixtureId,
