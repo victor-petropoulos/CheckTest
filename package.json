@@ -3,6 +3,10 @@
   "version": "2.0.0",
   "description": "Static test-quality analysis: deterministic evidence collector + rule engine",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/victor-petropoulos/CheckTest.git"
+  },
   "bin": {
     "checktest": "bin/checktest.js"
   },
