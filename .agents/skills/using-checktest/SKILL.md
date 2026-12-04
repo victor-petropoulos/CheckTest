@@ -14,7 +14,7 @@ Authored at ~/.config/opencode/skills/using-checktest/SKILL.md.
 
 # Using CheckTest
 
-Baseline for every command and output shown here: verified live at commit `0387d73` (v1.15.3) on 2026-11-26. Consult `checktest --help`, `checktest doctor --json`, and `checktest explain --rule <id>` for anything that may have changed since. Detailed command inventory and worked scenarios: [command reference](references/command-reference.md) and [examples](references/examples.md).
+Baseline for every command and output shown here: verified live at commit `5a1f33b` (v1.21.0) on 2026-12-03. Consult `checktest --help`, `checktest doctor --json`, and `checktest explain --rule <id>` for anything that may have changed since. Detailed command inventory and worked scenarios: [command reference](references/command-reference.md) and [examples](references/examples.md).
 
 ## What it is
 
@@ -91,6 +91,10 @@ After such a change, rerun the affected conformance and regression coverage and 
 3. Confirm the relevant constructs are supported before analyzing.
 4. Use the documented adapter id. Pass `--adapter <id>` only to force one; default resolution is flag, then manifest, then extension (ADR-034).
 5. Never invent an adapter id or substitute an unrelated adapter for an unsupported construct, and never fabricate normalized evidence. Report unsupported language or framework combinations honestly.
+
+## Python depth signals (AD-2)
+
+For `pytest`, three additive signals appear in the report and never change declaration identity (`<file>#<name>@<line>`): literal `@pytest.mark.parametrize` lists expand to `parametrize_case_count` / `parametrize_cases` on the declaration's `assertion_count` record (stacked literal decorators multiply; non-literal/mixed/indirect stay unexpanded); same-file custom assertion helpers are counted `+1` and classified `custom assertion helper call`; an unknown simple-name call emits an `unresolved call` signal and never a fabricated assertion. Full detail: supported-syntax.md AD-2 depth and limitations §44/§45.
 
 ## Interpret results correctly
 
