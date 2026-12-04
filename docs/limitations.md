@@ -29,6 +29,8 @@ Custom assertion helpers (e.g., `expectValidUser(id)`) are recognized by name pa
 
 **Milestone-5 note:** An in-file helper heuristic may be added (resolve helpers defined in the same file), but cross-file resolution remains out of scope for Milestone-1.
 
+**AD-2 cross-reference:** AD-2 ships same-file Python custom-assertion-helper detection — calls are counted and classified (`countAsserts` in `src/adapters/python/collector.ts`; verbatim reason `custom assertion helper call` via `CUSTOM_HELPER_REASON` in `src/adapters/python/support.ts`), but cross-file/conftest helper resolution remains out of scope — see [§45](#45-python-custom-assertion-helper-detection-is-same-file-call-counting-only-ad-2).
+
 **Source:** `src/adapters/typescript/support.ts:67` (`CUSTOM_HELPER_NAME_PATTERNS`), `src/adapters/typescript/collector.ts:626-635` (`looksLikeCustomHelper` handling), `src/adapters/typescript/collector.ts:208` (`custom_helper_resolution: UNAVAILABLE`).
 
 ---

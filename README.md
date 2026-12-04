@@ -23,10 +23,10 @@ npm run build
 checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--config <path>]
 ```
 
-Full `--help` output (verified live at 2026-11-26 / HEAD 0387d73):
+Full `--help` output (verified live at 2026-12-04 / HEAD 071334b):
 
 ```
-Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--all-rules] [--format <fmt>] [--config <path>]
+Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--format <fmt>] [--config <path>]
 
   --test <path>   test file to analyze (required)
   --type <TYPE>   declared test type: UNIT | COMPONENT | INTEGRATION | CONTRACT | E2E | UNKNOWN
@@ -50,6 +50,24 @@ stdout. Exits 0 when the rule was evaluated (any
 rule result, including FAIL, and any UNSUPPORTED analysis), 2 when the engine
 reached no verdict (including a file that declares no tests), and 1 on a usage
 error or a failed run.
+
+Usage: checktest doctor [--json] [--test <path>] [--adapter <id>] [--config <path>]
+
+  --json          emit machine-readable JSON (kind: doctor)
+  --test <path>   probe adapter dispatch for <path> (prints adapterId/decidedBy/reason)
+  --adapter <id>  explicit adapter id for the dispatch probe (unregistered ids fall through)
+  --config <path> validate an explicit config file (read-only)
+
+Exits 0 on diagnostic success, 2 when dispatch is unresolvable, 1 on usage error.
+
+Usage: checktest explain --rule <id> [--json]
+
+  --rule <id>   registered rule id to explain (required)
+  --json        emit machine-readable JSON (kind: explain)
+
+Prints the rule meaning, applicability, required evidence, evaluation,
+severity, status, rationale, limitations and docsUrl from RuleMetadata.
+Exits 0 on success; 1 on a missing or unregistered --rule (usage error).
 
 Usage: checktest mutation-sandbox init [--dir <path>] [--json]
 
@@ -327,7 +345,7 @@ Jest and Vitest are supported natively. Mocha-class bare-global derivations and 
 
 - **Framework-unknown (`analysisStatus: UNSUPPORTED`, reason `framework 'unknown' is outside the supported framework list [jest, vitest, mocha]`)**: by design (limitations §31, Q5=B). Action: run the file under a supported runner manifest/import (jest, vitest, mocha); other frameworks are reported UNSUPPORTED and are not auto-detected or adapted. See [limitations §42](./docs/limitations.md).
 
-- **Python**: `pytest` and `unittest`, statically collected (the file is never executed) → adapter id `python-pytest-adapter` ([supported-syntax Python section](./docs/supported-syntax.md#python); [limitations §23](./docs/limitations.md)). Example: `checktest check --test test_sample.py --adapter python-pytest-adapter`
+- **Python**: `pytest` and `unittest`, statically collected (the file is never executed) → adapter id `python-pytest-adapter` ([supported-syntax Python section](./docs/supported-syntax.md#python); [limitations §23](./docs/limitations.md)). The native `tree-sitter` + `tree-sitter-python` parser is declared under `optionalDependencies` in package.json and may be skipped at install; when absent the adapter falls back to the `python3` stdlib-ast earned fallback ([limitations §23](./docs/limitations.md)). Example: `checktest check --test test_sample.py --adapter python-pytest-adapter`
 - **Python pytest depth (v1.21.0)**: literal `@pytest.mark.parametrize` lists expand additively to `parametrize_case_count` / `parametrize_cases` on the declaration's `assertion_count` record (identity unchanged; stacked literal decorators multiply). Same-file custom assertion helpers are counted `+1` and classified (`custom assertion helper call`); an unknown simple-name call emits an `unresolved call` signal instead of a fabricated assertion. See [supported-syntax AD-2 depth](./docs/supported-syntax.md#parametrization-helper-detection--unresolved-calls-ad-2-depth) and [limitations §44/§45](./docs/limitations.md).
 
 See [supported syntax](./docs/supported-syntax.md) for assertion forms and [framework detection](./docs/supported-syntax.md#framework-detection) rules. See [docs/limitations.md](./docs/limitations.md) for declared gaps. Coverage rule CT-COV-001 is Active (activated 2026-11-07 via ADR-031); with an explicit `--coverage-map` it evaluates mapped coverage — see [docs/limitations.md](./docs/limitations.md) §14.
