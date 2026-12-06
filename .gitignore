@@ -4,3 +4,6 @@ coverage/
 reports/
 .stryker-tmp/
 .DS_Store
+
+# CheckTest run logs (per-run, gitignored)
+.checktest/
