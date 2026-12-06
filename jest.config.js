@@ -3,6 +3,12 @@ module.exports = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   passWithNoTests: true, // M4: jest exits 1 on zero tests without this; task 1 ships 0 test files
+  // T3: `globalSetup` (not `setupFiles`) — the integration suite spawns child
+  // CLI processes that inherit the REAL process env, so the log root must be set
+  // in the main jest process (setupFiles only reaches the sandbox). Points
+  // CHECKTEST_LOG_DIR at one tmp dir for the whole run so `check` never writes
+  // `.checktest/` into the repo or appends to the repo `.gitignore`.
+  globalSetup: '<rootDir>/tests/setup/checktest-log-isolation.ts',
   // D12: print an explicit SKIPPED SUITES manifest (corpus suites skip when the
   // machine-local validation/ manifest is absent). Reporter derives the list from
   // real runtime results; 'default' keeps jest's own summary.

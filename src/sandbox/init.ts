@@ -17,6 +17,8 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, isAbsolute, join, resolve } from 'path';
 
+import { appendGitignoreEntry } from '../gitignore';
+
 /** The sandbox directory, relative to the target repository root. */
 export const SANDBOX_DIR_NAME = '.checktest-sandbox';
 
@@ -124,7 +126,7 @@ export function initMutationSandbox(options: SandboxInitOptions = {}): SandboxIn
   const gitignorePath = join(dir, '.gitignore');
   let action: GitignoreAction;
   if (isOwnRepo(dir)) {
-    action = appendGitignoreEntry(gitignorePath);
+    action = appendGitignoreEntry(gitignorePath, SANDBOX_GITIGNORE_LINE);
   } else {
     // F7: never silently mutate a foreign tracked file. Report the required
     // line; the CLI prints it for the user to add by hand.
@@ -138,22 +140,6 @@ export function initMutationSandbox(options: SandboxInitOptions = {}): SandboxIn
     gitignore: { path: gitignorePath, action, requiredLine: SANDBOX_GITIGNORE_LINE },
     strykerCommand: `npx stryker run --configFile ${STRYKER_CONFIG_PATH}`,
   };
-}
-
-/**
- * Append the sandbox line to the repo's own `.gitignore`, idempotently.
- * A missing `.gitignore` is created; an existing entry (any line whose
- * trimmed text equals the required line) is left untouched.
- */
-function appendGitignoreEntry(gitignorePath: string): GitignoreAction {
-  const existing = existsSync(gitignorePath) ? readFileSync(gitignorePath, 'utf8') : '';
-  const lines = existing.split('\n');
-  if (lines.some((line) => line.trim() === SANDBOX_GITIGNORE_LINE)) {
-    return 'already-present';
-  }
-  const separator = existing.length > 0 && !existing.endsWith('\n') ? '\n' : '';
-  writeFileSync(gitignorePath, `${existing}${separator}${SANDBOX_GITIGNORE_LINE}\n`, 'utf8');
-  return 'appended';
 }
 
 /** Absolute-path guard re-exported for the CLI layer's `--dir` validation. */

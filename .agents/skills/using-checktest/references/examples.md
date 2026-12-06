@@ -1,6 +1,6 @@
 # CheckTest worked examples (12 scenarios)
 
-All commands executed at HEAD `f77c38f` on 2026-11-20 (historical fact — observed outputs were captured at that commit and are not re-claimed here). Re-anchored to HEAD `0387d73` (v1.15.3) on 2026-11-26; re-verify output against `checktest --help` before relying. Use them as templates; replace only the `--test` path with the actual changed test file. Fixture paths keep the examples runnable in this repo.
+All commands executed at HEAD `f77c38f` on 2026-11-20 (historical fact — observed outputs were captured at that commit and are not re-claimed here). Command forms re-checked against the v2.0.1 baseline (commit `8b4493b`, 2026-12-05); re-verify output against `checktest --help` before relying. Use them as templates; replace only the `--test` path with the actual changed test file. Fixture paths keep the examples runnable in this repo.
 
 ## 1. Creating a new test
 
@@ -58,7 +58,7 @@ npx --yes tsx src/cli.ts check --test /tmp/no-such-file.xyz
 npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-03-unsupported-api/sample.test.ts --type UNIT
 ```
 
-Observed: doctor dispatch exit 2 (`decidedBy "unsupported"`, `reason "no adapter matched"`); check `.xyz` exit 2 with `analysisStatus FAILED`, empty verdict list; unsupported API fixture yields CT-INT-001 `INDETERMINATE`, exit 0. Report the capability gap; no adapter substitution, no fabricated evidence.
+Observed: doctor dispatch exit 2 (`decidedBy "unsupported"`, `reason "no adapter matched"`); check `.xyz` exit 2 with `analysisStatus UNSUPPORTED`, `completeness NOT_APPLICABLE`, empty verdict list; unsupported API fixture yields CT-INT-001 `INDETERMINATE`, exit 0. Report the capability gap; no adapter substitution, no fabricated evidence.
 
 ## 8. Encountering incomplete external evidence
 

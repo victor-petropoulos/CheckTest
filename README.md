@@ -20,10 +20,10 @@ npm run build
 ## Usage
 
 ```
-checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--config <path>]
+checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--config <path>] [--no-log]
 ```
 
-Full `--help` output (verified live at 2026-12-04 / HEAD 071334b):
+Full `--help` output (verified live at 2026-12-05 / HEAD 766ebcd):
 
 ```
 Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--format <fmt>] [--config <path>]
@@ -43,6 +43,7 @@ Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--format <
   --mutation-report <path>  external Stryker mutation report to attach
   --mutation-source-revision <rev>  declared revision the mutation report was produced against (valid git rev or unknown)
   --provenance <path>       write a provenance manifest JSON sidecar to <path> (single path, not repeatable)
+  --no-log                  do not write .checktest/ run logs or update .gitignore (default: logging on)
   --config <path>           explicit config file (checktest.config.json); no implicit discovery
 
 Writes the report (JSON by default, SARIF 2.1.0 with --format sarif) to
@@ -96,8 +97,9 @@ never runs Stryker. Exits 0 on success, 1 on usage error.
 | `--source-revision <rev>`          | Declared revision the coverage report was produced against (CLI beats config `sourceRevision`)                                                                                                                                                                                                                                                           |
 | `--mutation-report <path>`         | External Stryker mutation report JSON to attach                                                                                                                                                                                                                                                                                                          |
 | `--mutation-source-revision <rev>` | Declared revision the mutation report was produced against (valid git rev or `unknown`)                                                                                                                                                                                                                                                                  |
-| `--config <path>`                  | Explicit config file (`checktest.config.json`); no implicit discovery                                                                                                                                                                                                                                                                                    |
 | `--provenance <path>`              | Write a provenance manifest JSON sidecar to `<path>` (single path, not repeatable)                                                                                                                                                                                                                                                                       |
+| `--no-log`                         | Opt out of run logging for this invocation: no `.checktest/runs/*.json` write, no `.checktest/index.jsonl` append, no `.gitignore` append. Logging is on by default; independent of `--provenance`.                                                                                                                                                      |
+| `--config <path>`                  | Explicit config file (`checktest.config.json`); no implicit discovery                                                                                                                                                                                                                                                                                    |
 
 ### Config File
 
@@ -145,6 +147,16 @@ checktest check --test <file> --mutation-report .checktest-sandbox/mutation.json
 ```
 
 CheckTest never runs Stryker; the helper only prepares the sandbox and prints the required `.gitignore` line. For a foreign repository the foreign `.gitignore` is never modified silently — add the printed `.checktest-sandbox/` line yourself. No enforcement is claimed. See [docs/limitations.md](./docs/limitations.md) §37.
+
+### Run logs
+
+Every `check` run that produces a report (the verdict path, exit 0 or 2, and the no-adapter exit-2 envelope) is logged by default: the full report JSON is written byte-for-byte to `.checktest/runs/<UTC-compact>-<pid>-<rand6>.json` and one pointer line is appended to `.checktest/index.jsonl` (`{ logSchemaVersion: 1, ts, test, rules, exitCode, analysisStatus, evaluationStatus, completeness, adapter, reasonCode?, summary, reportPath }` — `reasonCode` only on the no-adapter path). On the first logged run, `.checktest/` is appended to the repo-root `.gitignore` (idempotently, with the `# CheckTest run logs (per-run, gitignored)` marker comment), so the log directory stays out of versioned history. Usage-error and crash exits (exit 1) never log — no report exists on those paths.
+
+Logging is on by default. `--no-log` opts out of both the run write and the `.gitignore` append for that invocation; it does not affect `--provenance`, which stays independent — an explicit `--provenance <path>` sidecar is still written even with `--no-log`. The log root is the invocation directory; set `CHECKTEST_LOG_DIR` to an absolute path to log elsewhere (tests, CI, read-only file systems).
+
+Log writes are best-effort: a write failure emits a `checktest: warning: ...` line on stderr and leaves the run's exit code, verdict, stdout and report schema unchanged. Retention is unlimited in v1 — see [docs/limitations.md](./docs/limitations.md) §46.
+
+Inspect the effective log dir with `checktest doctor --json` (env mode): its `logDir` object reports `path`, `exists`, `runCount` (the number of `index.jsonl` lines) and `lastRunAt`, resolved against `CHECKTEST_LOG_DIR` when set.
 
 ### Coverage
 

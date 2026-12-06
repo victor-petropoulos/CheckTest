@@ -14,7 +14,7 @@ Authored at ~/.config/opencode/skills/using-checktest/SKILL.md.
 
 # Using CheckTest
 
-Baseline for every command and output shown here: verified live at commit `5a1f33b` (v1.21.0) on 2026-12-03. Consult `checktest --help`, `checktest doctor --json`, and `checktest explain --rule <id>` for anything that may have changed since. Detailed command inventory and worked scenarios: [command reference](references/command-reference.md) and [examples](references/examples.md).
+Baseline for every command and output shown here: verified live at commit `8b4493b` (v2.0.1) on 2026-12-05. Consult `checktest --help`, `checktest doctor --json`, and `checktest explain --rule <id>` for anything that may have changed since. Detailed command inventory and worked scenarios: [command reference](references/command-reference.md) and [examples](references/examples.md).
 
 ## What it is
 
@@ -30,7 +30,7 @@ CheckTest is designed to support human developers and AI coding agents. It can b
 
 ## What it does not do
 
-CheckTest analyzes one declared test in one `--test` file, statically, without executing it.
+CheckTest analyzes one input file (`--test`), statically, without executing it. That file may contain multiple recognized test declarations, and each is evaluated against the selected rules.
 
 It does not establish that a test verifies the correct business requirement, guarantee that a test will catch a production defect, or determine whether a change should be merged.
 
@@ -58,7 +58,7 @@ Before invoking, decide: did this task create or modify an evaluated test, chang
 
 Changing CheckTest's rules, adapters, evidence models, or reporting is not validated by a normal test-level `check`. Run the authoritative repository suites instead:
 
-- Conformance: `tests/conformance/` — `typescript.conformance.test.ts`, `python.conformance.test.ts`, `external-evidence.conformance.test.ts`.
+- Conformance: `tests/conformance/` — `typescript.conformance.test.ts`, `python.conformance.test.ts`, `external-evidence.conformance.test.ts`, `selfcheck.test.ts`, `harness-language.test.ts`, `justified-differences.test.ts`.
 - Regression and goldens: `tests/integration/` — `goldens.test.ts`, `corpus-goldens.test.ts`, `cross-adapter-evidence.test.ts`, `fixtures.test.ts`.
 - Adapter contract and registry: `tests/adapters/adapter-contract.test.ts`, `tests/adapters/registry-integration.test.ts`.
 - Full gate: `npm test -- --coverage`. Narrow to one suite with `npm test -- <path>`.
@@ -70,11 +70,11 @@ After such a change, rerun the affected conformance and regression coverage and 
 ## Basic workflow
 
 1. Identify the relevant automated test files.
-2. Determine whether CheckTest is installed or available in the repository. For local repository execution, `npx --yes tsx src/cli.ts` is the in-repo form; an installed `checktest` binary takes the same arguments. Do not assume the global executable is installed.
+2. Determine whether CheckTest is installed or available in the repository. For local repository execution, `npx --yes tsx src/cli.ts` is the in-repo form; an installed `checktest` binary takes the same arguments. Do not assume the global executable is installed, and do not treat it as current: a globally installed `checktest` may be an older release (the one on this machine reports `1.20.0`), while the in-repo form reflects the source baseline.
 3. Consult `checktest --help` if the CLI invocation or options are unclear.
 4. Use `checktest doctor --json` when adapter selection or supported capabilities are unclear. `doctor --test <path>` probes dispatch for a single file. Not a habit.
 5. Use `checktest explain --rule <id>` when a rule's meaning, applicability, or evidence requirements are unclear.
-6. Analyze each applicable file with `checktest check --test <path>`. Scope is exactly one file per `check` — there is no repeatable `--test`, no per-test selection flag, and no repository-wide mode at this baseline. Choose the narrowest scope that satisfies the task; multi-file changes get one check per file (loop pattern in the [command reference](references/command-reference.md)).
+6. Analyze each applicable file with `checktest check --test <path>`. Scope is exactly one input file per `check` (that file may declare multiple tests) — there is no repeatable `--test`, no per-test selection flag, and no repository-wide mode at this baseline. Choose the narrowest scope that satisfies the task; multi-file changes get one check per file (loop pattern in the [command reference](references/command-reference.md)).
    - `--rule <id>` is repeatable: evaluate several rules against one file in one run (deduped, first-occurrence order).
    - `--all-rules` evaluates every ACTIVE registered rule in one run (DRAFT rules stay excluded unless also named via `--rule`).
    - `--provenance <path>` writes a provenance manifest sidecar (input sha256, adapter, decidedBy, rules, external evidence, exit code) for re-derivation. Manifest is metadata, not report output.

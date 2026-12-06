@@ -7,7 +7,8 @@
  */
 
 import { join } from 'path';
-import { mkdirSync, writeFileSync } from 'fs';
+import { mkdirSync, writeFileSync, mkdtempSync, rmSync, readFileSync, existsSync } from 'fs';
+import { tmpdir } from 'os';
 import { main, runAnalysis, UsageError } from '../src/cli';
 import { loadConfig } from '../src/core/config';
 import { getRule, registerRule } from '../src/rules/registry';
@@ -157,3 +158,103 @@ function captureStdout(fn: () => unknown): string {
   }
   return lines.join('\n');
 }
+
+/**
+ * T8 (Amendment B): `doctor --json` (env mode) reports the EFFECTIVE `.checktest`
+ * log-dir status as `logDir: { path, exists, runCount, lastRunAt }`, built from
+ * `readLogStatus(resolveLogRoot())`. Every case points `CHECKTEST_LOG_DIR` at a
+ * fresh tmp root so nothing touches the repo. Doctor stays read-only.
+ */
+describe('doctor --json logDir status (T8, Amendment B)', () => {
+  const LOG_FIXTURE = join(__dirname, 'fixtures', 'ct-int-001', 'case-01-standard-assertion', 'sample.test.ts');
+  const roots: string[] = [];
+  const prevLogDir = process.env.CHECKTEST_LOG_DIR;
+
+  function freshRoot(): string {
+    const dir = mkdtempSync(join(tmpdir(), 'ct-doctor-logdir-'));
+    roots.push(dir);
+    return dir;
+  }
+
+  afterAll(() => {
+    if (prevLogDir === undefined) delete process.env.CHECKTEST_LOG_DIR;
+    else process.env.CHECKTEST_LOG_DIR = prevLogDir;
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  });
+
+  it('(a) no .checktest → exists:false, runCount:0, lastRunAt:null, path = effective root + /.checktest', () => {
+    const root = freshRoot();
+    process.env.CHECKTEST_LOG_DIR = root;
+    const code = main(['doctor', '--json']);
+    expect(code).toBe(0);
+    expect(report().logDir).toEqual({ path: join(root, '.checktest'), exists: false, runCount: 0, lastRunAt: null });
+  });
+
+  it('(b) after one logged run → exists:true, runCount:1, lastRunAt non-null, path = effective root', () => {
+    const root = freshRoot();
+    process.env.CHECKTEST_LOG_DIR = root;
+    expect(main(['--test', LOG_FIXTURE, '--type', 'UNIT'])).toBe(0);
+    stdout = '';
+    const code = main(['doctor', '--json']);
+    expect(code).toBe(0);
+    const json = report();
+    expect(json.logDir.exists).toBe(true);
+    expect(json.logDir.runCount).toBe(1);
+    expect(typeof json.logDir.lastRunAt).toBe('string');
+    expect(json.logDir.path).toBe(join(root, '.checktest'));
+  });
+
+  it('(c) a second logged run → runCount:2', () => {
+    const root = freshRoot();
+    process.env.CHECKTEST_LOG_DIR = root;
+    expect(main(['--test', LOG_FIXTURE, '--type', 'UNIT'])).toBe(0);
+    expect(main(['--test', LOG_FIXTURE, '--type', 'UNIT'])).toBe(0);
+    stdout = '';
+    expect(main(['doctor', '--json'])).toBe(0);
+    expect(report().logDir.runCount).toBe(2);
+  });
+
+  it('(d) a --no-log run does NOT move runCount', () => {
+    const root = freshRoot();
+    process.env.CHECKTEST_LOG_DIR = root;
+    expect(main(['--test', LOG_FIXTURE, '--type', 'UNIT', '--no-log'])).toBe(0);
+    stdout = '';
+    expect(main(['doctor', '--json'])).toBe(0);
+    const json = report();
+    expect(json.logDir.runCount).toBe(0);
+    expect(json.logDir.exists).toBe(false);
+  });
+
+  it('(e) doctor --json still exits 0 and its existing keys are unchanged', () => {
+    const root = freshRoot();
+    process.env.CHECKTEST_LOG_DIR = root;
+    const code = main(['doctor', '--json']);
+    expect(code).toBe(0);
+    const json = report();
+    expect(json.kind).toBe('doctor');
+    expect(json.mode).toBe('env');
+    expect(json.node).toBe(process.version);
+    expect(Array.isArray(json.manifests)).toBe(true);
+    expect(Array.isArray(json.adapters)).toBe(true);
+    expect(json.config).toBeDefined();
+    expect(json.supported).toBeDefined();
+  });
+
+  it('dispatch mode (doctor --test) is unchanged: no logDir key', () => {
+    const root = freshRoot();
+    process.env.CHECKTEST_LOG_DIR = root;
+    const code = main(['doctor', '--test', LOG_FIXTURE, '--json']);
+    expect(code).toBe(0);
+    expect(report().mode).toBe('dispatch');
+    expect(report().logDir).toBeUndefined();
+  });
+
+  it('doctor creates nothing: no .checktest dir, .gitignore byte-identical (read-only)', () => {
+    const root = freshRoot();
+    process.env.CHECKTEST_LOG_DIR = root;
+    writeFileSync(join(root, '.gitignore'), 'keep/\n', 'utf8');
+    expect(main(['doctor', '--json'])).toBe(0);
+    expect(existsSync(join(root, '.checktest'))).toBe(false);
+    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe('keep/\n');
+  });
+});

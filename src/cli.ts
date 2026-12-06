@@ -58,6 +58,7 @@ import { CT_FRESH_001 } from './rules/ct-fresh-001';
 import { allRules, getRule, localDecisionRuleIds, registerRule, thresholdsInertRuleIds } from './rules/registry';
 import { runMutationSandbox, MUTATION_SANDBOX_USAGE } from './sandbox/cli';
 import { buildProvenanceManifest, writeProvenanceManifest, type DecidedBy } from './provenance';
+import { readLogStatus, resolveLogRoot, writeRunLog } from './runlog';
 
 // Single source of truth: package.json. Resolved relative to this module so it
 // works under ts-jest (src/), compiled output (dist/src/), and global install.
@@ -101,6 +102,7 @@ const USAGE = [
   '  --mutation-report <path>  external Stryker mutation report to attach',
   '  --mutation-source-revision <rev>  declared revision the mutation report was produced against (valid git rev or unknown)',
   '  --provenance <path>       write a provenance manifest JSON sidecar to <path> (single path, not repeatable)',
+  '  --no-log                  do not write .checktest/ run logs or update .gitignore (default: logging on)',
   '  --config <path>           explicit config file (checktest.config.json); no implicit discovery',
   '',
   'Writes the report (JSON by default, SARIF 2.1.0 with --format sarif) to',
@@ -160,6 +162,12 @@ export interface Options {
   mutationSourceRevision?: string;
   /** Path to write provenance manifest sidecar (--provenance). */
   provenancePath?: string;
+  /**
+   * `--no-log` suppresses BOTH run-log write paths (the verdict report and the
+   * no-adapter envelope) AND the `.gitignore` append. It does NOT suppress
+   * `--provenance`, which stays independent.
+   */
+  noLog?: boolean;
   /** Explicit adapter id (--adapter); beats manifest/extension layers (ADR-034). */
   adapter?: string;
   config?: CheckTestConfig;
@@ -218,6 +226,10 @@ function parseArgs(argv: readonly string[]): Options {
     }
     if (flag === '--all-rules') {
       expandAllRules(options);
+      continue;
+    }
+    if (flag === '--no-log') {
+      options.noLog = true;
       continue;
     }
     // Every supported flag is `--name value`, so a missing value is detected
@@ -451,6 +463,12 @@ function runDoctorEnv(configPath: string | undefined, json: boolean): number {
     },
   }));
 
+  // T8 (Amendment B): report the EFFECTIVE `.checktest` log-dir status. Built
+  // from the SAME log root the check path writes to (CHECKTEST_LOG_DIR aware).
+  // Read-only: readLogStatus only reads the index and degrades to a not-present
+  // status on any error, so doctor never fails on a missing/unreadable log dir.
+  const logDir = readLogStatus(resolveLogRoot());
+
   const payload = {
     kind: 'doctor',
     schemaVersion: REPORT_SCHEMA_VERSION,
@@ -458,6 +476,7 @@ function runDoctorEnv(configPath: string | undefined, json: boolean): number {
     node: process.version,
     manifests,
     adapters,
+    logDir,
     config: {
       supplied: configPath !== undefined,
       status: configStatus,
@@ -483,6 +502,11 @@ function runDoctorEnv(configPath: string | undefined, json: boolean): number {
     lines.push('Adapters:');
     for (const a of adapters) {
       lines.push(`  ${a.id} ${a.version} (${a.extensions.join(', ')}) hints: ${a.providerHints.join(', ')}`);
+    }
+    if (logDir.exists) {
+      lines.push(`Run log: ${logDir.path} (${logDir.runCount} run${logDir.runCount === 1 ? '' : 's'})`);
+    } else {
+      lines.push(`Run log: ${logDir.path} (none yet)`);
     }
     lines.push(`Config: ${configStatus === 'valid' ? 'valid' : 'not supplied (validity checked only with --config)'}`);
     lines.push(`Effective source revision: ${effective.sourceRevision ?? 'none'}`);
@@ -781,7 +805,24 @@ export function main(argv: readonly string[]): number {
           testResults: [],
           summary: { total: 0, pass: 0, fail: 0, indeterminate: 0, not_applicable: 0, failed: 0 },
         };
-        process.stdout.write(`${JSON.stringify(envelope, null, 2)}\n`);
+        // Reuse ONE serialization of the envelope for BOTH the log file and
+        // stdout (Amendment A: byte-identity is asserted by test, not assumed).
+        const envelopeJson = JSON.stringify(envelope, null, 2);
+        if (options.noLog !== true) {
+          const logWarning = writeRunLog(resolveLogRoot(), envelopeJson, {
+            test: options.test,
+            rules: options.rules,
+            exitCode: 2,
+            analysisStatus: envelope.analysisStatus,
+            evaluationStatus: envelope.evaluationStatus,
+            completeness: envelope.completeness,
+            adapter: null,
+            reasonCode: envelope.reasonCode,
+            summary: envelope.summary,
+          });
+          if (logWarning !== undefined) process.stderr.write(`${logWarning}\n`);
+        }
+        process.stdout.write(`${envelopeJson}\n`);
       }
       return 2;
     }
@@ -1139,6 +1180,46 @@ function computeExitCode(runs: RuleRun[]): number {
   return anyDecided ? 0 : 2;
 }
 
+/**
+ * T3 verdict-path log hook: write the run log for a verdict report. The logged
+ * artifact is the FULL JSON report even when stdout is SARIF, so the index
+ * fields are read back off that JSON (summary, statuses, adapter) — the log
+ * agrees with the report it describes. `writeRunLog` never throws.
+ */
+function writeVerdictRunLog(
+  options: Options,
+  analysis: AnalysisOutput,
+  runs: RuleRun[],
+  first: RuleRun,
+  exitCode: number,
+): string | undefined {
+  const logReport = serializeReport({ ...options, format: FORMAT_JSON }, analysis, runs, first);
+  const parsed = JSON.parse(logReport) as {
+    analysisStatus: string;
+    evaluationStatus: string;
+    completeness: string;
+    adapter?: string;
+    summary: {
+      total: number;
+      pass: number;
+      fail: number;
+      indeterminate: number;
+      not_applicable: number;
+      failed: number;
+    };
+  };
+  return writeRunLog(resolveLogRoot(), logReport, {
+    test: options.test,
+    rules: options.rules,
+    exitCode,
+    analysisStatus: parsed.analysisStatus,
+    evaluationStatus: parsed.evaluationStatus,
+    completeness: parsed.completeness,
+    adapter: parsed.adapter ?? null,
+    summary: parsed.summary,
+  });
+}
+
 export function runAnalysis(options: Options): { report: string; exitCode: number; warning?: string } {
   validateNamedRules(options.rules);
   const { resolution, adapter } = resolveAnalysisAdapter(options.test, options.adapter);
@@ -1167,7 +1248,20 @@ export function runAnalysis(options: Options): { report: string; exitCode: numbe
     analysis.evidence.coverage?.source_revision ?? null,
     analysis.subject.manifestFramework,
   );
-  return { report, exitCode, ...(warning !== undefined ? { warning } : {}) };
+  // T3: log the full JSON report (even under --format sarif) beside the
+  // provenance side-effect. `--no-log` skips it; a write failure only adds a
+  // warning — the report, exit code and stdout are untouched (plan Design 6).
+  let logWarning: string | undefined;
+  if (options.noLog !== true) {
+    try {
+      logWarning = writeVerdictRunLog(options, analysis, runs, first, exitCode);
+    } catch (error) {
+      logWarning = `checktest: warning: could not write run log: ${(error as Error).message}`;
+    }
+  }
+  const combinedWarning =
+    logWarning === undefined ? warning : warning === undefined ? logWarning : `${warning}\n${logWarning}`;
+  return { report, exitCode, ...(combinedWarning !== undefined ? { warning: combinedWarning } : {}) };
 }
 
 // `process.exitCode` rather than `process.exit()`: stdout is asynchronous when
