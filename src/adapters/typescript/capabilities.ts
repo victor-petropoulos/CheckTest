@@ -15,7 +15,7 @@
  */
 
 /** A9 — framework allowlist. Anything else is UNSUPPORTED (plan task 3). */
-export const SUPPORTED_FRAMEWORKS: readonly string[] = ['jest', 'vitest', 'mocha'];
+export const SUPPORTED_FRAMEWORKS: readonly string[] = ['jest', 'vitest', 'mocha', 'bun'];
 
 /**
  * A9 — the recognized assertion form IDs (KickOff:84-90; expanded to 11 in B3;

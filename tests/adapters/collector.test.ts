@@ -56,7 +56,7 @@ describe('collectAnalysis — supported framework', () => {
     // D10 — straight-line body: executing the test proves the assertion ran.
     expect(record.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
     expect(record.scope).toBe('test-body');
-    expect(record.coverage.supported_frameworks).toEqual(['jest', 'vitest', 'mocha']);
+    expect(record.coverage.supported_frameworks).toEqual(['jest', 'vitest', 'mocha', 'bun']);
     expect(output.subject.language).toBe('typescript');
     expect(output.subject.framework).toBe('jest');
     expect(output.capabilities.assertion_forms).toBe(CapabilityStatus.AVAILABLE);

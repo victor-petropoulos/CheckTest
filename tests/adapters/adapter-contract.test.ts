@@ -67,7 +67,7 @@ describe('typescript adapter — Adapter contract conformance (task 12)', () => 
     // never silently diverge from the allowlist the collector enforces.
     expect(typescriptAdapter.capabilities.frameworks).toBe(SUPPORTED_FRAMEWORKS);
     expect(typescriptAdapter.capabilities.assertionForms).toBe(SUPPORTED_ASSERTION_FORMS);
-    expect([...typescriptAdapter.capabilities.frameworks]).toEqual(['jest', 'vitest', 'mocha']);
+    expect([...typescriptAdapter.capabilities.frameworks]).toEqual(['jest', 'vitest', 'mocha', 'bun']);
   });
 });
 

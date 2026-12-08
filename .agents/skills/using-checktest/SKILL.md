@@ -10,6 +10,8 @@ Authored at ~/.config/opencode/skills/using-checktest/SKILL.md.
   mkdir -p /Users/victorpetropoulos/.agents/skills/using-checktest
   cp /Users/victorpetropoulos/.config/opencode/skills/using-checktest/SKILL.md \
      /Users/victorpetropoulos/.agents/skills/using-checktest/SKILL.md
+Third copy (packaged artifact): <repo>/.agents/skills/using-checktest/SKILL.md.
+Sync both copies, then cmp/diff each pair (canonical↔repo, canonical↔home) — all exit 0.
 -->
 
 # Using CheckTest
@@ -75,6 +77,14 @@ After such a change, rerun the affected conformance and regression coverage and 
 4. Use `checktest doctor --json` when adapter selection or supported capabilities are unclear. `doctor --test <path>` probes dispatch for a single file. Not a habit.
 5. Use `checktest explain --rule <id>` when a rule's meaning, applicability, or evidence requirements are unclear.
 6. Analyze each applicable file with `checktest check --test <path>`. Scope is exactly one input file per `check` (that file may declare multiple tests) — there is no repeatable `--test`, no per-test selection flag, and no repository-wide mode at this baseline. Choose the narrowest scope that satisfies the task; multi-file changes get one check per file (loop pattern in the [command reference](references/command-reference.md)).
+   - **Missing contract — no explicit rule scope from the project or task contract.** Do not pick rules from habit:
+     1. Inspect the target test file(s): declarations, framework, assertion style.
+     2. Run `checktest plan --test <file> --json` first (`npx --yes tsx src/cli.ts plan …` in-repo; an installed binary needs a current CLI — `plan` is absent from older releases). Read `dispatch`, `declarations`, and per-rule `readiness`/`requiredFlags`.
+     3. Treat a rule as ready only when every `required_evidence` is source-derivable (`readiness: "source-satisfiable"`). `requiredFlags` names the exact missing-evidence flags; never fabricate evidence or reuse a stale report to claim readiness.
+     4. Present the proposed scope to the owner: `satisfiableRuleIds` plus the advisory `suggestedCommand` (advisory only — verify the binary name and paths in your own environment; it carries only `--test`, `--type` when declared, and repeated `--rule`).
+     5. Run `check` only after the owner ratifies that exact rule list.
+     - Older binary without `plan`: use `doctor --test <path>` for dispatch → `checktest explain --rule <id>` per ACTIVE candidate → classify each `required_evidence` as satisfiable-from-source or missing-external (+the flag) → same proposal and ratification flow.
+     - Invariants: `plan` is a read-only probe — no evaluations, no report, no provenance; exit `0` is not PASS; never guess a run, never a baked default, never habitual `--all-rules`; `--type` stays caller-declared (step 7), and `plan` shows the `UNKNOWN` consequence honestly.
    - `--rule <id>` is repeatable: evaluate several rules against one file in one run (deduped, first-occurrence order).
    - `--all-rules` evaluates every ACTIVE registered rule in one run (DRAFT rules stay excluded unless also named via `--rule`).
    - `--provenance <path>` writes a provenance manifest sidecar (input sha256, adapter, decidedBy, rules, external evidence, exit code) for re-derivation. Manifest is metadata, not report output.

@@ -197,8 +197,8 @@ const BARE_GLOBAL_NAMES: readonly string[] = ['it', 'test', 'describe', 'expect'
  *     or a named-import list where every specifier is `type`) is erased before
  *     execution and proves nothing about the framework;
  *   - `jest` and the runtime `@jest/*` subpaths in JEST_RUNTIME_SPECIFIERS mean
- *     Jest; `vitest` and `vitest/*` mean Vitest; every other specifier is
- *     ignored;
+ *     Jest; `vitest` and `vitest/*` mean Vitest; `bun:test` means Bun; every
+ *     other specifier is ignored;
  *   - a member call `vi.<name>(...)` whose receiver is the BARE identifier `vi`
  *     is also a Vitest runtime signal (Option A, 2026-11-02);
  *   - two different frameworks in one file report MIXED_FRAMEWORK rather than
@@ -234,6 +234,8 @@ export function detectFrameworkDetail(sourceFile: ts.SourceFile): FrameworkDetec
           detected.add('vitest');
         } else if (specifier === 'jest' || JEST_RUNTIME_SPECIFIERS.includes(specifier)) {
           detected.add('jest');
+        } else if (specifier === 'bun:test') {
+          detected.add('bun');
         }
       }
     }

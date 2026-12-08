@@ -1,6 +1,6 @@
 # CheckTest command reference (v2.0.1 — commit `8b4493b`; verified 2026-12-05)
 
-Command forms below match the v2.0.1 CLI surface (`--help` is ground truth: no `--json` flag on `check`); the CLI is unchanged between the v2.0.1 tag and the current HEAD. `npx --yes tsx src/cli.ts` is the in-repo form; an installed `checktest` binary takes the same arguments but may be an older release (the one on this machine reports `1.20.0`). Observed outputs quoted below were captured at the HEADs noted and should be re-verified before relying on exact values.
+Command forms below match the v2.0.1 CLI surface (`--help` is ground truth: no `--json` flag on `check`); the `check`/`doctor`/`explain` surface is unchanged between the v2.0.1 tag and the current HEAD. The read-only `plan` probe is newer than v2.0.1 and exists only in a CLI built from current source (an older installed binary has no `plan`). `npx --yes tsx src/cli.ts` is the in-repo form; an installed `checktest` binary takes the same arguments but may be an older release (the one on this machine reports `1.20.0`). Observed outputs quoted below were captured at the HEADs noted and should be re-verified before relying on exact values.
 
 ## Verified invocations
 
@@ -22,11 +22,16 @@ npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-01-standard
 npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --format sarif
 npx --yes tsx src/cli.ts check --test tests/adapters/python/fixtures/pytest_sample.py --adapter python-pytest-adapter --coverage-report tests/adapters/python/fixtures/coverage_garbage.lcov
 npx --yes tsx src/cli.ts check --test /tmp/no-such-file.xyz
+npx --yes tsx src/cli.ts plan --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --json
+npx --yes tsx src/cli.ts plan --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --type UNIT
+npx --yes tsx src/cli.ts plan --test README.md
 ```
 
 Observed: `doctor` basic=0; dispatch on fixture=0 (`typescript-jest-adapter (manifest) resolved`); dispatch `.xyz` `--json`=2 (`adapterId: null`, `decidedBy: "unsupported"`, `reason: "no adapter matched"`, plus `requestedAdapter` when supplied); `explain CT-INT-001`=0, unknown rule=1; `check` case-01 PASS=0; case-02 FAIL=0; probe-mixed PASS+INDETERMINATE=0; case-08 (no `--type`, type UNKNOWN) INDETERMINATE=0; Python pytest sample=0; `--rule CT-INT-003`=0; `--format sarif` emits SARIF 2.1.0=0; garbage coverage → two CT-INT-001 INDETERMINATE=0; `.xyz` check=2 with `analysisStatus: "UNSUPPORTED"`, `evaluationStatus: "FAILED"`, `completeness: "NOT_APPLICABLE"`, no rule verdicts. Unsupported-dispatch envelope (`kind: "check"`, `analysisStatus: "UNSUPPORTED"`, `evaluationStatus: "FAILED"`, `completeness: "NOT_APPLICABLE"`, `reasonCode: "NO_ADAPTER_MATCHED"`): built in the no-adapter path of the `check` command when `resolveAnalysisAdapter` finds no adapter and the run throws `UnsupportedDispatchError`. Emitted only when dispatch throws; in this checkout a single `package.json` manifest resolves the TypeScript adapter for most paths, so verify live instead of assuming that shape.
 
 Bad invocations observed: unknown `--format` → 1 with `unsupported --format 'bogus'; expected one of: json, sarif`; missing `--config` path → 1 with `missing or unreadable --config`.
+
+`plan` observed (2026-12-08, source HEAD): fixture `--json`=0 (`kind: "plan"`, `schemaVersion: "1.0"`, dispatch `typescript-jest-adapter`/`manifest`, 6 ACTIVE rule entries, `satisfiableRuleIds` `[CT-INT-001, CT-INT-003, CT-INT-004]`); `--type UNIT`=0 (`declaredType: "UNIT"`, command gains `--type UNIT`); `README.md`=2 with the JSON payload on stdout and empty stderr; missing file=2 with the same payload; no `--test`=1 (`--test <path> required`); `--provenance`, `--format`, `--rule`, `--all-rules`=1 (`unknown argument '<flag>'`); invalid `--type`=1 (`invalid --type 'BOGUS'`); `--help`=0; `--json` explicit=0 and the default output (no `--json`) is byte-identical.
 
 ## Multi-file loop (one check per file)
 
@@ -44,13 +49,34 @@ done < <(printf '%s\n' "${files[@]}" | LC_ALL=C sort)
 
 JSON `schemaVersion: "0.5"`. Envelope: `test{}`, `analysisStatus`, `evaluationStatus`, `completeness`, `scope`, `test_type{value,source}`, `capabilities{}`, `evidence{}`, `ruleResults[]`, `testResults[]`, `summary{total,pass,fail,indeterminate,not_applicable,failed}`, plus the optional envelope keys `adapter`, `decidedBy`, `deprecatedSince`, `reasonCode`, and `reason`; `test{}` itself may also carry `manifestFramework` (the manifest-declared framework from package.json, distinct from the collector-identified `framework`). `doctor`/`explain` payloads carry `kind: "doctor"|"explain"`; `check` envelope observed without `kind` on the normal path. Evidence record: `value`, `availability` (`KNOWN|UNKNOWN|NOT_APPLICABLE`), `provenance` (`DIRECT|DERIVED|EXTERNAL`), `source`, `collector_version`, `scope`, `coverage{status COMPLETE|PARTIAL|UNAVAILABLE,...}`, `location`, `evidenceStrength` (`SYNTAX_OBSERVED|EXECUTION_ESTABLISHED|UNSUPPORTED`). Finding: `rule_id`, `result` (`PASS|FAIL|INDETERMINATE|N/A`), `reason`, `evidence[]`, `ruleStatus`, `description`, `rationale`, `limitations`, `docsUrl`, `test_id`, `location`. `analysisStatus` and `evaluationStatus` are lifecycle states, not verdicts. Omitted `evidenceStrength` must not be read as EXECUTION_ESTABLISHED. Authoritative schema/contract: `docs/product-contract.md`.
 
+## Plan probe (read-only)
+
+`plan` answers "which registered rules can this one file satisfy, and what does `check` need for the rest" without evaluating anything. There is no per-rule readiness guesswork and no default rule scope: the payload is the probe.
+
+```bash
+npx --yes tsx src/cli.ts plan --test <file> [--type <TYPE>] [--adapter <id>] [--json]
+```
+
+- `--json` is accepted explicitly; JSON is the only format, so output is identical with or without it. `--type` is caller-declared (default `UNKNOWN`, never inferred). `--adapter` forces dispatch. Every other flag (`--provenance`, `--format`, `--rule`, `--all-rules`, external-evidence flags, `--config`) is an unknown argument → exit 1.
+- Writes no report, no provenance manifest, no run log; runs no rule evaluations (the payload has no `ruleResults`/`evaluationStatus`/`testResults`); never executes `check`.
+- Payload: `kind: "plan"`, its own `schemaVersion: "1.0"` (the report `0.5` stays report-only), `dispatch{adapterId,decidedBy,reason}`, `test{file,declaredType}`, `analysis{status,completeness}`, `declarations{count,items[{id,name,line,declaration}]}`, `rules[]`, `satisfiableRuleIds[]`, and — when any rule is satisfiable — `suggestedCommand` + `advisory`.
+- Per-rule entry: `{id, applies_to, required_evidence, readiness, requiredFlags[]}`. `id`/`applies_to`/`required_evidence` are verbatim rule metadata. `readiness: "source-satisfiable"` iff every `required_evidence` is source-derivable; otherwise `"missing-external-evidence"` with `requiredFlags` naming EACH flag the rule needs (`--coverage-report`, `--mutation-report`; CT-FRESH-001 needs both).
+- `satisfiableRuleIds` lists source-satisfiable rules in registry order. `suggestedCommand` is ONE advisory `checktest check --test <path> [--type <declared>] --rule <id>…` string: advisory only — verify the binary name and paths in your own environment; it never embeds `npx tsx`, placeholder paths, or missing-evidence flags.
+- The rule list is derived from the registry at runtime (ACTIVE only; DRAFT/DEPRECATED excluded), never a hardcoded snapshot. Zero ACTIVE rules → exit 0, `rules: []`, stderr warning.
+- Applicability is not run here: the `applies_to` field shows, per rule, what a declared type would mean. `UNKNOWN` test type evaluates to `INDETERMINATE`, never `N/A` — the plan shows the consequence, `check` is where it happens.
+
+## Missing-contract flow (no explicit rule scope)
+
+When the project or task contract does not state which rules apply, follow the missing-contract branch in the skill's basic workflow, step 6 ([SKILL.md](../SKILL.md)): inspect the target test file(s) → `plan --test <file> --json` → read per-rule `readiness`/`requiredFlags` → present `satisfiableRuleIds` + the advisory `suggestedCommand` to the owner → run `check` only after the owner ratifies the exact rule list. Older binary without `plan`: `doctor --test <path>` for dispatch, then `checktest explain --rule <id>` per ACTIVE candidate, then classify `required_evidence` the same way. Never guess a run, never a baked default, never habitual `--all-rules`; exit `0` is not PASS.
+
 ## Exit-code matrix
 
-| Command   | 0                                        | 1                         | 2                                                                        |
-| --------- | ---------------------------------------- | ------------------------- | ------------------------------------------------------------------------ |
-| `check`   | ≥1 scope reached verdict (FAIL included) | usage error / crash       | no verdict (no recognized tests, failed analyses, unresolvable dispatch) |
-| `doctor`  | diagnostic success                       | usage error               | unresolvable dispatch probe                                              |
-| `explain` | rule printed                             | missing/unregistered rule | none                                                                     |
+| Command   | 0                                                                          | 1                                                              | 2                                                                        |
+| --------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `check`   | ≥1 scope reached verdict (FAIL included)                                   | usage error / crash                                            | no verdict (no recognized tests, failed analyses, unresolvable dispatch) |
+| `doctor`  | diagnostic success                                                         | usage error                                                    | unresolvable dispatch probe                                              |
+| `explain` | rule printed                                                               | missing/unregistered rule                                      | none                                                                     |
+| `plan`    | probe succeeded (zero ACTIVE rules included: `rules: []` + stderr warning) | usage error (unknown flag, missing `--test`, invalid `--type`) | unresolvable dispatch (JSON payload on stdout before exit)               |
 
 CI gating is policy above the CLI; exit 0 is not PASS.
 
@@ -68,6 +94,7 @@ Flags verified in `--help`: `--coverage-report <path>`, `--coverage-map <from>=<
 | Golden passed.              | Only for that adapter + declared completeness.  |
 | CheckTest FAIL ⇒ edit test. | Advisory; independent judgment wins.            |
 | I know supported forms.     | Ask `doctor --json`; inventories change.        |
+| Plan marked it ready.       | Readiness only; plan runs no evaluation.        |
 
 Red flags: "FAIL so test is wrong"; "exit 0, all good"; collapsing UNSUPPORTED/INDETERMINATE into FAIL/PASS; "golden passed" without adapter/completeness; claiming gate/merge decision from output; presenting mismatched-revision evidence as current.
 

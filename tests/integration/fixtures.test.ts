@@ -125,6 +125,10 @@ const CASES = [
   // test) and the NEAR-MISS where it does not (stays unrecognized/FAIL).
   'case-58-supertest-local-var-chain',
   'case-59-supertest-nearmiss-no-verb-initializer',
+  // bun:test support (2026-12-06) — a runtime import from 'bun:test' must be
+  // DETECTED as framework 'bun' (never relabelled jest/vitest) and analyzed to
+  // SUCCESS/PASS with real verdicts, not UNSUPPORTED. Mirrors case-24-vitest.
+  'case-60-bun-standard',
 ] as const;
 
 interface ExpectedSidecar {
@@ -248,8 +252,8 @@ function manifestExists(path: string): boolean {
 }
 
 describe('CT-INT-001 fixtures (plan §4)', () => {
-  it('declares exactly the planned cases (41 original + 6 Phase 1d adversarial + 3 matcher-expansion + 2 it.each-literal/dynamic + 1 supertest-local-var + 1 cjs-extension + 2 supertest binding-resolution (TRUE + NEAR-MISS) = 56), each with a sidecar', () => {
-    expect(CASES).toHaveLength(56);
+  it('declares exactly the planned cases (41 original + 6 Phase 1d adversarial + 3 matcher-expansion + 2 it.each-literal/dynamic + 1 supertest-local-var + 1 cjs-extension + 2 supertest binding-resolution (TRUE + NEAR-MISS) + 1 bun-standard = 57), each with a sidecar', () => {
+    expect(CASES).toHaveLength(57);
     for (const caseName of CASES) {
       expect(load(caseName).expected.case).toBe(caseName);
     }

@@ -6,7 +6,7 @@ This document describes the syntax and framework constructs that CheckTest Miles
 
 ## Framework Allowlist
 
-Both **Jest** and **Vitest** are supported. The detector recognizes **runtime** imports from:
+**Jest**, **Vitest** and **Bun** are supported. The detector recognizes **runtime** imports from:
 
 - `jest`
 - The 12 `@jest/*` subpaths in `JEST_RUNTIME_SPECIFIERS` that ship runtime code:
@@ -14,14 +14,15 @@ Both **Jest** and **Vitest** are supported. The detector recognizes **runtime** 
   `@jest/globals`, `@jest/reporters`, `@jest/schemas`, `@jest/source-map`,
   `@jest/test-result`, `@jest/test-sequencer`, `@jest/transform`
 - `vitest` and `vitest/*`
+- `bun:test` → framework `bun`, `derived: false`. Example: `import { describe, expect, test } from 'bun:test'` reports `framework: 'bun'`, `derived: false` (runtime-import detection via the `bun:test` branch of `detectFrameworkDetail()` in `src/adapters/typescript/support.ts`), never re-labeled as Jest or Vitest.
 
 It also recognizes one non-import runtime signal: a member call `vi.<name>(...)` whose receiver is the bare identifier `vi` (Option A, 2026-11-02). Vitest's `globals: true` exposes `vi` on the global scope, so a globals-enabled file may use it with no import declaration; such a call marks the file Vitest. A property named `vi` on another object (`obj.vi.fn()`) or a longer identifier (`myvi.fn()`) does not count.
 
 Type-only imports (`import type ...` or all-type named imports) are ignored — they prove nothing about the runtime framework.
 
-A file with **no** runtime framework evidence and **no** bare-global declaration shape falls through to `UNKNOWN_FRAMEWORK` → `UNSUPPORTED`. However, a bare-global declaration shape **does** fire a derived fallback (see [Limitations §22](./limitations.md#22-mocha-class-bare-global-derivation-p2-sp2)): bare `describe`/`it`/`test` with or without bare `expect()` — no imports, no local bindings — derives `mocha` (DERIVED signal). Files with bare declaration **+** bare `expect(...)` keep the existing jest derivation (same provenance path). Imported bindings suppress all derivations. Mixed-framework files (two distinct framework signals present) still report `MIXED_FRAMEWORK` (not first-wins). Vitest is supported (B1, 2026-11-01): `it`/`test` declarations from a `vitest` import or `vi.*` evidence are collected like Jest.
+A file with **no** runtime framework evidence and **no** bare-global declaration shape falls through to `UNKNOWN_FRAMEWORK` → `UNSUPPORTED`. However, a bare-global declaration shape **does** fire a derived fallback (see [Limitations §22](./limitations.md#22-mocha-class-bare-global-derivation-p2-sp2)): bare `describe`/`it`/`test` with or without bare `expect()` — no imports, no local bindings — derives `mocha` (DERIVED signal). Files with bare declaration **+** bare `expect(...)` keep the existing jest derivation (same provenance path). Imported bindings suppress all derivations. Mixed-framework files (two distinct framework signals present) still report `MIXED_FRAMEWORK` (not first-wins). Vitest is supported (B1, 2026-11-01): `it`/`test` declarations from a `vitest` import or `vi.*` evidence are collected like Jest. Bun: `import { describe, expect, test } from 'bun:test'` → framework `bun`, `derived: false`.
 
-**Source:** `src/adapters/typescript/support.ts:22` (`SUPPORTED_FRAMEWORKS = ['jest', 'vitest', 'mocha']`), `src/adapters/typescript/support.ts:105` (`JEST_RUNTIME_SPECIFIERS`), `src/adapters/typescript/support.ts:229` (`detectFramework`), `src/adapters/typescript/support.ts:289` (`isGlobalViMemberCall`), `src/adapters/typescript/support.ts:304` (`isTypeOnlyImport`), `src/adapters/typescript/collector.ts:184-187` (unsupported on non-supported framework), `tests/fixtures/ct-int-001/case-15-mixed-framework` (fixture 15), `tests/fixtures/ct-int-001/case-24-vitest-standard` (fixture 24), `tests/fixtures/ct-int-001/case-28-global-vi` (fixture 28).
+**Source:** `src/adapters/typescript/support.ts:22` (`SUPPORTED_FRAMEWORKS = ['jest', 'vitest', 'mocha', 'bun']`), `src/adapters/typescript/support.ts:105` (`JEST_RUNTIME_SPECIFIERS`), `src/adapters/typescript/support.ts:229` (`detectFramework`), `src/adapters/typescript/support.ts:289` (`isGlobalViMemberCall`), `src/adapters/typescript/support.ts:304` (`isTypeOnlyImport`), `src/adapters/typescript/collector.ts:184-187` (unsupported on non-supported framework), `tests/fixtures/ct-int-001/case-15-mixed-framework` (fixture 15), `tests/fixtures/ct-int-001/case-24-vitest-standard` (fixture 24), `tests/fixtures/ct-int-001/case-28-global-vi` (fixture 28).
 
 ---
 
@@ -333,7 +334,7 @@ Detection is deterministic. **Runtime evidence** — import declarations plus th
 Runtime evidence (authoritative):
 
 1. Only runtime imports count (type-only imports are ignored).
-2. `jest` or a `JEST_RUNTIME_SPECIFIERS` subpath → Jest; `vitest` or `vitest/*` → Vitest.
+2. `jest` or a `JEST_RUNTIME_SPECIFIERS` subpath → Jest; `vitest` or `vitest/*` → Vitest; `bun:test` → Bun (`derived: false`).
 3. A member call `vi.<name>(...)` on the bare identifier `vi` → Vitest (Option A, 2026-11-02). This is the one runtime identifier-usage signal, because Vitest's `globals: true` exposes `vi` globally and a globals-enabled file needs no import. A property named `vi` on another object (`obj.vi.fn()`) or a longer identifier (`myvi.fn()`) is not the global and is ignored.
 4. Two different frameworks detected → `MIXED_FRAMEWORK` (not first-wins). A Jest import plus `vi.*` usage is `MIXED_FRAMEWORK`.
 

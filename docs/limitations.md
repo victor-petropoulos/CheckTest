@@ -56,7 +56,7 @@ The test file is **never executed**. No dynamic analysis, no test runs, no runti
   - Still `UNKNOWN_FRAMEWORK`/`UNSUPPORTED`: a custom runner (`defineIntegrationTestSuite`), a setup/module file with no `it`/`test` declaration (e.g. `expect.extend` only), or a bare-declaration file with no bare `expect(`.
   - **Corollary (WP3.4 defect 3, corpus re-check 2026-10-23, revised by P1.3):** a teardown/globals file whose **only** vitest import is type-only reports `unknown` when that type-only import binds the test identifiers (`import type { it } from "vitest"`, case-26 — the binding makes `it` local). An earlier report expecting `framework: "vitest"` for such files was over-claiming. Without a bound identifier, a bare-global shape now takes the DERIVED `jest` fallback described above (e.g. a `import type { Mock } from "vitest"` file that also declares bare `it`/`expect`); it is no longer forced to `unknown`.
 - Files importing two different frameworks (e.g., Jest + Vitest) → `MIXED_FRAMEWORK` → `UNSUPPORTED` (not first-wins).
-- Mocha, Jasmine, Playwright Test, etc., imported explicitly are `UNSUPPORTED`. Vitest is supported (B1).
+- Mocha, Jasmine, Playwright Test, etc., imported explicitly are `UNSUPPORTED`. Vitest is supported (B1). `bun:test` imports are accepted as Bun (`detectFrameworkDetail()` `bun:test` branch in `src/adapters/typescript/support.ts`; framework `bun`, `derived: false`).
 
 **Source:** `src/adapters/typescript/support.ts:19` (`SUPPORTED_FRAMEWORKS`), `src/adapters/typescript/support.ts:170` (`detectFrameworkDetail`), `src/adapters/typescript/support.ts:217` (`detectFramework`), `src/adapters/typescript/support.ts:138` (`BARE_GLOBAL_NAMES`), `src/adapters/typescript/support.ts:226` (`collectImportedNames`), `src/adapters/typescript/support.ts:253` (`isBareTestDeclarationCall`), `src/adapters/typescript/support.ts:265` (`isBareExpectCall`), `src/adapters/typescript/support.ts:191` (`isTypeOnlyImport`), `src/adapters/typescript/collector.ts:89` (`FRAMEWORK_DERIVED_REASON`), `src/adapters/typescript/collector.ts:194-197` (unsupported on non-Jest), `tests/fixtures/ct-int-001/case-10-unsupported-framework`, `tests/fixtures/ct-int-001/case-15-mixed-framework`, `tests/fixtures/ct-int-001/case-26-vitest-no-runtime-import`, `tests/fixtures/ct-int-001/case-29-bare-global-jest`, `tests/fixtures/ct-int-001/case-30-bare-global-without-expect`.
 
@@ -654,21 +654,23 @@ Adoption landed: the conformance harness now reads the `*ByLanguage` sidecar bra
 
 ---
 
-## 31. Framework-Unknown Files Are UNSUPPORTED-as-Expected (T5, council-frozen 2026-11-22)
+## 31. Framework-Unknown Files Are UNSUPPORTED-as-Expected (T5; Q5 = B reversed by owner ruling 2026-12-06)
 
-A file whose detected framework is `unknown` — no detectable `jest`/`vitest`/`mocha` runtime signal — is reported at **report level** as `analysisStatus: UNSUPPORTED`, `completeness: NOT_APPLICABLE`, with the verbatim reason:
+A file whose detected framework is `unknown` — no detectable `jest`/`vitest`/`mocha`/`bun` runtime signal — is reported at **report level** as `analysisStatus: UNSUPPORTED`, `completeness: NOT_APPLICABLE`, with the verbatim reason:
 
 ```
-framework 'unknown' is outside the supported framework list [jest, vitest, mocha]
+framework 'unknown' is outside the supported framework list [jest, vitest, mocha, bun]
 ```
 
-The reason is built at `src/adapters/typescript/collector.ts:278-279` from `SUPPORTED_FRAMEWORKS = ['jest', 'vitest', 'mocha']` (`src/adapters/typescript/capabilities.ts:18`). No `testResults` are emitted, so the file contributes neither PASS nor INDETERMINATE to test-level numerics.
+The reason is built by `unsupported()` in `src/adapters/typescript/collector.ts` from `SUPPORTED_FRAMEWORKS` in `src/adapters/typescript/capabilities.ts` (now `['jest', 'vitest', 'mocha', 'bun']`). No `testResults` are emitted, so the file contributes neither PASS nor INDETERMINATE to test-level numerics.
+
+- **Reversal of Q5 = B (2026-12-06, owner ruling).** §31 was council-frozen 2026-11-26 with Q5 = B: "no adapter and no widening planned; this is the declared boundary, not a gap to close" — `SUPPORTED_FRAMEWORKS` fixed at `['jest', 'vitest', 'mocha']`. Owner ruling 2026-12-06 reverses that boundary: `bun:test` imports are detected by the `bun:test` branch added to `detectFrameworkDetail()` in `src/adapters/typescript/support.ts`, `bun` is added to `SUPPORTED_FRAMEWORKS` in `src/adapters/typescript/capabilities.ts`, and files importing from `bun:test` report framework `bun` instead of `unknown`/UNSUPPORTED. The freeze is superseded by `docs/superpowers/plans/2026-12-06-bun-test-support.md` (task 5, owner-approved 2026-12-06). Historical record preserved: the frozen boundary stands as it was; this section records what changed, when (2026-12-06), and by whose ruling (owner), rather than quietly rewriting it.
 
 - **Corpus size: 7 files.** Five `vitest` UI specs (`test/ui/test/{trace,watch-updates,editor,ui,trace-stream}.spec.ts`) import `@playwright/test`; `react packages/dom-event-testing-library/testHelpers.js` and `react-testing-library tests/failOnUnexpectedConsoleCalls.js` carry no runner import at all (`.opencode/scratch/dogfood-census/B-census-external-notes.md:81-85,96,100,189`).
-- **Declared product boundary (Q5 = B, unanimous).** The framework list is the product boundary; no Playwright adapter is planned at milestone-1. This is report-level text only — no schema change, no src/ change. See §4 for the detection rules that leave these files `unknown`.
+- **Declared product boundary.** The framework list `['jest', 'vitest', 'mocha', 'bun']` is the product boundary; no Playwright adapter is planned at milestone-1. Bun support extends the existing typescript-jest-adapter seam — the `bun:test` branch in `detectFrameworkDetail()` (`src/adapters/typescript/support.ts`) — with no separate adapter and no schema change. See §4 for the detection rules that leave these files `unknown`.
 - **The two helper-only files assert nothing by design.** `testHelpers.js` and `failOnUnexpectedConsoleCalls.js` are setup/helper modules, not test modules; the UNSUPPORTED verdict is the honest outcome, not a missed detection. Folding them into a bucket would overstate coverage.
 
-**Source:** `src/adapters/typescript/collector.ts:278-279` (`unsupported()` reason), `src/adapters/typescript/capabilities.ts:18` (`SUPPORTED_FRAMEWORKS`), §4 (framework detection), `.opencode/scratch/dogfood-census/B-census-external-notes.md:81-85,96,100,189` (7-file census), `.opencode/scratch/open-items-closure/c-council-notes.md:28` (Q5 = B frozen).
+**Source:** `unsupported()` in `src/adapters/typescript/collector.ts` (reason build), `SUPPORTED_FRAMEWORKS` in `src/adapters/typescript/capabilities.ts`, `detectFrameworkDetail()` in `src/adapters/typescript/support.ts` (`bun:test` branch), §4 (framework detection), `.opencode/scratch/dogfood-census/B-census-external-notes.md:81-85,96,100,189` (7-file census), `.opencode/scratch/open-items-closure/c-council-notes.md:28` (Q5 = B frozen, 2026-11-26), `docs/superpowers/plans/2026-12-06-bun-test-support.md` (Q5 = B reversal, owner ruling 2026-12-06).
 
 ---
 
@@ -821,15 +823,19 @@ npx stryker run stryker.config.json --mutate "src/core/coverage-math.ts" -c 1
 
 ## 42. Framework-Unknown Owner-Action Guidance (docs-only; 3a under §31 freeze; 2026-11-26)
 
-Cross-reference: §31 (council-frozen 2026-11-26, Q5=B boundary). This section is **NON-BOUNDARY-EXPANDING**: it adds no adapter, changes no `SUPPORTED_FRAMEWORKS` list, widens no detection or manifest heuristic, and makes no schema change. §31's verbatim reason string `framework 'unknown' is outside the supported framework list [jest, vitest, mocha]` is unchanged.
+Cross-reference: §31 (Q5 = B reversed by owner ruling 2026-12-06; `bun` added to `SUPPORTED_FRAMEWORKS` in `src/adapters/typescript/capabilities.ts`). This section is **NON-BOUNDARY-EXPANDING** for unknown-framework files: it adds no adapter, changes no `SUPPORTED_FRAMEWORKS` list here, widens no detection or manifest heuristic, and makes no schema change. §31's verbatim reason string is now `framework 'unknown' is outside the supported framework list [jest, vitest, mocha, bun]`, reversed from `[jest, vitest, mocha]` by the 2026-12-06 owner ruling (see `docs/superpowers/plans/2026-12-06-bun-test-support.md`).
 
-When a report shows `analysisStatus: UNSUPPORTED` with reason `framework 'unknown' is outside the supported framework list [jest, vitest, mocha]`, the owner action is:
+When a report shows `analysisStatus: UNSUPPORTED` with reason `framework 'unknown' is outside the supported framework list [jest, vitest, mocha, bun]`, the owner action is:
 
-- **Run the test file under a supported test runner** — add a `jest`, `vitest`, or `mocha` manifest/import so framework detection resolves to a supported framework. Jest/Vitest/Mocha are the only supported runners by design (§31 Q5=B).
-- **Other frameworks are reported UNSUPPORTED by design.** There is no adapter and no widening planned; this is the declared boundary, not a gap to close.
+- **Run the test file under a supported test runner** — add a `jest`, `vitest`, `mocha`, or `bun` manifest/import so framework detection resolves to a supported framework (`bun` via the `bun:test` branch in `detectFrameworkDetail()` in `src/adapters/typescript/support.ts`). Jest/Vitest/Mocha/Bun are the supported runners (§31).
+- **Other frameworks are reported UNSUPPORTED by design.** There is no adapter and no widening planned beyond `bun`; this is the declared boundary, not a gap to close.
 - Do not expect a heuristic or manifest fallback to paper over an unsupported framework — detection stays strict.
 
-**Pending (not applied).** A narrow §31 amendment to append an additive owner-action hint to the reason text in `src/adapters/typescript/collector.ts` (task 3b) is recorded as pending intent in `.opencode/progress/DECISIONS.md` and requires its own explicit owner sign-off before any src change. Until then, the reason string stays verbatim and the 5 golden sites (`tests/adapters/collector.test.ts:175`, fixtures `ct-int-001` case-10/-15/-26/-47) remain untouched.
+**Source-side string (verified live).** `unsupported()` in `src/adapters/typescript/collector.ts` builds the reason by joining `SUPPORTED_FRAMEWORKS` (`framework '${framework}' is outside the supported framework list [${SUPPORTED_FRAMEWORKS.join(', ')}]`), so it now emits the 4-entry list `[jest, vitest, mocha, bun]` — no divergence from §31/§42 docs exists. `bun` imports never reach `unsupported()`: they resolve to framework `bun` at detection in `detectFrameworkDetail()` (`src/adapters/typescript/support.ts`).
+
+**Golden sites.** The 5 golden sites (`tests/adapters/collector.test.ts:175`, fixtures `ct-int-001` case-10/-15/-26/-47) use substring `reason_contains` checks that stop before the bracketed list, so they stay green with the 4-list and remain untouched.
+
+**Pending (not applied).** A narrow §31 amendment to append an additive owner-action hint to the reason text in `src/adapters/typescript/collector.ts` (task 3b) is recorded as pending intent in `.opencode/progress/DECISIONS.md` and requires its own explicit owner sign-off before any src change. It is separated from the reason-list claim above: `SUPPORTED_FRAMEWORKS` already includes `bun`, so task 3b would append a hint after the now-accurate 4-entry list, not reconcile a divergence that does not exist.
 
 **Measurement datum.** v3 census (`.opencode/scratch/nested-block-shapes-20261126/summary.md`): 13 framework-unknown rows / 13 files — Splash 9, agent-errors 4.
 

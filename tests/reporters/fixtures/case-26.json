@@ -34,7 +34,8 @@
         "supported_frameworks": [
           "jest",
           "vitest",
-          "mocha"
+          "mocha",
+          "bun"
         ],
         "supported_assertion_forms": [
           "expect-to-be",
@@ -102,7 +103,8 @@
         "supported_frameworks": [
           "jest",
           "vitest",
-          "mocha"
+          "mocha",
+          "bun"
         ],
         "supported_assertion_forms": [
           "expect-to-be",
@@ -239,7 +241,8 @@
             "supported_frameworks": [
               "jest",
               "vitest",
-              "mocha"
+              "mocha",
+              "bun"
             ],
             "supported_assertion_forms": [
               "expect-to-be",
@@ -306,7 +309,8 @@
             "supported_frameworks": [
               "jest",
               "vitest",
-              "mocha"
+              "mocha",
+              "bun"
             ],
             "supported_assertion_forms": [
               "expect-to-be",
@@ -411,7 +415,8 @@
             "supported_frameworks": [
               "jest",
               "vitest",
-              "mocha"
+              "mocha",
+              "bun"
             ],
             "supported_assertion_forms": [
               "expect-to-be",
@@ -485,7 +490,8 @@
             "supported_frameworks": [
               "jest",
               "vitest",
-              "mocha"
+              "mocha",
+              "bun"
             ],
             "supported_assertion_forms": [
               "expect-to-be",

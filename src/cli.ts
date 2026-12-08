@@ -46,6 +46,8 @@ import { AnalysisOutput, AnalysisStatus, Completeness, TestType } from './core/a
 import { EVIDENCE_ASSERTION_COUNT } from './adapters/typescript/support';
 import { applyConfigToRule, CheckTestConfig, loadConfig, UsageError } from './core/config';
 import { evaluateRule, evaluateTests } from './core/evaluation';
+import { Availability, Provenance } from './core/evidence';
+import { RuleStatus, type RuleMetadata } from './core/rule';
 import { EvaluationStatus } from './core/result';
 import { toJson, REPORT_SCHEMA_VERSION } from './reporters/json';
 import { toSarif } from './reporters/sarif';
@@ -129,6 +131,20 @@ const USAGE = [
   'severity, status, rationale, limitations and docsUrl from RuleMetadata.',
   'Exits 0 on success; 1 on a missing or unregistered --rule (usage error).',
   '',
+  'Usage: checktest plan --test <path> [--type <TYPE>] [--adapter <id>] [--json]',
+  '',
+  '  --test <path>   probe which registered ACTIVE rules <path> can satisfy (read-only; no report written)',
+  '  --type <TYPE>   declared test type (default UNKNOWN; never inferred from the file)',
+  '  --adapter <id>  explicit adapter id for the dispatch probe (unregistered ids fall through)',
+  '  --json          emit machine-readable JSON (kind: plan; JSON is the only format)',
+  '',
+  'Prints the adapter dispatch, a per-rule readiness classification',
+  '(source-satisfiable, or missing-external-evidence with the flags each rule',
+  'needs), the source-satisfiable rule ids and one advisory suggested check',
+  'command. Runs no evaluations. Exits 0 on success (including zero ACTIVE',
+  'rules), 2 when dispatch is unresolvable (JSON payload still written), 1 on',
+  'usage error.',
+  '',
   'Usage: checktest mutation-sandbox init [--dir <path>] [--json]',
   '',
   '  init           create a gitignored sandbox dir + prepped Stryker config',
@@ -143,6 +159,12 @@ const USAGE = [
 const FORMAT_JSON = 'json';
 const FORMAT_SARIF = 'sarif';
 const FORMATS: readonly string[] = [FORMAT_JSON, FORMAT_SARIF];
+
+/**
+ * Plan-own payload version (council Q4, 2026-12-08). `REPORT_SCHEMA_VERSION`
+ * 0.5 stays report-only (check/doctor/explain); plan is a probe, not a report.
+ */
+const PLAN_SCHEMA_VERSION = '1.0';
 
 export interface Options {
   test: string;
@@ -672,6 +694,227 @@ function runExplain(args: readonly string[]): number {
 }
 
 /**
+ * Layer 2 (plan tasks 2-4): read-only `plan` probe. For one target test file it
+ * reports which registered ACTIVE rules the collected analysis can satisfy from
+ * source alone and which need an external evidence report, plus one advisory
+ * `checktest check` command. It runs NO rule evaluation, writes NO report,
+ * provenance or run log, and never executes `check` itself.
+ */
+interface PlanArgs {
+  /** Accepted explicitly; JSON is the only plan format, so it is informational. */
+  json: boolean;
+  testPath: string;
+  adapter?: string;
+  type: TestType;
+}
+
+function parsePlanArgs(args: readonly string[]): PlanArgs {
+  let json = false;
+  let testPath: string | undefined;
+  let adapter: string | undefined;
+  let type: TestType = TestType.UNKNOWN;
+  for (let i = 0; i < args.length; i += 1) {
+    const flag = args[i];
+    if (flag === '--json') {
+      json = true;
+      continue;
+    }
+    if (flag === '--help' || flag === '-h') {
+      process.stdout.write(`${USAGE}\n`);
+      process.exit(0);
+    }
+    if (flag === '--version') {
+      process.stdout.write(`${VERSION}\n`);
+      process.exit(0);
+    }
+    if (flag !== '--test' && flag !== '--adapter' && flag !== '--type') {
+      throw new UsageError(`unknown argument '${flag}'`);
+    }
+    const value = args[i + 1];
+    if (value === undefined) {
+      throw new UsageError(`missing value '${flag}'`);
+    }
+    if (flag === '--test') {
+      testPath = value;
+    } else if (flag === '--type') {
+      // Caller-declared only; never inferred from the file name (A3).
+      if (!isTestType(value)) {
+        throw new UsageError(`invalid --type '${value}'; expected one of: ${Object.values(TestType).join(', ')}`);
+      }
+      type = value;
+    } else {
+      // No id validation: an unregistered id falls through the structural
+      // layers inside resolveAdapter, mirroring doctor's --adapter.
+      adapter = value;
+    }
+    i += 1;
+  }
+  if (testPath === undefined) {
+    throw new UsageError('--test <path> required');
+  }
+  return { json, testPath, adapter, type };
+}
+
+interface PlanRuleEntry {
+  id: string;
+  applies_to: RuleMetadata['applies_to'];
+  required_evidence: RuleMetadata['required_evidence'];
+  readiness: 'source-satisfiable' | 'missing-external-evidence';
+  /** External check flag for EACH required evidence item not derivable from source (plural). */
+  requiredFlags: string[];
+}
+
+/**
+ * Evidence types only an attached external report can supply, and the check
+ * flag that attaches it. The RULE list is derived from the registry at runtime;
+ * this evidence->flag vocabulary is the one static fact the analysis cannot
+ * expose (a record carries availability/provenance, never which flag produced
+ * it). requiredFlags is plural: CT-FRESH-001 needs both entries.
+ */
+const EXTERNAL_EVIDENCE_FLAGS: Readonly<Record<string, string>> = {
+  line_coverage: '--coverage-report',
+  mutation_score: '--mutation-report',
+};
+
+/** True when the collected analysis already holds a source-derived, decided record. */
+function evidenceFromSource(analysis: AnalysisOutput, evidence: string): boolean {
+  const record = analysis.evidence[evidence];
+  return (
+    record !== undefined && record.provenance !== Provenance.EXTERNAL && record.availability !== Availability.UNKNOWN
+  );
+}
+
+function planRuleEntry(rule: RuleMetadata, analysis: AnalysisOutput): PlanRuleEntry {
+  const requiredFlags: string[] = [];
+  for (const evidence of rule.required_evidence) {
+    const flag = EXTERNAL_EVIDENCE_FLAGS[evidence];
+    if (flag !== undefined && !evidenceFromSource(analysis, evidence) && !requiredFlags.includes(flag)) {
+      requiredFlags.push(flag);
+    }
+  }
+  return {
+    id: rule.id,
+    applies_to: rule.applies_to,
+    required_evidence: rule.required_evidence,
+    readiness: requiredFlags.length === 0 ? 'source-satisfiable' : 'missing-external-evidence',
+    requiredFlags,
+  };
+}
+
+/** Advisory `checktest check` command (binary form) for the source-satisfiable ids. */
+function suggestedCheckCommand(testPath: string, declaredType: TestType, ruleIds: readonly string[]): string {
+  const parts = ['checktest', 'check', '--test', testPath];
+  if (declaredType !== TestType.UNKNOWN) parts.push('--type', declaredType);
+  for (const id of ruleIds) parts.push('--rule', id);
+  return parts.map((part) => (/\s/.test(part) ? JSON.stringify(part) : part)).join(' ');
+}
+
+function planPayload(
+  testPath: string,
+  declaredType: TestType,
+  dispatch: { adapterId: string | null; decidedBy: string; reason: string | null },
+  analysis: AnalysisOutput | undefined,
+  activeRules: readonly RuleMetadata[],
+): Record<string, unknown> {
+  const base = {
+    kind: 'plan',
+    schemaVersion: PLAN_SCHEMA_VERSION,
+    dispatch,
+    test: { file: testPath, declaredType },
+  };
+  // No analysis (unresolvable dispatch): the dispatch is the whole finding.
+  if (analysis === undefined) {
+    return { ...base, rules: [] };
+  }
+  const rules = activeRules.map((rule) => planRuleEntry(rule, analysis));
+  const satisfiableRuleIds = rules.filter((entry) => entry.readiness === 'source-satisfiable').map((entry) => entry.id);
+  const declarations = (analysis.tests ?? []).map((scope) => ({
+    id: scope.test.id,
+    name: scope.test.name,
+    line: scope.test.line,
+    declaration: scope.test.declaration,
+  }));
+  return {
+    ...base,
+    analysis: { status: analysis.analysis.status, completeness: analysis.analysis.completeness },
+    declarations: { count: declarations.length, items: declarations },
+    rules,
+    satisfiableRuleIds,
+    ...(satisfiableRuleIds.length > 0
+      ? {
+          suggestedCommand: suggestedCheckCommand(testPath, declaredType, satisfiableRuleIds),
+          advisory: 'suggestedCommand is advisory; plan runs no evaluations and writes no report',
+        }
+      : {}),
+  };
+}
+
+function runPlan(args: readonly string[]): number {
+  let parsed: PlanArgs;
+  try {
+    parsed = parsePlanArgs(args);
+  } catch (error) {
+    if (error instanceof UsageError) {
+      process.stderr.write(`checktest: ${error.message}\n\n${USAGE}\n`);
+      return 1;
+    }
+    throw error;
+  }
+
+  const unsupported = { adapterId: null, decidedBy: 'unsupported', reason: 'no adapter matched' } as const;
+  // Mirror doctor: a missing file is an unresolvable dispatch (exit 2), never a
+  // collected FAILED envelope pretending the path was analyzed.
+  if (!existsSync(parsed.testPath)) {
+    process.stdout.write(
+      `${JSON.stringify(planPayload(parsed.testPath, parsed.type, unsupported, undefined, []), null, 2)}\n`,
+    );
+    return 2;
+  }
+
+  // Plan never attaches external evidence: readiness is judged on the collected
+  // analysis alone, and unknown-arg exit 1 is the honest contract for those flags.
+  const options: Options = {
+    test: parsed.testPath,
+    type: parsed.type,
+    rules: [],
+    format: FORMAT_JSON,
+    coverageMap: [],
+  };
+  let resolution: { adapterId: string | null; decidedBy: string; reason: string | null };
+  let analysis: AnalysisOutput;
+  try {
+    const resolved = resolveAnalysisAdapter(parsed.testPath, parsed.adapter);
+    resolution = resolved.resolution;
+    analysis = collectAnalysisWithEvidence(options, resolved.resolution, resolved.adapter).analysis;
+  } catch (error) {
+    if (error instanceof UnsupportedDispatchError) {
+      // Council Q2: exit 2 = unresolvable dispatch ONLY, and the JSON payload is
+      // written to stdout BEFORE the return so a piped consumer always parses.
+      process.stdout.write(
+        `${JSON.stringify(planPayload(parsed.testPath, parsed.type, unsupported, undefined, []), null, 2)}\n`,
+      );
+      return 2;
+    }
+    if (error instanceof UsageError) {
+      process.stderr.write(`checktest: ${error.message}\n\n${USAGE}\n`);
+      return 1;
+    }
+    throw error;
+  }
+
+  // Runtime-derived, never a hardcoded rule list: ACTIVE only, mirroring
+  // expandAllRules (DRAFT excluded; DEPRECATED excluded from plan readiness).
+  const activeRules = allRules().filter((rule) => rule.status === RuleStatus.ACTIVE);
+  if (activeRules.length === 0) {
+    process.stderr.write('checktest: no ACTIVE registered rules; plan is empty\n');
+  }
+  process.stdout.write(
+    `${JSON.stringify(planPayload(parsed.testPath, parsed.type, resolution, analysis, activeRules), null, 2)}\n`,
+  );
+  return 0;
+}
+
+/**
  * Run one analysis and write its report.
  *
  * @returns the process exit code (0 = at least one scope reached a verdict,
@@ -709,6 +952,13 @@ export function main(argv: readonly string[]): number {
   // guard, mirroring the doctor placement above.
   if (args.length > 0 && args[0] === 'explain') {
     return runExplain(args.slice(1));
+  }
+
+  // Layer 2: leading 'plan' subcommand — read-only rule-readiness probe for a
+  // target test file (never evaluates, writes no report), before the no-args
+  // guard and mirroring the doctor/explain placement above.
+  if (args.length > 0 && args[0] === 'plan') {
+    return runPlan(args.slice(1));
   }
 
   // U8: leading 'mutation-sandbox' subcommand — prepares a safe working area

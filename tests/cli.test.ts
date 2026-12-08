@@ -1661,7 +1661,10 @@ describe('default check stdout byte-stability (WP11 task 24)', () => {
   // Rebased 2026-11-27 (WP2.3 EA-3 run_identity additive key — decision record
   // jev/record/checktest-p2-ea3-field-run-identity-2026-11-27.md; additive block
   // after schemaVersion, all other bytes unchanged).
-  const PINNED_STDOUT_SHA256 = '6e3aa90080b043f127502ca330e78451d438345893203b4d9d41a24a57c7d168';
+  // Rebased 2026-12-06 (bun:test support): coverage.supported_frameworks gained
+  // `bun` (capabilities.ts 3→4), so the default report bytes changed. Only the
+  // supported_frameworks list moved; every other byte is identical.
+  const PINNED_STDOUT_SHA256 = '5972e4b6616f8a808fd4d05debd5fad9ed66fea3debc548b09ff6784cbb58508';
   const SUBJECT = 'tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts';
 
   it('default `check` stdout sha256 equals the pinned digest (byte-stability contract)', () => {

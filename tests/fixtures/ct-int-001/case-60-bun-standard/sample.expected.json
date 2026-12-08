@@ -1,0 +1,26 @@
+{
+  "case": "case-60-bun-standard",
+  "fixture": "sample.test.ts",
+  "declared_type": "UNIT",
+  "rule": "CT-INT-001",
+  "analysis": {
+    "status": "SUCCESS",
+    "completeness": "COMPLETE",
+    "test_type": {
+      "value": "UNIT",
+      "source": "EXPLICIT"
+    }
+  },
+  "evidence": {
+    "assertion_count": {
+      "value": 3,
+      "availability": "KNOWN",
+      "provenance": "DIRECT",
+      "source": "typescript-jest-adapter",
+      "coverage_status": "COMPLETE",
+      "reason_contains": []
+    }
+  },
+  "rule_result": "PASS",
+  "conflicts": []
+}

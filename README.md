@@ -347,15 +347,16 @@ Separate invocations each emit their own single-rule report with its own summary
 
 ## Supported Frameworks
 
-Jest and Vitest are supported natively. Mocha-class bare-global derivations and Supertest HTTP assertion chains also produce evidence. JSX in `.js` test files parses.
+Jest, Vitest and Bun are supported natively. Mocha-class bare-global derivations and Supertest HTTP assertion chains also produce evidence. JSX in `.js` test files parses.
 
 - **Jest**: import from `jest` or any `@jest/*` subpath that ships runtime code
 - **Vitest**: import from `vitest` or `vitest/*`; bare `vi.<name>(...)` calls also count as a Vitest signal
+- **Bun**: import from `bun:test` → framework `bun`, `derived: false` (`detectFrameworkDetail()` in `src/adapters/typescript/support.ts`); never re-labeled as Jest or Vitest.
 - **Derived fallback**: bare `it`/`test` + `expect` (no import) → inferred as Jest; bare `describe`/`it`/`test` without `expect` → `mocha` ([limitations §22](./docs/limitations.md#22-mocha-class-bare-global-derivation-p2-sp2))
 - **Supertest chains**: `request(app).<method>(...).expect(...)` → `supertest-expect-status` / `supertest-expect-body` ([supported-syntax](./docs/supported-syntax.md#supertest-http-assertion-chains-sp3-2026-11-09))
 - **JSX in `.js`**: files with JSX tags parse via `ts.ScriptKind.JSX` with TS fallback on diagnostics
 
-- **Framework-unknown (`analysisStatus: UNSUPPORTED`, reason `framework 'unknown' is outside the supported framework list [jest, vitest, mocha]`)**: by design (limitations §31, Q5=B). Action: run the file under a supported runner manifest/import (jest, vitest, mocha); other frameworks are reported UNSUPPORTED and are not auto-detected or adapted. See [limitations §42](./docs/limitations.md).
+- **Framework-unknown (`analysisStatus: UNSUPPORTED`, reason `framework 'unknown' is outside the supported framework list [jest, vitest, mocha, bun]`)**: §31's Q5=B boundary was reversed by owner ruling 2026-12-06 (`bun` added to `SUPPORTED_FRAMEWORKS`; `bun:test` imports resolve to framework `bun` via `detectFrameworkDetail()` in `src/adapters/typescript/support.ts`). Action: run the file under a supported runner manifest/import (jest, vitest, mocha, bun); other frameworks are reported UNSUPPORTED and are not auto-detected or adapted. See [limitations §42](./docs/limitations.md).
 
 - **Python**: `pytest` and `unittest`, statically collected (the file is never executed) → adapter id `python-pytest-adapter` ([supported-syntax Python section](./docs/supported-syntax.md#python); [limitations §23](./docs/limitations.md)). The native `tree-sitter` + `tree-sitter-python` parser is declared under `optionalDependencies` in package.json and may be skipped at install; when absent the adapter falls back to the `python3` stdlib-ast earned fallback ([limitations §23](./docs/limitations.md)). Example: `checktest check --test test_sample.py --adapter python-pytest-adapter`
 - **Python pytest depth (v1.21.0)**: literal `@pytest.mark.parametrize` lists expand additively to `parametrize_case_count` / `parametrize_cases` on the declaration's `assertion_count` record (identity unchanged; stacked literal decorators multiply). Same-file custom assertion helpers are counted `+1` and classified (`custom assertion helper call`); an unknown simple-name call emits an `unresolved call` signal instead of a fabricated assertion. See [supported-syntax AD-2 depth](./docs/supported-syntax.md#parametrization-helper-detection--unresolved-calls-ad-2-depth) and [limitations §44/§45](./docs/limitations.md).

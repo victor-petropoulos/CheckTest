@@ -104,8 +104,8 @@ describe('support — published syntax surface (A9)', () => {
     }
   });
 
-  it('publishes the framework allowlist as jest, vitest and mocha', () => {
-    expect([...SUPPORTED_FRAMEWORKS]).toEqual(['jest', 'vitest', 'mocha']);
+  it('publishes the framework allowlist as jest, vitest, mocha and bun', () => {
+    expect([...SUPPORTED_FRAMEWORKS]).toEqual(['jest', 'vitest', 'mocha', 'bun']);
   });
 
   it('publishes constant collector identity (no timestamps)', () => {
@@ -125,6 +125,10 @@ describe('detectFramework', () => {
     ["import * as J from 'jest';", 'jest'],
     ["import {} from 'jest';", 'jest'],
     ["import { it, expect } from 'vitest';", 'vitest'],
+    // bun:test is a runtime import too — reported as its own framework, never
+    // relabelled jest/vitest (guardrail).
+    ["import { test, expect } from 'bun:test';", 'bun'],
+    ["import { describe, it, expect } from 'bun:test';", 'bun'],
     ['const x = 1;', 'unknown'],
     // `@jest/types` and friends ship no runtime code — a bare or named import of
     // them is not evidence that the file runs under Jest.
@@ -222,6 +226,11 @@ describe('detectFramework — bare-global derivation (P1.3)', () => {
     expect(
       detectFrameworkDetail(parse("import { it } from '@jest/globals';\nit('x', () => { expect(1).toBe(1); });")),
     ).toEqual({ framework: 'jest', derived: false });
+    // bun:test runtime import is a DIRECT observation, never DERIVED.
+    expect(detectFrameworkDetail(parse("import { test, expect } from 'bun:test';"))).toEqual({
+      framework: 'bun',
+      derived: false,
+    });
     // No evidence at all is neither jest nor derived.
     expect(detectFrameworkDetail(parse('const x = 1;'))).toEqual({
       framework: 'unknown',
@@ -268,6 +277,20 @@ describe('classifyForm', () => {
     ['expect(fn).not.toHaveBeenCalled();', 'expect-not-to-have-been-called'],
   ])('classifies %s as %s', (source, expected) => {
     expect(classifyForm(firstExpression(source))).toBe(expected);
+  });
+
+  // bun:test exposes the same Jest-compatible matcher surface as jest/vitest;
+  // classifyForm is framework-agnostic (matcher-name driven), so the shared
+  // forms are conformance-pinned here for bun:test callers too (toBe / toEqual /
+  // toMatchObject and friends).
+  it('classifies the shared Jest-compatible matcher surface used by bun:test', () => {
+    expect(classifyForm(firstExpression('expect(1).toBe(1);'))).toBe('expect-to-be');
+    expect(classifyForm(firstExpression('expect({ a: 1 }).toEqual({ a: 1 });'))).toBe('expect-to-equal');
+    expect(classifyForm(firstExpression('expect({ a: 1, b: 2 }).toMatchObject({ a: 1 });'))).toBe(
+      'expect-to-match-object',
+    );
+    expect(classifyForm(firstExpression('expect(true).toBeTruthy();'))).toBe('expect-to-be-truthy');
+    expect(classifyForm(firstExpression('expect([1, 2]).toContain(1);'))).toBe('expect-to-contain');
   });
 
   it.each([
