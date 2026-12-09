@@ -1265,3 +1265,61 @@ describe('D-20261117-2: @given estimate_marker semantics (task 1a)', () => {
     }
   });
 });
+
+/**
+ * Plan D.1 — in-process coverage of the DIRECT static size proof path.
+ * (tests/cli-plan-d1-identifiers.test.ts exercises the CLI in a child process,
+ * so those runs never instrument this collector.)
+ */
+describe('collectAnalysis — plan D.1 DIRECT static size proof (in-process)', () => {
+  let dir: string | undefined;
+
+  afterEach(() => {
+    if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
+    dir = undefined;
+  });
+
+  function writeTest(source: string): string {
+    dir = mkdtempSync(join(tmpdir(), 'py-loop-proof-'));
+    const file = join(dir, 'test_loop_proof.py');
+    writeFileSync(file, source, 'utf8');
+    return file;
+  }
+
+  it('identifier loop with a size assert yields a DIRECT static proof record', () => {
+    const output = collectAnalysis(
+      writeTest(
+        'def test_identifier_loop():\n' +
+          '    info = [1, 2, 3]\n' +
+          '    assert len(info) > 0\n' +
+          '    for item in info:\n' +
+          '        assert item > 0\n',
+      ),
+    );
+    const tests = output.tests ?? [];
+    expect(tests).toHaveLength(1);
+    const proof = tests[0].evidence['execution_proof'];
+    expect(proof).toBeDefined();
+    expect(proof?.provenance).toBe(Provenance.DIRECT);
+    expect(proof?.availability).toBe(Availability.KNOWN);
+    expect(proof?.source_tier).toBe('direct-static-size');
+    expect(proof?.reason).toContain('static size proof: info non-empty');
+    expect(proof?.reason).toContain('in-loop assert(s) at line(s) 5');
+  });
+
+  it('loop over an unknown iterable supplies no proof', () => {
+    const output = collectAnalysis(
+      writeTest(
+        'def get_items():\n' +
+          '    return [1, 2, 3]\n' +
+          '\n' +
+          'def test_unknown_iterable():\n' +
+          '    assert get_items()\n' +
+          '    for item in get_items():\n' +
+          '        assert item > 0\n',
+      ),
+    );
+    const loopTest = (output.tests ?? []).find((scope) => scope.evidence['execution_proof'] !== undefined);
+    expect(loopTest).toBeUndefined();
+  });
+});

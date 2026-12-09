@@ -932,3 +932,61 @@ describe('Phase 3 Unit A — per-declaration additive evidence', () => {
     });
   });
 });
+
+/**
+ * Plan D.1 — in-process coverage of the DIRECT loop-candidate proof path.
+ * (The CLI-level suites in tests/cli-plan-d1-identifiers.test.ts spawn a child
+ * process, so they never instrument these collector functions.)
+ */
+describe('collectAnalysis — plan D.1 DIRECT loop-candidate proof (in-process)', () => {
+  const collectFile = (src: string) => collectAnalysis(writeFixture(src), TestType.UNIT);
+
+  it('identifier loop with a size assert yields a DIRECT static proof record', () => {
+    const output = collectFile(
+      `${JEST_IMPORT}it('loop', () => {\n` +
+        `  const info = [1, 2, 3];\n` +
+        `  expect(info.length).toBeGreaterThan(0);\n` +
+        `  for (const item of info) {\n` +
+        `    expect(item).toBeGreaterThan(0);\n` +
+        `  }\n` +
+        `});\n`,
+    );
+    const tests = output.tests ?? [];
+    expect(tests).toHaveLength(1);
+    const proof = tests[0].evidence['execution_proof'];
+    expect(proof).toBeDefined();
+    expect(proof?.provenance).toBe(Provenance.DIRECT);
+    expect(proof?.availability).toBe(Availability.KNOWN);
+    expect(proof?.source_tier).toBe('direct-static-size');
+    expect(proof?.reason).toContain('static size proof: info non-empty');
+    expect(proof?.reason).toContain('in-loop expect(s) at line(s)');
+  });
+
+  it('loop over an unknown iterable supplies no proof', () => {
+    const output = collectFile(
+      `${JEST_IMPORT}it('loop', (items: number[]) => {\n` +
+        `  expect(items).toBeDefined();\n` +
+        `  for (const item of items) {\n` +
+        `    expect(item).toBeGreaterThan(0);\n` +
+        `  }\n` +
+        `});\n`,
+    );
+    const tests = output.tests ?? [];
+    expect(tests).toHaveLength(1);
+    expect(tests[0].evidence['execution_proof']).toBeUndefined();
+  });
+
+  it('provable loop without an in-loop expect reverts the tentative candidate', () => {
+    const output = collectFile(
+      `${JEST_IMPORT}it('loop', () => {\n` +
+        `  expect(1 + 1).toBe(2);\n` +
+        `  for (const item of [1, 2, 3]) {\n` +
+        `    console.log(item);\n` +
+        `  }\n` +
+        `});\n`,
+    );
+    const tests = output.tests ?? [];
+    expect(tests).toHaveLength(1);
+    expect(tests[0].evidence['execution_proof']).toBeUndefined();
+  });
+});
