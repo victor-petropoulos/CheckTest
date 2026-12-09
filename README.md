@@ -23,7 +23,7 @@ npm run build
 checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--config <path>] [--no-log]
 ```
 
-Full `--help` output (verified live at 2026-12-05 / HEAD 766ebcd):
+Full `--help` output (verified live at 2026-12-09 / HEAD 7bd0c79):
 
 ```
 Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--format <fmt>] [--config <path>]
@@ -69,6 +69,20 @@ Usage: checktest explain --rule <id> [--json]
 Prints the rule meaning, applicability, required evidence, evaluation,
 severity, status, rationale, limitations and docsUrl from RuleMetadata.
 Exits 0 on success; 1 on a missing or unregistered --rule (usage error).
+
+Usage: checktest plan --test <path> [--type <TYPE>] [--adapter <id>] [--json]
+
+  --test <path>   probe which registered ACTIVE rules <path> can satisfy (read-only; no report written)
+  --type <TYPE>   declared test type (default UNKNOWN; never inferred from the file)
+  --adapter <id>  explicit adapter id for the dispatch probe (unregistered ids fall through)
+  --json          emit machine-readable JSON (kind: plan; JSON is the only format)
+
+Prints the adapter dispatch, a per-rule readiness classification
+(source-satisfiable, or missing-external-evidence with the flags each rule
+needs), the source-satisfiable rule ids and one advisory suggested check
+command. Runs no evaluations. Exits 0 on success (including zero ACTIVE
+rules), 2 when dispatch is unresolvable (JSON payload still written), 1 on
+usage error.
 
 Usage: checktest mutation-sandbox init [--dir <path>] [--json]
 
@@ -225,7 +239,7 @@ Exit 2 is the no-verdict bucket, not an error severity. When `check` cannot disp
 
 ### Discoverability
 
-Two read-only subcommands help orient a new user without running an analysis.
+Read-only subcommands help orient a new user without running an analysis.
 
 **`doctor`** — environment probe (manifests, registered adapters + capabilities, config validity). Add `--json` for machine-readable output; add `--test <path>` to probe adapter dispatch for a single file; add `--adapter <id>` to force the adapter for that probe (an unregistered id falls through to the manifest/extension layers, same as `check`).
 
@@ -235,6 +249,14 @@ checktest doctor --json     # machine-readable env probe (kind: doctor, schemaVe
 checktest doctor --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts
 checktest doctor --test <path> --adapter <id>   # explicit adapter for the dispatch probe
 ```
+
+**plan** — read-only probe: classifies which ACTIVE rules a test file can satisfy (source-satisfiable vs missing-external-evidence + the flags each needs), lists the source-satisfiable rule ids and one advisory suggested check command. Runs no evaluations, writes no report; `--json` emits `kind: plan`. Same shape as `doctor`/`explain`.
+
+```sh
+checktest plan --test <path> [--json]
+```
+
+`plan --json` shape — per-rule entries carry `id`, `applies_to`, `required_evidence`, `readiness`, and `requiredFlags` (one entry per missing external evidence item, e.g. `line_coverage` → `--coverage-report`, `mutation_score` → `--mutation-report`); it adds `satisfiableRuleIds` and, when non-empty, an advisory `suggestedCommand`. `plan --test <path>` without `--json` prints the same classification in human-readable form. Exit 0 on success (including zero ACTIVE rules), 2 when dispatch is unresolvable, 1 on usage error.
 
 `doctor --test <path>` output (verbatim, exit 0):
 

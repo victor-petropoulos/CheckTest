@@ -29,6 +29,13 @@
  *  PY  7 valid scoped proof (artifact rev == HEAD)   -> PASS
  *  PY  8 stale proof (artifact rev != HEAD)          -> INDETERMINATE
  *  PY  9 no proof                                    -> FAIL (UA parity landed)
+ *
+ * F0.3 attribution-boundary regressions (roadmap-v24-revision task 3, 2026-12-09;
+ * limitations.md:732-734, values pinned from the 2026-12-09 CLI probes):
+ *  TS 10 multi-decl FRESH proof (tier-2 UNKNOWN)     -> INDETERMINATE x2 scopes
+ *  TS 11 multi-decl STALE proof (tier-3 UNKNOWN)     -> INDETERMINATE x2 scopes
+ *  TS 12 forEach callback + valid tier-1 proof       -> FAIL (REASON_CALLBACK)
+ *  PY 13 comprehension in-loop assertion             -> FAIL (nested block)
  */
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -65,6 +72,30 @@ it('forEach callback', () => {
 const PY_LOOP = `def test_loop_non_empty():
     for x in [1, 2, 3]:
         assert x > 0
+`;
+/* F0.3 task 3 — multi-declaration fixture. Tier-1 attestation requires a single
+ * declaration (src/providers/coverage.ts singleDecl gate), so two `it` blocks
+ * degrade the scoped execution proof to tier-2/3 UNKNOWN (limitations.md:734). */
+const TS_MULTI = `import { it, expect } from 'vitest';
+
+it('first loop', () => {
+  for (const x of [1, 2, 3]) {
+    expect(x).toBeGreaterThan(0);
+  }
+});
+
+it('second loop', () => {
+  for (const y of [4, 5, 6]) {
+    expect(y).toBeGreaterThan(0);
+  }
+});
+`;
+/* F0.3 task 3 — comprehension fixture (limitations.md:733 / supported-syntax.md:119:
+ * trip count not observable through comprehension syntax; the in-comprehension
+ * assertion stays unestablished). Shape mirrors the plan-D parity repro
+ * (.opencode/scratch/plan-d-unestablished-loop-proof/repro/py-loop.test.py). */
+const PY_COMP = `def test_comprehension():
+    [self.assertEqual(x, x) for x in [1, 2, 3]]
 `;
 
 /* ---- case scaffolding ---- */
@@ -164,6 +195,41 @@ function int003(json: unknown): { result: string; reason: string } {
     throw new Error(`CT-INT-003 not present in ruleResults: ${JSON.stringify(doc)}`);
   }
   return { result: entry.result ?? '', reason: entry.reason ?? '' };
+}
+
+interface Int003Entry {
+  result: string;
+  reason: string;
+  availability?: string;
+  completeness?: string;
+}
+
+/** All CT-INT-003 entries — multi-scope reports carry one entry per scope (F0.3 task 3). */
+function int003All(json: unknown): Int003Entry[] {
+  const doc = json as { ruleResults?: Array<Record<string, string>> };
+  return (doc.ruleResults ?? [])
+    .filter((x) => x?.rule_id === 'CT-INT-003')
+    .map((x) => ({
+      result: x.result ?? '',
+      reason: x.reason ?? '',
+      availability: x.availability,
+      completeness: x.completeness,
+    }));
+}
+
+/** Per-scope execution_proof wire records from the testResults view (F0.3 task 3). */
+function scopeProofs(json: unknown): Array<{ sourceTier?: string; availability?: string; value?: unknown }> {
+  const doc = json as { testResults?: Array<{ evidence?: Record<string, Record<string, unknown>> }> };
+  return (doc.testResults ?? []).map((t) => {
+    const p = t.evidence?.execution_proof;
+    return p === undefined
+      ? {}
+      : {
+          sourceTier: p.source_tier as string | undefined,
+          availability: p.availability as string | undefined,
+          value: p.value,
+        };
+  });
 }
 
 const BASE = ['check', '--type', 'UNIT', '--rule', 'CT-INT-003'];
@@ -305,6 +371,129 @@ describe('CF-PROOF CLI execution-proof (typescript)', () => {
     expect(r.stdout).not.toContain('execution_proof');
     c.cleanup();
   });
+
+  // ---- F0.3 task 3: attribution-boundary regressions (limitations.md:732-734) ----
+
+  it('10. multi-declaration FRESH proof degrades to tier-2 UNKNOWN -> INDETERMINATE x2 (limitations.md:734)', () => {
+    const c = makeCase({ tsContent: TS_MULTI });
+    writeCoverage(c.covPath, { covered: { [c.tsPath!]: Array(40).fill(1) } });
+    const r = runCheck(
+      [
+        ...BASE,
+        '--test',
+        c.tsPath!,
+        '--coverage-report',
+        c.covPath,
+        '--coverage-map',
+        `${c.tsPath}=${c.tsPath}`,
+        '--per-test-run',
+        '--per-declaration-coverage',
+        '--source-revision',
+        c.head,
+      ],
+      c.dir,
+    );
+    const doc = r.json as { analysisStatus?: string; evaluationStatus?: string; completeness?: string };
+    expect(doc.analysisStatus).toBe('SUCCESS');
+    expect(doc.evaluationStatus).toBe('EVALUATED');
+    expect(doc.completeness).toBe('COMPLETE');
+    const entries = int003All(r.json);
+    expect(entries).toHaveLength(2); // one scope per `it` block
+    for (const e of entries) {
+      expect(e.result).toBe('INDETERMINATE');
+      expect(e.availability).toBe('UNKNOWN');
+      expect(e.completeness).toBe('COMPLETE');
+      expect(e.reason).toContain('not admissible');
+      expect(e.reason).toContain('run-scoped file-level coverage, not per-test-causal');
+    }
+    const proofs = scopeProofs(r.json);
+    expect(proofs).toHaveLength(2);
+    for (const p of proofs) {
+      expect(p.sourceTier).toBe('tier2');
+      expect(p.availability).toBe('UNKNOWN');
+      expect(p.value).toBeNull(); // ADR-048 §4: UNKNOWN proof carries no numeric value
+    }
+    c.cleanup();
+  });
+
+  it('11. multi-declaration STALE proof degrades to tier-3 UNKNOWN -> INDETERMINATE x2 (limitations.md:734)', () => {
+    const c = makeCase({ tsContent: TS_MULTI });
+    writeCoverage(c.covPath, { covered: { [c.tsPath!]: Array(40).fill(1) } });
+    const r = runCheck(
+      [
+        ...BASE,
+        '--test',
+        c.tsPath!,
+        '--coverage-report',
+        c.covPath,
+        '--coverage-map',
+        `${c.tsPath}=${c.tsPath}`,
+        '--per-test-run',
+        '--per-declaration-coverage',
+        '--source-revision',
+        'deadbeef',
+      ],
+      c.dir,
+    );
+    const doc = r.json as { analysisStatus?: string; evaluationStatus?: string; completeness?: string };
+    expect(doc.analysisStatus).toBe('SUCCESS');
+    expect(doc.evaluationStatus).toBe('EVALUATED');
+    expect(doc.completeness).toBe('COMPLETE');
+    const entries = int003All(r.json);
+    expect(entries).toHaveLength(2);
+    for (const e of entries) {
+      expect(e.result).toBe('INDETERMINATE');
+      expect(e.availability).toBe('UNKNOWN');
+      expect(e.completeness).toBe('COMPLETE');
+      expect(e.reason).toContain('source revision mismatch');
+      expect(e.reason).toContain('deadbeef'); // report-side revision only; analyzed HEAD is not pinned
+    }
+    const proofs = scopeProofs(r.json);
+    expect(proofs).toHaveLength(2);
+    for (const p of proofs) {
+      expect(p.sourceTier).toBe('tier3');
+      expect(p.availability).toBe('UNKNOWN');
+      expect(p.value).toBeNull();
+    }
+    c.cleanup();
+  });
+
+  it('12. forEach callback + valid tier-1 proof -> FAIL with REASON_CALLBACK (limitations.md:732)', () => {
+    const c = makeCase({ tsContent: TS_EACH });
+    writeCoverage(c.covPath, { covered: { [c.tsPath!]: Array(40).fill(1) } });
+    const r = runCheck(
+      [
+        ...BASE,
+        '--test',
+        c.tsPath!,
+        '--coverage-report',
+        c.covPath,
+        '--coverage-map',
+        `${c.tsPath}=${c.tsPath}`,
+        '--per-test-run',
+        '--per-declaration-coverage',
+        '--source-revision',
+        c.head,
+      ],
+      c.dir,
+    );
+    const doc = r.json as { analysisStatus?: string; evaluationStatus?: string; completeness?: string };
+    expect(doc.analysisStatus).toBe('SUCCESS');
+    expect(doc.evaluationStatus).toBe('EVALUATED');
+    expect(doc.completeness).toBe('COMPLETE');
+    const v = int003(r.json);
+    expect(v.result).toBe('FAIL');
+    // REASON_CALLBACK verbatim (src/adapters/typescript/collector.ts:93)
+    expect(v.reason).toContain('inside a callback; callback execution cannot be established statically');
+    // The proof WAS admissible (tier-1 KNOWN): the FAIL comes from the Q3 require-both
+    // reason gate (a callback is never a loop candidate), not from proof inadmissibility.
+    expect(v.reason).not.toContain('not admissible');
+    const proofs = scopeProofs(r.json);
+    expect(proofs).toHaveLength(1);
+    expect(proofs[0].sourceTier).toBe('tier1');
+    expect(proofs[0].availability).toBe('KNOWN');
+    c.cleanup();
+  });
 });
 
 describe('CF-PROOF CLI execution-proof (python)', () => {
@@ -359,6 +548,22 @@ describe('CF-PROOF CLI execution-proof (python)', () => {
     const r = runCheck([...BASE, '--test', c.pyPath!], c.dir);
     const v = int003(r.json);
     expect(v.result).toBe('FAIL');
+    c.cleanup();
+  });
+
+  it('13. comprehension in-loop assertion -> FAIL nested-block, stays unestablished (limitations.md:733)', () => {
+    const c = makeCase({ pyContent: PY_COMP });
+    const r = runCheck([...BASE, '--test', c.pyPath!], c.dir);
+    const doc = r.json as { analysisStatus?: string; evaluationStatus?: string; completeness?: string };
+    expect(doc.analysisStatus).toBe('SUCCESS');
+    expect(doc.evaluationStatus).toBe('EVALUATED');
+    expect(doc.completeness).toBe('COMPLETE');
+    const v = int003(r.json);
+    expect(v.result).toBe('FAIL');
+    // REASON_NESTED_BLOCK (src/adapters/python/support.ts:95): comprehensions are
+    // outside PYTHON_LOOP_TYPES (collector.ts:975), so no loop candidate is ever
+    // supplied and the proof layer can never establish them — documented status only.
+    expect(v.reason).toContain('inside a nested block (if/loop/try/switch)');
     c.cleanup();
   });
 });

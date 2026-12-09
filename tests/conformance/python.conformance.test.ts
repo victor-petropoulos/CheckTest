@@ -4,9 +4,17 @@
  * Amendment A-WP6-1 (plan .opencode/plans/2026-11-20-wp6-conformance-harness.md:113-115):
  * GROUP A asserts ONLY harness-independent §B/§D invariants (shape, identity,
  * dispatch, evidence field-shape, §D 6-field diagnostic shape, NOT_APPLICABLE
- * paths). Sidecar verdict/evidence comparisons run as GROUP B — an OBSERVATION
- * pass written to scratch, NOT jest verdict assertions. No sidecar amended,
- * no src change, no fixture edit.
+ * paths). GROUP B keeps the full sidecar-diff OBSERVATION table written to
+ * scratch (A-WP6-1) and — per roadmap §5 F0.2 / plan
+ * docs/superpowers/plans/2026-12-09-phase0-remainder-v24.md task 2 — additionally
+ * ASSERTS the designated must-match fields (verdict + availability/collection-
+ * status) on the already-computed runFixture values. Legitimate differences
+ * (CF-PARAM-002 verdicts) are pinned explicitly with reason + decisionRef, never
+ * weakened. CF-INCOMP-001 was ruled a SIDEcar amendment, not a collector
+ * regression (owner ruling 2026-12-09): its sidecar expectation now pins python
+ * CT-INT-004 INDETERMINATE + the 'unresolved call' diagnostic reason (recorded
+ * in the sidecar knownLimitations), so it joins the must-match list. No src
+ * change, no fixture edit.
  *
  * Ruling D-WP6-1 (plan :117-119): declaredType is passed explicitly as
  * TestType.UNIT — the frozen sidecars pin no declaredType and the UNKNOWN
@@ -21,7 +29,8 @@
  */
 
 import { createRequire } from 'module';
-import { mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
 import { basename, join } from 'path';
 
 import { TestType } from '../../src/core/analysis';
@@ -30,7 +39,9 @@ import { Availability, CollectionStatus, Provenance } from '../../src/core/evide
 import type { EvidenceRecord } from '../../src/core/evidence';
 import { defaultRegistry } from '../../src/adapters/registry';
 import { collectAnalysis } from '../../src/adapters/python/collector';
-import { loadFixture, runFixture } from './harness';
+import { evaluateTests } from '../../src/core/evaluation';
+import { CT_INT_003 } from '../../src/rules/ct-int-003';
+import { loadFixture, mergeExpected, runFixture } from './harness';
 import type { ConformanceResult } from './harness';
 
 jest.setTimeout(120_000);
@@ -319,6 +330,51 @@ describe('NOT_VERIFIED closure evidence — observed python behavior (matrix row
     });
   });
 
+  // F0.3 task 3 (roadmap-v24-revision): python3-ast fallback documented limit —
+  // limitations.md:735 "the stdlib-ast fallback omits the unestablished_assertions/
+  // candidate fields (flattens nesting), so CT-INT-003 is INDETERMINATE on that
+  // substrate (required evidence absent)". Confirmed still true at HEAD 2cf58f3
+  // (probe evidence: .opencode/scratch/roadmap-v24-revision/t3-probe.ts P4).
+  describe('F0.3 — python3-ast fallback emits no UA signal (limitations.md:735)', () => {
+    it('forced fallback: no unestablished_assertions field; CT-INT-003 INDETERMINATE with absent-evidence reason', () => {
+      // CLI-spawn CANNOT force the fallback: main(argv) forwards no adapter options
+      // (src/cli.ts:923) and src exposes no substrate env/flag seam (the only
+      // process.env read in src is CHECKTEST_LOG_DIR, src/runlog.ts:77). The
+      // sanctioned injection point is the programmatic substrateProbe seam
+      // (collector.ts:549-566), the same pattern as the token-independence test above.
+      const dir = mkdtempSync(join(tmpdir(), 'ct-f03-fallback-'));
+      const py = join(dir, 'sample.py');
+      writeFileSync(py, 'def test_loop_non_empty():\n    for x in [1, 2, 3]:\n        assert x > 0\n', 'utf8');
+      const analysis = collectAnalysis(py, {
+        ...UNIT_OPTIONS,
+        substrateProbe: {
+          require: (id: string) => {
+            throw new Error(`simulated prebuild miss for ${id}`);
+          },
+        },
+      });
+      rmSync(dir, { recursive: true, force: true });
+      expect(analysis.analysis.status).toBe('SUCCESS');
+      expect(analysis.analysis.completeness).toBe('COMPLETE');
+      // The stdlib-ast substrate flattens nesting: the loop assertion is counted,
+      // but NO unestablished_assertions signal is emitted (the native substrate
+      // would give count 1 + loop-candidate reason on this same fixture).
+      const scopes = analysis.tests ?? [];
+      expect(scopes.length).toBeGreaterThan(0);
+      for (const scope of scopes) {
+        expect(scope.evidence['assertion_count']).not.toHaveProperty('unestablished_assertions');
+      }
+      // Required-evidence absence routes CT-INT-003 through unknown_evidence_policy
+      // to INDETERMINATE with the reason present (never a silent PASS/FAIL).
+      const evals = evaluateTests(CT_INT_003, analysis);
+      expect(evals).toHaveLength(scopes.length);
+      for (const ev of evals) {
+        expect(ev.finding?.result).toBe('INDETERMINATE');
+        expect(ev.finding?.reason).toContain("required evidence 'unestablished_assertion' is absent");
+      }
+    });
+  });
+
   describe('matrix 3 — CF-HELPER-001 helper-name detection (actual: present)', () => {
     it('assert_valid() call is counted + classified; declaration_gap null', () => {
       const a = analyses.get('CF-HELPER-001')!;
@@ -408,7 +464,7 @@ describe('NOT_VERIFIED closure evidence — observed python behavior (matrix row
 
 /* ================= GROUP B — observation pass (scratch table) ================= */
 
-describe('GROUP B: observation pass — sidecar comparisons recorded, not asserted', () => {
+describe('GROUP B: observation table + designated must-match assertions (roadmap F0.2)', () => {
   beforeAll(() => {
     mkdirSync(OBS_DIR, { recursive: true });
     const cell = (v: unknown): string => String(v).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
@@ -439,8 +495,10 @@ describe('GROUP B: observation pass — sidecar comparisons recorded, not assert
       '# WP6 Python conformance — observation pass (python, declaredType=UNIT)',
       '',
       'Generated by tests/conformance/python.conformance.test.ts (GROUP B).',
-      'Observation only per Amendment A-WP6-1 — NOT jest verdict assertions; classification',
-      'of expectation-vs-adapter-gap vs spec-vs-fixture gap is the owner §6.5 gate decision.',
+      'Observation table per Amendment A-WP6-1; the designated must-match fields',
+      '(verdict + availability/collection-status) are asserted separately per roadmap',
+      '§5 F0.2. Classification of expectation-vs-adapter-gap vs spec-vs-fixture gap is',
+      'the owner §6.5 gate decision.',
       '',
       '## Summary (one row per fixture)',
       '',
@@ -483,5 +541,160 @@ describe('GROUP B: observation pass — sidecar comparisons recorded, not assert
     let live = 0;
     for (const r of unitResults.values()) live += r.mismatches.length;
     expect(rows.length).toBe(live);
+  });
+
+  /* ---- designated must-match assertions (roadmap §5 F0.2, plan task 2) ----
+   * Consume the ALREADY-COMPUTED runFixture mismatches + collected records
+   * (no new harness path, no fixture edit; the CF-INCOMP-001 sidecar expectation
+   * itself was amended per owner ruling 2026-12-09). Designated fields: verdict
+   * semantics + availability/collection-status semantics. Legitimate differences
+   * are pinned explicitly below — never weakened. */
+
+  /** Fixtures whose verdicts must match the sidecar (no legitimate difference).
+   * CF-INCOMP-001 joined this list via the owner-ruling-2026-12-09 sidecar
+   * amendment (sidecar pins INDETERMINATE = actual); CF-PARAM-002 stays pinned. */
+  const VERDICT_MUST_MATCH_IDS = PY_FIXTURE_IDS.filter((id) => id !== 'CF-PARAM-002');
+
+  const verdictMismatchesOf = (id: string) =>
+    unitResults.get(id)!.mismatches.filter((m) => m.diagnostics.reason === 'verdict does not match sidecar');
+
+  /** Verdict mismatches as pinned rows: rule, expected result, actual result, test id (basename suffix). */
+  const pinnedVerdictRows = (id: string) =>
+    verdictMismatchesOf(id)
+      .map((m) => {
+        const exp = m.expected as { rule_id: string; result: string };
+        const act = m.actual as { rule_id: string; result: string; test_id: string };
+        return { rule_id: exp.rule_id, expected: exp.result, actual: act.result, test: act.test_id.split('/').pop() };
+      })
+      .sort((a, b) => `${a.rule_id}${a.test}`.localeCompare(`${b.rule_id}${b.test}`));
+
+  describe('designated must-match: availability + collection-status', () => {
+    it.each(PY_FIXTURE_IDS)('%s: no availability/coverage.status mismatch recorded', (id) => {
+      const offending = unitResults
+        .get(id)!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
+
+    it('pinned availability + coverage.status equal the merged sidecar expectation (all fixtures)', () => {
+      let compared = 0;
+      for (const id of PY_FIXTURE_IDS) {
+        const sidecar = loadFixture(id).sidecar;
+        // Same merge the harness compare path uses (harness.ts compareEvidence):
+        // per-language branch wins over the shared block, key by key.
+        const merged = mergeExpected(
+          sidecar.expectedEvidenceByLanguage?.python?.perTest as Record<string, unknown> | undefined,
+          sidecar.expectedEvidence?.perTest as Record<string, unknown> | undefined,
+        );
+        const expAc = merged?.['assertion_count'] as Record<string, unknown> | undefined;
+        if (expAc === undefined) continue; // CF-NORULE-001 pins no assertion_count
+        const expAvailability = expAc['availability'];
+        const expCoverageStatus = (expAc['coverage'] as Record<string, unknown> | undefined)?.['status'];
+        for (const t of analyses.get(id)!.tests ?? []) {
+          const ac = t.evidence['assertion_count'] as unknown as Record<string, unknown> | undefined;
+          if (expAvailability !== undefined) {
+            expect(ac?.['availability'] ?? null).toBe(expAvailability ?? null);
+            compared++;
+          }
+          if (expCoverageStatus !== undefined) {
+            expect((ac?.['coverage'] as Record<string, unknown> | undefined)?.['status'] ?? null).toBe(
+              expCoverageStatus ?? null,
+            );
+            compared++;
+          }
+        }
+      }
+      expect(compared).toBeGreaterThan(0); // non-vacuous
+      console.info(`[group-b-must-match] availability/coverage.status comparisons: ${compared}`);
+    });
+  });
+
+  describe('designated must-match: verdict semantics', () => {
+    it.each(VERDICT_MUST_MATCH_IDS)('%s: verdicts match the sidecar (no verdict mismatch)', (id) => {
+      expect(verdictMismatchesOf(id)).toEqual([]);
+    });
+
+    it('CF-PARAM-002: the 4 legitimate verdict differences are pinned (INDETERMINATE expected vs PASS actual)', () => {
+      // Legitimate difference, kept explicit per plan task 2 — NOT weakened.
+      // The evidence-side differences are licensed by the sidecar justifiedDifferences
+      // (decisionRef ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council
+      // C4 RULING 2026-12-02"); the verdict difference itself has NO justifiedDifferences
+      // entry → classification stays the owner §6.5 gate decision.
+      expect(pinnedVerdictRows('CF-PARAM-002')).toEqual([
+        {
+          rule_id: 'CT-INT-001',
+          expected: 'INDETERMINATE',
+          actual: 'PASS',
+          test: 'sample.py#test_mixed_literal@11:0',
+        },
+        {
+          rule_id: 'CT-INT-001',
+          expected: 'INDETERMINATE',
+          actual: 'PASS',
+          test: 'sample.py#test_param_comprehension@7:0',
+        },
+        {
+          rule_id: 'CT-INT-001',
+          expected: 'INDETERMINATE',
+          actual: 'PASS',
+          test: 'sample.py#test_param_indirect@16:0',
+        },
+        {
+          rule_id: 'CT-INT-004',
+          expected: 'INDETERMINATE',
+          actual: 'PASS',
+          test: 'sample.py#test_mixed_literal@11:0',
+        },
+      ]);
+    });
+
+    it('CF-INCOMP-001: owner ruling 2026-12-09 sidecar amendment — verdict + diagnostic reasons match (was: unlicensed drift pin)', () => {
+      // Owner ruling 2026-12-09: CF-INCOMP-001 = SIDEcar amendment, not collector
+      // regression (Gate 0 condition 1 closure). The sidecar now pins python
+      // CT-INT-004 = INDETERMINATE (per-language expectedFindings record shape,
+      // README 'Sidecar finding shape') with expectedDiagnosticsByLanguage.python
+      // .reasons ['unresolved call'] — the collector's unresolved-call UC signal
+      // and the engine's INDETERMINATE for it. Both compare directions must be
+      // clean: the verdict matches, and the reason is expected (no 'unexpected
+      // diagnostic reasons present') and still emitted (no 'expected diagnostic
+      // reason absent from run'). Never weakened — the pre-amendment drift pin
+      // (PASS expected vs INDETERMINATE actual, reasonMismatch ['unresolved call'])
+      // is resolved by the amendment, not deleted silently.
+      expect(pinnedVerdictRows('CF-INCOMP-001')).toEqual([]);
+      const reasonMismatches = unitResults
+        .get('CF-INCOMP-001')!
+        .mismatches.filter(
+          (m) =>
+            m.diagnostics.reason === 'unexpected diagnostic reasons present' ||
+            m.diagnostics.reason === 'expected diagnostic reason absent from run',
+        );
+      expect(reasonMismatches).toEqual([]);
+    });
+  });
+
+  describe('availability semantics — UNKNOWN ⇒ no numeric value', () => {
+    it('no record carries availability UNKNOWN with a numeric value (roadmap §4 rule 4)', () => {
+      let unknownRecords = 0;
+      let knownRecords = 0;
+      for (const a of analyses.values()) {
+        for (const t of a.tests ?? []) {
+          const ac = t.evidence['assertion_count'];
+          if (ac === undefined) continue;
+          if (ac.availability === Availability.UNKNOWN) {
+            unknownRecords++;
+            // UNKNOWN ⇒ no numeric value (roadmap :62 skill Tier wording):
+            expect(ac.value ?? null).toBeNull();
+          }
+          if (ac.availability === Availability.KNOWN) knownRecords++;
+        }
+      }
+      expect(knownRecords).toBeGreaterThan(0); // non-vacuous: KNOWN records exist
+      // Observed (recorded verbatim for the checkpoint): the python catalog pins
+      // NO UNKNOWN-availability expectation — every merged python expectation is
+      // KNOWN; the UNKNOWN branches live on the TS side (CF-COND-001/CF-PARAM-001/
+      // CF-PARAM-002 ts branches; CF-UNSUP-001 shared+ts). The invariant is guarded
+      // conditionally here; nothing is fabricated to make it look exercised.
+      console.info(`[group-b-availability] UNKNOWN=${unknownRecords} KNOWN=${knownRecords}`);
+    });
   });
 });

@@ -1768,6 +1768,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unestablished_assertions": {
+            "count": 2,
+            "reasons": [
+              "assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically"
+            ]
+          },
           "unclassified_constructs": {
             "count": 1,
             "reasons": [
@@ -1802,6 +1808,39 @@
             ]
           },
           "reason": "no mutation report supplied"
+        },
+        "unestablished_assertion": {
+          "value": 2,
+          "availability": "KNOWN",
+          "provenance": "DIRECT",
+          "source": "python-pytest-adapter",
+          "collector_version": "0.1.0",
+          "scope": "test-body",
+          "coverage": {
+            "status": "COMPLETE",
+            "supported_frameworks": [
+              "pytest",
+              "unittest"
+            ],
+            "supported_assertion_forms": [
+              "assert",
+              "pytest.raises",
+              "self.assertEqual",
+              "self.assertTrue",
+              "self.assertFalse",
+              "self.assertIsNone",
+              "self.assertRaises",
+              "self.assertIn",
+              "self.assertAlmostEqual"
+            ]
+          },
+          "unestablished_assertions": {
+            "count": 2,
+            "reasons": [
+              "assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically"
+            ]
+          },
+          "evidenceStrength": "SYNTAX_OBSERVED"
         }
       },
       "ruleResults": [
@@ -1863,6 +1902,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unestablished_assertions": {
+            "count": 2,
+            "reasons": [
+              "assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically"
+            ]
+          },
           "unclassified_constructs": {
             "count": 1,
             "reasons": [
@@ -1897,6 +1942,39 @@
             ]
           },
           "reason": "no mutation report supplied"
+        },
+        "unestablished_assertion": {
+          "value": 2,
+          "availability": "KNOWN",
+          "provenance": "DIRECT",
+          "source": "python-pytest-adapter",
+          "collector_version": "0.1.0",
+          "scope": "test-body",
+          "coverage": {
+            "status": "COMPLETE",
+            "supported_frameworks": [
+              "pytest",
+              "unittest"
+            ],
+            "supported_assertion_forms": [
+              "assert",
+              "pytest.raises",
+              "self.assertEqual",
+              "self.assertTrue",
+              "self.assertFalse",
+              "self.assertIsNone",
+              "self.assertRaises",
+              "self.assertIn",
+              "self.assertAlmostEqual"
+            ]
+          },
+          "unestablished_assertions": {
+            "count": 2,
+            "reasons": [
+              "assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically"
+            ]
+          },
+          "evidenceStrength": "SYNTAX_OBSERVED"
         }
       },
       "ruleResults": [
@@ -1958,6 +2036,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unestablished_assertions": {
+            "count": 2,
+            "reasons": [
+              "assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically"
+            ]
+          },
           "unclassified_constructs": {
             "count": 1,
             "reasons": [
@@ -1992,6 +2076,39 @@
             ]
           },
           "reason": "no mutation report supplied"
+        },
+        "unestablished_assertion": {
+          "value": 2,
+          "availability": "KNOWN",
+          "provenance": "DIRECT",
+          "source": "python-pytest-adapter",
+          "collector_version": "0.1.0",
+          "scope": "test-body",
+          "coverage": {
+            "status": "COMPLETE",
+            "supported_frameworks": [
+              "pytest",
+              "unittest"
+            ],
+            "supported_assertion_forms": [
+              "assert",
+              "pytest.raises",
+              "self.assertEqual",
+              "self.assertTrue",
+              "self.assertFalse",
+              "self.assertIsNone",
+              "self.assertRaises",
+              "self.assertIn",
+              "self.assertAlmostEqual"
+            ]
+          },
+          "unestablished_assertions": {
+            "count": 2,
+            "reasons": [
+              "assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically"
+            ]
+          },
+          "evidenceStrength": "SYNTAX_OBSERVED"
         }
       },
       "ruleResults": [
@@ -2053,6 +2170,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unestablished_assertions": {
+            "count": 2,
+            "reasons": [
+              "assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically"
+            ]
+          },
           "unclassified_constructs": {
             "count": 1,
             "reasons": [
@@ -2087,6 +2210,39 @@
             ]
           },
           "reason": "no mutation report supplied"
+        },
+        "unestablished_assertion": {
+          "value": 2,
+          "availability": "KNOWN",
+          "provenance": "DIRECT",
+          "source": "python-pytest-adapter",
+          "collector_version": "0.1.0",
+          "scope": "test-body",
+          "coverage": {
+            "status": "COMPLETE",
+            "supported_frameworks": [
+              "pytest",
+              "unittest"
+            ],
+            "supported_assertion_forms": [
+              "assert",
+              "pytest.raises",
+              "self.assertEqual",
+              "self.assertTrue",
+              "self.assertFalse",
+              "self.assertIsNone",
+              "self.assertRaises",
+              "self.assertIn",
+              "self.assertAlmostEqual"
+            ]
+          },
+          "unestablished_assertions": {
+            "count": 2,
+            "reasons": [
+              "assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically"
+            ]
+          },
+          "evidenceStrength": "SYNTAX_OBSERVED"
         }
       },
       "ruleResults": [
@@ -3003,6 +3159,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unestablished_assertions": {
+            "count": 1,
+            "reasons": [
+              "assertion is inside a callback; callback execution cannot be established statically"
+            ]
+          },
           "unclassified_constructs": {
             "count": 1,
             "reasons": [
@@ -3037,6 +3199,39 @@
             ]
           },
           "reason": "no mutation report supplied"
+        },
+        "unestablished_assertion": {
+          "value": 1,
+          "availability": "KNOWN",
+          "provenance": "DIRECT",
+          "source": "python-pytest-adapter",
+          "collector_version": "0.1.0",
+          "scope": "test-body",
+          "coverage": {
+            "status": "COMPLETE",
+            "supported_frameworks": [
+              "pytest",
+              "unittest"
+            ],
+            "supported_assertion_forms": [
+              "assert",
+              "pytest.raises",
+              "self.assertEqual",
+              "self.assertTrue",
+              "self.assertFalse",
+              "self.assertIsNone",
+              "self.assertRaises",
+              "self.assertIn",
+              "self.assertAlmostEqual"
+            ]
+          },
+          "unestablished_assertions": {
+            "count": 1,
+            "reasons": [
+              "assertion is inside a callback; callback execution cannot be established statically"
+            ]
+          },
+          "evidenceStrength": "SYNTAX_OBSERVED"
         }
       },
       "ruleResults": [
@@ -3098,6 +3293,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unestablished_assertions": {
+            "count": 1,
+            "reasons": [
+              "assertion is inside a callback; callback execution cannot be established statically"
+            ]
+          },
           "unclassified_constructs": {
             "count": 1,
             "reasons": [
@@ -3132,6 +3333,39 @@
             ]
           },
           "reason": "no mutation report supplied"
+        },
+        "unestablished_assertion": {
+          "value": 1,
+          "availability": "KNOWN",
+          "provenance": "DIRECT",
+          "source": "python-pytest-adapter",
+          "collector_version": "0.1.0",
+          "scope": "test-body",
+          "coverage": {
+            "status": "COMPLETE",
+            "supported_frameworks": [
+              "pytest",
+              "unittest"
+            ],
+            "supported_assertion_forms": [
+              "assert",
+              "pytest.raises",
+              "self.assertEqual",
+              "self.assertTrue",
+              "self.assertFalse",
+              "self.assertIsNone",
+              "self.assertRaises",
+              "self.assertIn",
+              "self.assertAlmostEqual"
+            ]
+          },
+          "unestablished_assertions": {
+            "count": 1,
+            "reasons": [
+              "assertion is inside a callback; callback execution cannot be established statically"
+            ]
+          },
+          "evidenceStrength": "SYNTAX_OBSERVED"
         }
       },
       "ruleResults": [
@@ -3193,6 +3427,12 @@
               "self.assertAlmostEqual"
             ]
           },
+          "unestablished_assertions": {
+            "count": 1,
+            "reasons": [
+              "assertion is inside a callback; callback execution cannot be established statically"
+            ]
+          },
           "unclassified_constructs": {
             "count": 1,
             "reasons": [
@@ -3227,6 +3467,39 @@
             ]
           },
           "reason": "no mutation report supplied"
+        },
+        "unestablished_assertion": {
+          "value": 1,
+          "availability": "KNOWN",
+          "provenance": "DIRECT",
+          "source": "python-pytest-adapter",
+          "collector_version": "0.1.0",
+          "scope": "test-body",
+          "coverage": {
+            "status": "COMPLETE",
+            "supported_frameworks": [
+              "pytest",
+              "unittest"
+            ],
+            "supported_assertion_forms": [
+              "assert",
+              "pytest.raises",
+              "self.assertEqual",
+              "self.assertTrue",
+              "self.assertFalse",
+              "self.assertIsNone",
+              "self.assertRaises",
+              "self.assertIn",
+              "self.assertAlmostEqual"
+            ]
+          },
+          "unestablished_assertions": {
+            "count": 1,
+            "reasons": [
+              "assertion is inside a callback; callback execution cannot be established statically"
+            ]
+          },
+          "evidenceStrength": "SYNTAX_OBSERVED"
         }
       },
       "ruleResults": [

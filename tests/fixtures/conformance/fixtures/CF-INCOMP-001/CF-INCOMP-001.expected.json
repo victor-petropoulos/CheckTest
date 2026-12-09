@@ -49,33 +49,60 @@
     "CT-INT-003",
     "CT-INT-004"
   ],
-  "expectedFindings": [
-    {
-      "rule_id": "CT-INT-001",
-      "result": "FAIL",
-      "test_id_present": true
-    },
-    {
-      "rule_id": "CT-INT-003",
-      "result": "INDETERMINATE",
-      "test_id_present": true
-    },
-    {
-      "rule_id": "CT-INT-004",
-      "result": "PASS",
-      "test_id_present": true
-    }
-  ],
-  "expectedExplanation": "The sample is statically resolvable; the engine evaluates it and the per-declaration verdicts are recorded (owner call, GAP-TS-7/GAP-PY-5).",
+  "expectedFindings": {
+    "ts": [
+      {
+        "rule_id": "CT-INT-001",
+        "result": "FAIL",
+        "test_id_present": true
+      },
+      {
+        "rule_id": "CT-INT-003",
+        "result": "INDETERMINATE",
+        "test_id_present": true
+      },
+      {
+        "rule_id": "CT-INT-004",
+        "result": "PASS",
+        "test_id_present": true
+      }
+    ],
+    "python": [
+      {
+        "rule_id": "CT-INT-001",
+        "result": "FAIL",
+        "test_id_present": true
+      },
+      {
+        "rule_id": "CT-INT-003",
+        "result": "INDETERMINATE",
+        "test_id_present": true
+      },
+      {
+        "rule_id": "CT-INT-004",
+        "result": "INDETERMINATE",
+        "test_id_present": true
+      }
+    ]
+  },
+  "expectedExplanation": "TS: sample statically resolvable — CT-INT-004 PASS, no diagnostic reasons. Python: unresolved body — CT-INT-004 INDETERMINATE with diagnostic reason `unresolved call` (expectedFindings.python, expectedDiagnosticsByLanguage.python.reasons). Shared expectedDiagnostics.reasons stays [] (ts actual); envelope SUCCESS/EVALUATED/COMPLETE; owner ruling 2026-12-09 sidecar amendment (b1bd37c), ts branch unchanged.",
   "expectedDiagnostics": {
     "reasons": []
+  },
+  "expectedDiagnosticsByLanguage": {
+    "python": {
+      "reasons": [
+        "unresolved call"
+      ]
+    }
   },
   "attribution": {
     "level": "individual-test"
   },
   "knownLimitations": [
     "Python twin's exact collector status NOT_VERIFIED at WP5; confirm before asserting cross-language equality.",
-    "WP11 task-16 (jev/record/post-v1151-cluster-rulings-2026-11-21.md) GAP-TS-7/GAP-PY-5 expectation-side ('Amend expectations'): envelope SUCCESS/EVALUATED/COMPLETE, assertion_count 0/KNOWN/COMPLETE, verdicts FAIL/INDETERMINATE/PASS, no 'unresolvable test body' reason; unresolvedCallLine pin removed. Both languages identical."
+    "WP11 task-16 (jev/record/post-v1151-cluster-rulings-2026-11-21.md) GAP-TS-7/GAP-PY-5 expectation-side ('Amend expectations'): envelope SUCCESS/EVALUATED/COMPLETE, assertion_count 0/KNOWN/COMPLETE, verdicts FAIL/INDETERMINATE/PASS, no 'unresolvable test body' reason; unresolvedCallLine pin removed. Both languages identical.",
+    "Owner ruling 2026-12-09 (CF-INCOMP-001 = sidecar-amendment, not collector regression; Gate 0 condition 1 closure): expectedFindings moved to the per-language record shape (README 'Sidecar finding shape'); the python branch pins CT-INT-004 INDETERMINATE and expectedDiagnosticsByLanguage.python.reasons ['unresolved call'] because the python collector emits the unresolved-call UC signal and the shared engine returns INDETERMINATE for it; the ts branch is unchanged (CT-INT-004 PASS, no diagnostic reasons). justifiedDifferences stays {} — checkJustifiedDifferences licenses expectedEvidenceByLanguage/expectedEnvelopeByLanguage override paths only (harness.ts overridePaths), so finding/diagnostic branches are per-language expectation shapes, not licensed overrides."
   ],
   "justifiedDifferences": {}
 }

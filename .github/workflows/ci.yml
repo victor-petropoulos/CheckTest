@@ -28,7 +28,11 @@ jobs:
         run: |
           # Coverage artifact must exist: a crashed test step can leave none.
           if [ ! -f coverage/coverage-final.json ] && [ ! -f coverage/lcov.info ]; then
-            echo "::warning::coverage artifact missing — checkchange skipped (self-disable)"
+            missing="coverage/coverage-final.json, coverage/lcov.info"
+            echo "::warning::checkchange NOT EVALUATED — coverage artifact missing: $missing (self-disable, exit 0)"
+            if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+              printf '%s\n' "- checkchange: **NOT EVALUATED** — coverage artifact missing ($missing); gate skipped; this is NOT an evaluated pass" >> "$GITHUB_STEP_SUMMARY"
+            fi
             exit 0
           fi
           if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
@@ -46,7 +50,19 @@ jobs:
           GATE=$(jq -r '.gate // "NOT_EVALUATED"' cc.json) || GATE=""
           echo "checkchange gate: $GATE (process exit $CC_EXIT)"
           case "$GATE" in
-            PASS|NOT_EVALUATED) exit 0 ;;
+            PASS)
+              if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+                printf '%s\n' "- checkchange: **PASS** (evaluated)" >> "$GITHUB_STEP_SUMMARY"
+              fi
+              exit 0
+              ;;
+            NOT_EVALUATED)
+              echo "::warning::checkchange NOT EVALUATED — gate not computed (e.g. no supported changed files); NOT a pass"
+              if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+                printf '%s\n' "- checkchange: **NOT EVALUATED** — gate not computed (e.g. no supported changed files); this is NOT an evaluated pass" >> "$GITHUB_STEP_SUMMARY"
+              fi
+              exit 0
+              ;;
             WARN|FAILED) exit 1 ;;
             *) echo "::error::unreadable checkchange gate (process exit $CC_EXIT)"; exit 1 ;;
           esac

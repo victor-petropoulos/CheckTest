@@ -148,10 +148,10 @@ Twin policy: TS (jest/vitest) and Python (pytest) twins exist for scenarios whos
 - **Expected discovery:** 1 declaration whose body cannot be resolved statically.
 - **Expected normalized evidence:** required evidence availability UNKNOWN with reason; no numeric value laundered into a verdict.
 - **Expected applicability:** recorded as attempted; no rule reaches a decision.
-- **Expected verdict:** none (`null`); `analysisStatus: FAILED` or `UNSUPPORTED`, `evaluationStatus: FAILED`, `ruleResults: []`.
-- **Expected explanation:** the engine was never asked; `FAILED` is not a rule FAIL (`docs/reporting-contract.md:29,92-97,141`).
+- **Expected verdict:** per-language — ts: none (`null`); python CT-INT-004 `INDETERMINATE` with diagnostic reason `unresolved call` (sidecar `expectedFindings.python`, `expectedDiagnosticsByLanguage.python.reasons`), ts unchanged PASS/no reasons (sidecar `expectedFindings.ts`, shared `expectedDiagnostics.reasons []`).
+- **Expected explanation:** ts statically resolvable → PASS; python unresolved body → INDETERMINATE with reason `unresolved call`; `FAILED` is not a rule FAIL (`docs/reporting-contract.md:29,92-97,141`).
 - **Expected diagnostics:** reason names the unresolvable construct; `summary.failed` counts the aborted scope with no per-result counter (`docs/reporting-contract.md:208-219`).
-- **Known limitations:** Python twin's exact failure path is NOT_VERIFIED at WP5; WP6 must confirm the collector's status before asserting equality.
+- **Known limitations:** Python twin's exact failure path is NOT_VERIFIED at WP5; WP6 must confirm the collector's status before asserting equality. Owner ruling 2026-12-09 amended the python sidecar expectation only (b1bd37c); ts branch unchanged.
 
 ### CF-NORULE-001 — no rule applies
 
@@ -208,7 +208,7 @@ Twin policy: TS (jest/vitest) and Python (pytest) twins exist for scenarios whos
 | CF-NEST-001 | nested structure | PASS ×3 per test |
 | CF-PARAM-001 | parameterized tests | INDETERMINATE |
 | CF-UNSUP-001 | unsupported syntax | INDETERMINATE |
-| CF-INCOMP-001 | incomplete evidence/analysis | no verdict (FAILED) |
+| CF-INCOMP-001 | incomplete evidence/analysis | ts: no verdict (FAILED); python CT-INT-004 INDETERMINATE (unresolved call) |
 | CF-NORULE-001 | no rule applies | no verdict (zero scopes) |
 | CF-COV-001 | external coverage | CT-COV-001 PASS, file-level only |
 | CF-MUT-001 | external mutation | CT-MUT-001 PASS, file-level only |

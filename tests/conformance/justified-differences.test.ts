@@ -112,11 +112,13 @@ describe('EM-5: justified differences rollup', () => {
     const fs = require('fs');
     const path = require('path');
     const rollupPath = path.join(__dirname, '..', '..', 'docs', 'conformance', 'justified-differences.md');
-    if (!fs.existsSync(rollupPath)) {
-      // Public-repo CI checkout: the rollup doc is not exported; the override
-      // scan above still runs. Full leg coverage lives in the dev-repo CI.
-      return;
-    }
+    // The rollup doc IS exported to the public repo (scripts/export-public-repo.sh:41
+    // ALLOWLIST entry "docs/conformance/justified-differences.md"), so it exists in
+    // both the dev repo and the public checkout. Roadmap §5 F0.2 adjudication (plan
+    // task 2): fix the test/comment to match the shipped export — the export change
+    // was rejected (it would remove a shipped doc for a test comment). A missing
+    // rollup doc is now a hard failure, not a silent early return.
+    expect(fs.existsSync(rollupPath)).toBe(true);
     const rollupContent = fs.readFileSync(rollupPath, 'utf8');
 
     // Parse the rollup table - extract fixtureId | override path | reason | decisionRef

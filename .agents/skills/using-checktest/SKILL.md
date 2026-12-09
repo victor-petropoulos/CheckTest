@@ -16,7 +16,7 @@ Sync both copies, then cmp/diff each pair (canonical↔repo, canonical↔home) �
 
 # Using CheckTest
 
-Baseline for every command and output shown here: verified live at commit `8b4493b` (v2.0.1) on 2026-12-05. Consult `checktest --help`, `checktest doctor --json`, and `checktest explain --rule <id>` for anything that may have changed since. Detailed command inventory and worked scenarios: [command reference](references/command-reference.md) and [examples](references/examples.md).
+Baseline for every command and output shown here: verified live at commit `f534155` (v2.4.0) on 2026-12-09. Consult `checktest --help`, `checktest doctor --json`, and `checktest explain --rule <id>` for anything that may have changed since. Detailed command inventory and worked scenarios: [command reference](references/command-reference.md) and [examples](references/examples.md).
 
 ## What it is
 
