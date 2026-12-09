@@ -241,6 +241,15 @@ export interface RuleMetadata {
    */
   thresholds_inert?: boolean;
   /**
+   * ADR-048 §8 / council Q4 — execution-proof adjudication kill-switch.
+   *
+   * The adjudication ships unconditional (default ON) for one cycle; a per-rule
+   * config override `execution_proof: false` sets this to false, and CT-INT-003
+   * then ignores any `execution_proof` evidence and returns its legacy
+   * pre-adjudication verdicts. Absent (undefined) means ON — the default.
+   */
+  execution_proof?: boolean;
+  /**
    * Declares this rule as file-level-only: its verdict is carried on the
    * subject evaluation, not on per-test scopes. The engine skips per-test
    * scope emission (evaluation.ts) and the reporter surfaces the subject

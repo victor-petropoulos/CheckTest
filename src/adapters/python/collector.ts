@@ -50,6 +50,7 @@ import {
   COLLECTOR_VERSION,
   CUSTOM_HELPER_REASON,
   EVIDENCE_ASSERTION_COUNT,
+  EVIDENCE_UNESTABLISHED_ASSERTION,
   FIXTURE_ARG_PARAMETRIZE,
   INDIRECT_PARAMETRIZE,
   MIXED_PARAMETRIZE,
@@ -60,6 +61,9 @@ import {
   UNRESOLVED_CALL_REASON,
   UNSUPPORTED_FORM_GAP,
   UNPARSEABLE_REPORT_GAP,
+  REASON_NESTED_BLOCK,
+  REASON_CALLBACK,
+  REASON_LOOP_CANDIDATE,
   gapReason,
 } from './support';
 
@@ -259,6 +263,39 @@ interface AssertCount {
   helperCallCount: number;
   /** AD-2 C12: unresolved simple-name calls (no fabrication). */
   unresolvedCallReasons: string[];
+  /**
+   * Plan D (task 4) — recognized DIRECT assertions (assert statements, assert*
+   * method calls, pytest.raises) whose execution the static shape does not
+   * establish. Mirrors the TS collector's `unestablished_assertions`; helper
+   * calls and unresolved calls are NOT here (those are `unclassified_constructs`).
+   * Optional: the python3-ast fallback substrate does not classify nesting, so its
+   * records omit this (treated as count 0 — no signal, never a false positive).
+   */
+  unestablished?: { count: number; categories: UnestablishedCategory[] };
+  /**
+   * Plan D (task 4/6) — D1 loop-candidate supply (candidate-only, Q1). Optional
+   * for the same reason as `unestablished`.
+   */
+  candidates?: AssertCandidate[];
+}
+
+/** Plan D (task 4) — the reason class behind an unestablished assertion. */
+type UnestablishedCategory = 'callback' | 'nested' | 'loop';
+
+/** Plan D (task 4/6) — one D1 loop-candidate record. */
+interface AssertCandidate {
+  loop_form: string;
+  proof: string;
+  line: number;
+  /**
+   * Plan D.1 (K1/K2/K3) — DIRECT-tier static size proof fields. Present only
+   * when the loop iterates an identifier/attribute proven non-empty by a strict
+   * `len()` size assertion placed straight-line before the loop, with no
+   * intervening write/alias/mutating call on the binding (K2).
+   */
+  binding_key?: string;
+  size_literal?: string;
+  size_line?: number;
 }
 
 interface PythonTest {
@@ -934,6 +971,408 @@ const PYTHON_BRANCH_TYPES: ReadonlySet<string> = new Set([
   'generator_expression',
 ]);
 
+/** Plan D (task 6) — loop forms D1 recognises (subset of PYTHON_BRANCH_TYPES). */
+const PYTHON_LOOP_TYPES: ReadonlySet<string> = new Set(['for_statement', 'while_statement']);
+
+/** Plan D (task 4/6) — map a candidate loop form to its `for`/`while` name. */
+function pythonLoopFormName(nodeType: string): string {
+  return nodeType === 'while_statement' ? 'while' : 'for';
+}
+
+/**
+ * Plan D (task 6) — D1 loop-candidate proof for a `for`/`while` node, or null
+ * when the trip count is not statically provable (unknown/empty iterable,
+ * `while(True)`). Candidate-only per Q1 — never sets `established`.
+ */
+function pythonLoopProof(node: StNode): { loop_form: string; proof: string } | null {
+  if (node.type === 'for_statement') {
+    const iterable = node.childForFieldName('right');
+    if (iterable === null) {
+      return null;
+    }
+    const count = pythonLiteralElementCount(iterable);
+    if (['list', 'tuple', 'set', 'dictionary'].includes(iterable.type) && count > 0) {
+      const name = iterable.type === 'dictionary' ? 'dict' : iterable.type;
+      return {
+        loop_form: 'for',
+        proof: `non-empty ${name} literal (${count} element(s))`,
+      };
+    }
+    return null;
+  }
+  if (node.type === 'while_statement') {
+    const condition = node.childForFieldName('condition');
+    const bound = condition === null ? null : firstPositiveInteger(condition);
+    if (bound !== null) {
+      return { loop_form: 'while', proof: `literal bound (${bound})` };
+    }
+    return null;
+  }
+  return null;
+}
+
+/** Non-punctuation punctuation tokens of a collection literal (StNode has no named-child API). */
+const PYTHON_LITERAL_PUNCTUATION: ReadonlySet<string> = new Set([',', '[', ']', '(', ')', '{', '}', ':']);
+
+/**
+ * Plan D (task 6) — element count of a collection literal: children minus the
+ * bracket/comma/colon tokens (`[1, 2, 3]` → 3, `{k: v}` → 1). `StNode` exposes
+ * only `childCount`/`child(i)`, so punctuation is filtered by type.
+ */
+function pythonLiteralElementCount(collection: StNode): number {
+  let count = 0;
+  for (let i = 0; i < collection.childCount; i += 1) {
+    const child = collection.child(i);
+    if (child !== null && !PYTHON_LITERAL_PUNCTUATION.has(child.type)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/** A positive integer literal node's value, or null. */
+function positiveIntegerLiteral(node: StNode): number | null {
+  if (node.type !== 'integer') {
+    return null;
+  }
+  const value = Number(node.text);
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+/** First positive integer literal in a subtree (`while i < 3` → 3). */
+function firstPositiveInteger(node: StNode): number | null {
+  const direct = positiveIntegerLiteral(node);
+  if (direct !== null) {
+    return direct;
+  }
+  for (let i = 0; i < node.childCount; i += 1) {
+    const child = node.child(i);
+    if (child === null) {
+      continue;
+    }
+    const found = firstPositiveInteger(child);
+    if (found !== null) {
+      return found;
+    }
+  }
+  return null;
+}
+
+/**
+ * Plan D (task 6) — a loop body whose contained assertion is not guaranteed to
+ * execute stays unestablished: any control transfer (break/continue/return/
+ * raise) or a nested function/lambda/class disqualifies the loop.
+ */
+function pythonLoopBodyDisqualifies(loop: StNode): boolean {
+  let found = false;
+  const walk = (node: StNode): void => {
+    if (found) {
+      return;
+    }
+    if (
+      ['break_statement', 'continue_statement', 'return_statement', 'raise_statement'].includes(node.type) ||
+      PYTHON_NESTED_DEF_TYPES.has(node.type)
+    ) {
+      found = true;
+      return;
+    }
+    for (let i = 0; i < node.childCount; i += 1) {
+      const child = node.child(i);
+      if (child !== null) {
+        walk(child);
+      }
+    }
+  };
+  walk(loop);
+  return found;
+}
+
+/* ------------------------------------------------------------------ *
+ * Plan D.1 — DIRECT-tier static size recognizers (K1/K2/K3/K4)
+ * ------------------------------------------------------------------ */
+
+/** Direct children of a node (anonymous tokens included). */
+function nodeChildren(node: StNode): StNode[] {
+  const out: StNode[] = [];
+  for (let i = 0; i < node.childCount; i += 1) {
+    const child = node.child(i);
+    if (child !== null) {
+      out.push(child);
+    }
+  }
+  return out;
+}
+
+/** Whitespace-free source text of a node, for binding-key comparison. */
+function pyTextKey(node: StNode): string {
+  return node.text.replace(/\s+/g, '');
+}
+
+/** Text refers to the binding or a member/subscript of it (or its root reassigned). */
+function pyMatchesBinding(text: string, key: string): boolean {
+  const t = text.trim();
+  return (
+    t === key ||
+    t.startsWith(`${key}.`) ||
+    t.startsWith(`${key}[`) ||
+    key.startsWith(`${t}.`) ||
+    key.startsWith(`${t}[`)
+  );
+}
+
+/** Identifier/attribute iterable binding key (`info`, `self.items`); null otherwise. */
+function pyStaticKey(node: StNode | null): string | null {
+  if (node === null) {
+    return null;
+  }
+  if (node.type === 'identifier') {
+    return node.text;
+  }
+  return node.type === 'attribute' ? pyTextKey(node) : null;
+}
+
+/** A recognized strict `len()` size assertion (K3 forms only). */
+interface PySizeAssertion {
+  binding_key: string;
+  size_literal: string;
+  size_line: number;
+}
+
+/** `left <op> right` decomposition of a `comparison_operator`, or null. */
+function pyComparisonParts(cond: StNode): { left: StNode; op: string; right: StNode } | null {
+  if (cond.type !== 'comparison_operator') {
+    return null;
+  }
+  const parts = nodeChildren(cond).filter((child) => child.type !== 'comment');
+  return parts.length === 3 ? { left: parts[0], op: parts[1].text, right: parts[2] } : null;
+}
+
+/** The `len` callee of a call node, or null when the node is not a `len(...)` call. */
+function pyLenCallee(node: StNode): StNode | null {
+  if (node.type !== 'call') {
+    return null;
+  }
+  const fn = node.childForFieldName('function');
+  return fn !== null && fn.type === 'identifier' && fn.text === 'len' ? fn : null;
+}
+
+/** The single non-punctuation value of an argument list, or null. */
+function pySingleArgument(args: StNode): StNode | null {
+  const values = nodeChildren(args).filter((child) => !['(', ')', ','].includes(child.type));
+  return values.length === 1 ? values[0] : null;
+}
+
+/** The binding key of a `len(<binding>)` call node, or null. */
+function pyLenCallKey(node: StNode): string | null {
+  if (pyLenCallee(node) === null) {
+    return null;
+  }
+  const args = node.childForFieldName('arguments');
+  const value = args === null ? null : pySingleArgument(args);
+  return value === null ? null : pyStaticKey(value);
+}
+
+/** Integer literal value (0 allowed for the `> 0` form), or null. */
+function pyNonNegativeInteger(node: StNode): number | null {
+  if (node.type !== 'integer') {
+    return null;
+  }
+  const value = Number(node.text);
+  return Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/** The condition expression of an `assert` statement, or null. */
+function pyAssertCondition(stmt: StNode): StNode | null {
+  if (stmt.type !== 'assert_statement') {
+    return null;
+  }
+  return nodeChildren(stmt).find((child) => child.type !== 'assert' && child.type !== 'comment') ?? null;
+}
+
+/** Per-operator strict non-empty bound (K3): only `> 0`, `>= 1`, `== n>0`. */
+const PY_LEN_OPERATORS: Readonly<Record<string, (n: number) => boolean>> = {
+  '>': (n) => n === 0,
+  '>=': (n) => n === 1,
+  '==': (n) => n > 0,
+};
+
+function pyStrictLenBound(op: string, n: number): boolean {
+  const accepts = PY_LEN_OPERATORS[op];
+  return accepts !== undefined && accepts(n);
+}
+
+function pySizeAssertionFrom(stmt: StNode, parts: { left: StNode; op: string; right: StNode }): PySizeAssertion | null {
+  const key = pyLenCallKey(parts.left);
+  const n = pyNonNegativeInteger(parts.right);
+  if (key === null || n === null || !pyStrictLenBound(parts.op, n)) {
+    return null;
+  }
+  return { binding_key: key, size_literal: `len() ${parts.op} ${n}`, size_line: stmt.startPosition.row + 1 };
+}
+
+/**
+ * Plan D.1 (K3 strict forms) — `assert len(x) > 0`, `assert len(x) >= 1`,
+ * `assert len(x) == n` with n > 0. Truthiness and any other shape return null.
+ */
+function pySizeAssertion(stmt: StNode): PySizeAssertion | null {
+  const condition = pyAssertCondition(stmt);
+  if (condition === null) {
+    return null;
+  }
+  const parts = pyComparisonParts(condition);
+  return parts === null ? null : pySizeAssertionFrom(stmt, parts);
+}
+
+/** Methods that mutate their receiver (K2 disqualifier list). */
+const PY_MUTATING_METHODS: ReadonlySet<string> = new Set([
+  'append',
+  'extend',
+  'insert',
+  'pop',
+  'remove',
+  'clear',
+  'sort',
+  'reverse',
+  'update',
+  'add',
+  'discard',
+  'setdefault',
+  'popitem',
+]);
+
+/** A write to the binding: assignment, augmented assignment, del. */
+function pyIsBindingWrite(node: StNode, key: string): boolean {
+  if (node.type === 'assignment' || node.type === 'augmented_assignment') {
+    const left = node.childForFieldName('left');
+    return left !== null && pyMatchesBinding(pyTextKey(left), key);
+  }
+  if (node.type === 'delete_statement') {
+    return nodeChildren(node).some((child) => pyMatchesBinding(pyTextKey(child), key));
+  }
+  return false;
+}
+
+/** The attribute callee of a call node, or null. */
+function pyAttributeCallee(node: StNode): StNode | null {
+  if (node.type !== 'call') {
+    return null;
+  }
+  const fn = node.childForFieldName('function');
+  return fn !== null && fn.type === 'attribute' ? fn : null;
+}
+
+/** A mutating method call on the binding/member target. */
+function pyIsBindingMutation(node: StNode, key: string): boolean {
+  const fn = pyAttributeCallee(node);
+  if (fn === null) {
+    return false;
+  }
+  const attr = fn.childForFieldName('attribute');
+  const receiver = fn.childForFieldName('object');
+  if (attr === null || receiver === null) {
+    return false;
+  }
+  return PY_MUTATING_METHODS.has(attr.text) && pyMatchesBinding(pyTextKey(receiver), key);
+}
+
+/** `v = arr` — an alias copy of the binding (K2). */
+function pyIsAliasCopy(node: StNode, key: string): boolean {
+  if (node.type !== 'assignment') {
+    return false;
+  }
+  const right = node.childForFieldName('right');
+  return right !== null && pyTextKey(right) === key;
+}
+
+/** One node touching the binding: write, mutating call, or alias copy (K2). */
+function pyStatementTouches(node: StNode, key: string): boolean {
+  return pyIsBindingWrite(node, key) || pyIsBindingMutation(node, key) || pyIsAliasCopy(node, key);
+}
+
+/** True when a statement between the size assertion and the loop touches the binding. */
+function pythonStatementDisqualifies(stmt: StNode, key: string): boolean {
+  if (pyStatementTouches(stmt, key)) {
+    return true;
+  }
+  return nodeChildren(stmt).some((child) => pythonStatementDisqualifies(child, key));
+}
+
+/** The loop's parent-statement list and position, or null. */
+function pyLoopPosition(loop: StNode): { key: string; siblings: StNode[]; index: number } | null {
+  const key = loop.type === 'for_statement' ? pyStaticKey(loop.childForFieldName('right')) : null;
+  const parent = (loop as StNode & { parent?: StNode }).parent;
+  if (key === null || parent === undefined) {
+    return null;
+  }
+  const siblings = nodeChildren(parent);
+  const index = siblings.findIndex(
+    (sibling) => sibling.type === loop.type && sibling.startPosition.row === loop.startPosition.row,
+  );
+  return index < 0 ? null : { key, siblings, index };
+}
+
+/** The nearest preceding matching size assertion, or null when a disqualifier intervenes. */
+function pyPrecedingSize(siblings: StNode[], index: number, key: string): PySizeAssertion | null {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    const size = pySizeAssertion(siblings[i]);
+    if (size !== null && size.binding_key === key) {
+      return size;
+    }
+    if (pythonStatementDisqualifies(siblings[i], key)) {
+      return null;
+    }
+  }
+  return null;
+}
+
+function pyDirectCandidate(
+  key: string,
+  size: PySizeAssertion,
+): { loop_form: string; proof: string; binding_key: string; size_literal: string; size_line: number } {
+  return {
+    loop_form: 'for',
+    proof: `static size assertion on '${key}' (${size.size_literal})`,
+    binding_key: size.binding_key,
+    size_literal: size.size_literal,
+    size_line: size.size_line,
+  };
+}
+
+/**
+ * Plan D.1 (K1/K4) — DIRECT-tier candidate for a `for` over an identifier or
+ * attribute, proven non-empty by the nearest preceding straight-line sibling
+ * `len()` assertion (same block) with no intervening write/alias/mutating call
+ * (K2). Size assertions inside the loop body never reach here. Null otherwise.
+ *
+ * shortcut: parent siblings are located by start row (StNode exposes no parent
+ * pointer/identity guarantee), matching tree-sitter-parent usage elsewhere.
+ */
+function pythonStaticSizeCandidate(loop: StNode): {
+  loop_form: string;
+  proof: string;
+  binding_key: string;
+  size_literal: string;
+  size_line: number;
+} | null {
+  const position = pyLoopPosition(loop);
+  if (position === null) {
+    return null;
+  }
+  const size = pyPrecedingSize(position.siblings, position.index, position.key);
+  return size === null ? null : pyDirectCandidate(position.key, size);
+}
+
+/** Plan D (task 4) — map a reason category to its collector reason string. */
+function unestablishedReason(category: UnestablishedCategory): string {
+  if (category === 'callback') {
+    return REASON_CALLBACK;
+  }
+  if (category === 'loop') {
+    return REASON_LOOP_CANDIDATE;
+  }
+  return REASON_NESTED_BLOCK;
+}
+
 interface FileCallContext {
   helperNames: ReadonlySet<string>;
   definedNames: ReadonlySet<string>;
@@ -1076,56 +1515,132 @@ function unresolvedCallReasonForName(
   return UNRESOLVED_CALL_REASON;
 }
 
+/**
+ * Plan D (task 4) — classify one node as a recognized assertion. `direct` marks
+ * the recognized direct-assertion classes (assert statement, assert* method,
+ * pytest.raises) that the TS adapter's `unestablished_assertions` counts; helper
+ * calls and unresolved calls are NOT direct (they are `unclassified_constructs`).
+ */
+function classifyPythonAssertion(
+  n: StNode,
+  ctx: FileCallContext | undefined,
+  localNames: ReadonlySet<string>,
+  unresolvedCallReasons: string[],
+): { kind: EvidenceStrength; direct: boolean; helper: boolean } | null {
+  if (n.type === 'assert_statement') {
+    return { kind: EvidenceStrength.EXECUTION_ESTABLISHED, direct: true, helper: false };
+  }
+  if (n.type !== 'call') {
+    return null;
+  }
+  const fn = n.childForFieldName('function');
+  const attr = fn !== null && fn.type === 'attribute' ? fn.childForFieldName('attribute') : null;
+  if (attr !== null && (ASSERTION_METHODS.has(attr.text) || attr.text === 'raises')) {
+    if (attr.text === 'raises') {
+      const receiver = fn!.childForFieldName('object');
+      const isPytest = receiver !== null && receiver.type === 'identifier' && receiver.text === 'pytest';
+      return {
+        kind: isPytest ? EvidenceStrength.EXECUTION_ESTABLISHED : EvidenceStrength.UNSUPPORTED,
+        direct: isPytest,
+        helper: false,
+      };
+    }
+    return { kind: EvidenceStrength.EXECUTION_ESTABLISHED, direct: true, helper: false };
+  }
+  if (fn !== null && fn.type === 'identifier') {
+    const name = fn.text;
+    if (ctx !== undefined && ctx.helperNames.has(name)) {
+      return { kind: EvidenceStrength.SYNTAX_OBSERVED, direct: false, helper: true };
+    }
+    if (ctx !== undefined) {
+      const unresolved = unresolvedCallReasonForName(name, ctx, localNames);
+      if (unresolved !== undefined && !unresolvedCallReasons.includes(unresolved)) {
+        unresolvedCallReasons.push(unresolved);
+      }
+    }
+  }
+  return null;
+}
+
 function countAsserts(node: StNode, ctx?: FileCallContext): AssertCount {
   const strength: EvidenceStrength[] = [];
   let total = 0;
   let helperCallCount = 0;
+  let unestablishedCount = 0;
   const unresolvedCallReasons: string[] = [];
+  const unestablishedCategories: UnestablishedCategory[] = [];
+  const candidates: AssertCandidate[] = [];
   const localNames = new Set<string>();
   if (ctx !== undefined) collectLocalNames(node, localNames);
-  const visit = (n: StNode, nested: boolean): void => {
-    let kind: EvidenceStrength | null = null;
-    if (n.type === 'assert_statement') {
-      kind = EvidenceStrength.EXECUTION_ESTABLISHED;
-    } else if (n.type === 'call') {
-      const fn = n.childForFieldName('function');
-      const attr = fn !== null && fn.type === 'attribute' ? fn.childForFieldName('attribute') : null;
-      if (attr !== null && (ASSERTION_METHODS.has(attr.text) || attr.text === 'raises')) {
-        if (attr.text === 'raises') {
-          const receiver = fn!.childForFieldName('object');
-          kind =
-            receiver !== null && receiver.type === 'identifier' && receiver.text === 'pytest'
-              ? EvidenceStrength.EXECUTION_ESTABLISHED
-              : EvidenceStrength.UNSUPPORTED;
-        } else {
-          kind = EvidenceStrength.EXECUTION_ESTABLISHED;
+  // Plan D (task 4/6) — `reason` carries the outermost disqualifier; a loop with
+  // a static non-empty proof is a D1 candidate (reason 'loop'), and never sets
+  // `established` (Q1). `cand` is the candidate proof for that loop.
+  const visit = (
+    n: StNode,
+    reason: UnestablishedCategory | undefined,
+    cand:
+      { loop_form: string; proof: string; binding_key?: string; size_literal?: string; size_line?: number } | undefined,
+  ): void => {
+    const classified = classifyPythonAssertion(n, ctx, localNames, unresolvedCallReasons);
+    if (classified !== null) {
+      if (classified.helper) {
+        helperCallCount += 1;
+      }
+      total += 1;
+      const nested = reason !== undefined;
+      strength.push(nested ? EvidenceStrength.SYNTAX_OBSERVED : classified.kind);
+      if (classified.direct && nested) {
+        unestablishedCount += 1;
+        if (!unestablishedCategories.includes(reason!)) {
+          unestablishedCategories.push(reason!);
         }
-      } else if (fn !== null && fn.type === 'identifier') {
-        const name = fn.text;
-        if (ctx !== undefined && ctx.helperNames.has(name)) {
-          kind = EvidenceStrength.SYNTAX_OBSERVED;
-          helperCallCount += 1;
-        } else if (ctx !== undefined) {
-          const unresolved = unresolvedCallReasonForName(name, ctx, localNames);
-          if (unresolved !== undefined && !unresolvedCallReasons.includes(unresolved)) {
-            unresolvedCallReasons.push(unresolved);
-          }
+        if (reason === 'loop' && cand !== undefined) {
+          candidates.push({
+            loop_form: cand.loop_form,
+            proof: cand.proof,
+            line: n.startPosition.row + 1,
+            ...(cand.binding_key !== undefined
+              ? { binding_key: cand.binding_key, size_literal: cand.size_literal, size_line: cand.size_line }
+              : {}),
+          });
         }
       }
-    }
-    if (kind !== null) {
-      total += 1;
-      strength.push(nested ? EvidenceStrength.SYNTAX_OBSERVED : kind);
     }
     for (let i = 0; i < n.childCount; i += 1) {
       const child = n.child(i);
-      if (child !== null) {
-        visit(child, nested || PYTHON_NESTED_DEF_TYPES.has(child.type) || PYTHON_BRANCH_TYPES.has(child.type));
+      if (child === null) {
+        continue;
       }
+      let childReason = reason;
+      let childCand = cand;
+      if (childReason === undefined) {
+        if (PYTHON_LOOP_TYPES.has(child.type)) {
+          const disqualified = pythonLoopBodyDisqualifies(child);
+          const loopProof = disqualified ? null : (pythonLoopProof(child) ?? pythonStaticSizeCandidate(child));
+          if (loopProof !== null) {
+            childReason = 'loop';
+            childCand = loopProof;
+          } else {
+            childReason = 'nested';
+          }
+        } else if (PYTHON_NESTED_DEF_TYPES.has(child.type)) {
+          childReason = 'callback';
+        } else if (PYTHON_BRANCH_TYPES.has(child.type)) {
+          childReason = 'nested';
+        }
+      }
+      visit(child, childReason, childCand);
     }
   };
-  visit(node, false);
-  return { total, strength, helperCallCount, unresolvedCallReasons };
+  visit(node, undefined, undefined);
+  return {
+    total,
+    strength,
+    helperCallCount,
+    unresolvedCallReasons,
+    unestablished: { count: unestablishedCount, categories: unestablishedCategories },
+    candidates,
+  };
 }
 
 function hasSelfAssertCall(node: StNode): boolean {
@@ -1393,36 +1908,100 @@ function parseCoverageReport(
  * mutation report, so the record is UNKNOWN with the canonical gap reason (the
  * TypeScript adapter emits no per-declaration mutation record either).
  */
-function testEvidence(
-  filePath: string,
-  test: PythonTest,
-  covered: { lines: number[]; report: ParsedPythonCoverage } | undefined,
-  perDecl: { mode: 'scoped'; value: 0 | 1; testFile: string; report: ParsedPythonCoverage } | undefined,
-): Record<string, ReturnType<typeof makeEvidenceRecord>> {
-  const testStrength = test.given
-    ? test.asserts.total > 0
-      ? EvidenceStrength.SYNTAX_OBSERVED
-      : undefined
-    : (test.asserts.strength.reduce<EvidenceStrength | undefined>((weakest, s) => {
+/** Weakest-to-strongest rank for picking the weakest assertion strength. */
+function strengthRank(value: EvidenceStrength): number {
+  if (value === EvidenceStrength.UNSUPPORTED) return 2;
+  if (value === EvidenceStrength.SYNTAX_OBSERVED) return 1;
+  return 0;
+}
+
+/** The weakest assertion strength in a test (or SYNTAX_OBSERVED for an @given test). */
+function computeTestStrength(test: PythonTest): EvidenceStrength | undefined {
+  if (!test.given) {
+    return (
+      test.asserts.strength.reduce<EvidenceStrength | undefined>((weakest, s) => {
         if (weakest === undefined) return s;
-        const rank = (v: EvidenceStrength): number =>
-          v === EvidenceStrength.UNSUPPORTED ? 2 : v === EvidenceStrength.SYNTAX_OBSERVED ? 1 : 0;
-        return rank(s) > rank(weakest) ? s : weakest;
-      }, undefined) ?? undefined);
-  const unclassifiedReasons: string[] = [];
+        return strengthRank(s) > strengthRank(weakest) ? s : weakest;
+      }, undefined) ?? undefined
+    );
+  }
+  return test.asserts.total > 0 ? EvidenceStrength.SYNTAX_OBSERVED : undefined;
+}
+
+/** The de-duplicated unclassified/opaque reason list for a test's assertion_count record. */
+function collectUnclassifiedReasons(test: PythonTest): string[] {
+  const reasons: string[] = [];
   if (test.cases?.reason !== undefined) {
-    unclassifiedReasons.push(test.cases.reason);
+    reasons.push(test.cases.reason);
   }
   if (test.fixtureArgReason !== undefined) {
-    unclassifiedReasons.push(test.fixtureArgReason);
+    reasons.push(test.fixtureArgReason);
   }
-  if (test.asserts.helperCallCount > 0 && !unclassifiedReasons.includes(CUSTOM_HELPER_REASON)) {
-    unclassifiedReasons.push(CUSTOM_HELPER_REASON);
+  if (test.asserts.helperCallCount > 0 && !reasons.includes(CUSTOM_HELPER_REASON)) {
+    reasons.push(CUSTOM_HELPER_REASON);
   }
   for (const r of test.asserts.unresolvedCallReasons) {
-    if (!unclassifiedReasons.includes(r)) unclassifiedReasons.push(r);
+    if (!reasons.includes(r)) reasons.push(r);
   }
-  const assertionCountRecord = makeEvidenceRecord({
+  return reasons;
+}
+
+/** Per-declaration evidence map. */
+type EvidenceMap = Record<string, ReturnType<typeof makeEvidenceRecord>>;
+
+type ScopedPerDecl = {
+  mode: 'scoped';
+  value: 0 | 1;
+  testFile: string;
+  report: ParsedPythonCoverage;
+  fresh: boolean;
+};
+
+/** Per-declaration coverage status: @given declarations are PARTIAL. */
+function testCoverageStatus(test: PythonTest): CollectionStatus {
+  return test.given ? CollectionStatus.PARTIAL : CollectionStatus.COMPLETE;
+}
+
+/** @given property-based count fields (present-only). */
+function givenCountFields(test: PythonTest): { reason?: string; property_based?: true } {
+  return test.given
+    ? {
+        reason: `${gapReason('unsupported-form')}: hypothesis @given property-based count (not case-exhaustive)`,
+        property_based: true,
+      }
+    : {};
+}
+
+function unclassifiedField(reasons: string[]): {
+  unclassified_constructs?: { count: number; reasons: string[] };
+} {
+  return reasons.length > 0 ? { unclassified_constructs: { count: 1, reasons } } : {};
+}
+
+function unestablishedField(
+  count: number,
+  reasons: string[],
+): { unestablished_assertions?: { count: number; reasons: string[] } } {
+  return count > 0 ? { unestablished_assertions: { count, reasons } } : {};
+}
+
+/** AD-2 C6: additive per-case surface on assertion_count (present-only, EXPANDABLE literal only). */
+function addParametrizeCases(record: ReturnType<typeof makeEvidenceRecord>, test: PythonTest): void {
+  if (test.cases === undefined || test.cases.reason !== undefined) {
+    return;
+  }
+  const acAny = record as unknown as Record<string, unknown>;
+  acAny.parametrize_case_count = test.cases.count;
+  acAny.parametrize_cases = Array.from({ length: test.cases.count }, (_, i) => ({ index: i }));
+}
+
+function buildAssertionCountRecord(
+  test: PythonTest,
+  unclassifiedReasons: string[],
+  unestablishedCount: number,
+  unestablishedReasons: string[],
+): ReturnType<typeof makeEvidenceRecord> {
+  const record = makeEvidenceRecord({
     type: EVIDENCE_ASSERTION_COUNT,
     value: test.asserts.total,
     availability: test.given ? Availability.KNOWN : deriveAvailability(CollectionStatus.COMPLETE),
@@ -1430,69 +2009,244 @@ function testEvidence(
     source: ANALYZER_ID,
     collector_version: COLLECTOR_VERSION,
     scope: ANALYSIS_SCOPE,
-    coverage: coverageBlock(test.given ? CollectionStatus.PARTIAL : CollectionStatus.COMPLETE),
-    ...(test.given
-      ? {
-          // B5 C-1 (Decisions #12): compose from the canonical gap constant.
-          reason: `${gapReason('unsupported-form')}: hypothesis @given property-based count (not case-exhaustive)`,
-          property_based: true,
-        }
-      : {}),
-    ...(unclassifiedReasons.length > 0 ? { unclassified_constructs: { count: 1, reasons: unclassifiedReasons } } : {}),
-    evidenceStrength: testStrength,
+    coverage: coverageBlock(testCoverageStatus(test)),
+    ...givenCountFields(test),
+    ...unclassifiedField(unclassifiedReasons),
+    ...unestablishedField(unestablishedCount, unestablishedReasons),
+    evidenceStrength: computeTestStrength(test),
   });
-  // AD-2 C6: additive per-case surface on assertion_count (present-only, EXPANDABLE literal only).
-  if (test.cases !== undefined && test.cases.reason === undefined) {
-    const acAny = assertionCountRecord as unknown as Record<string, unknown>;
-    acAny.parametrize_case_count = test.cases.count;
-    acAny.parametrize_cases = Array.from({ length: test.cases.count }, (_, i) => ({ index: i }));
+  addParametrizeCases(record, test);
+  return record;
+}
+
+function mutationScoreRecord(): ReturnType<typeof makeEvidenceRecord> {
+  return makeEvidenceRecord({
+    type: 'mutation_score',
+    value: undefined,
+    availability: Availability.UNKNOWN,
+    provenance: Provenance.DIRECT,
+    source: ANALYZER_ID,
+    collector_version: COLLECTOR_VERSION,
+    scope: ANALYSIS_SCOPE,
+    coverage: coverageBlock(CollectionStatus.UNAVAILABLE),
+    reason: gapReason('no-mutation-report'),
+  });
+}
+
+function unestablishedSignalRecord(
+  test: PythonTest,
+  count: number,
+  reasons: string[],
+): ReturnType<typeof makeEvidenceRecord> {
+  return makeEvidenceRecord({
+    type: EVIDENCE_UNESTABLISHED_ASSERTION,
+    value: count,
+    availability: Availability.KNOWN,
+    provenance: Provenance.DIRECT,
+    source: ANALYZER_ID,
+    collector_version: COLLECTOR_VERSION,
+    scope: ANALYSIS_SCOPE,
+    coverage: coverageBlock(testCoverageStatus(test)),
+    unestablished_assertions: { count, reasons },
+    evidenceStrength: EvidenceStrength.SYNTAX_OBSERVED,
+  });
+}
+
+function scopedLineCoverageRecord(
+  filePath: string,
+  test: PythonTest,
+  perDecl: ScopedPerDecl,
+): ReturnType<typeof makeEvidenceRecord> {
+  return makeEvidenceRecord({
+    type: 'line_coverage',
+    value: perDecl.value,
+    availability: Availability.KNOWN,
+    provenance: Provenance.EXTERNAL,
+    source: ANALYZER_ID,
+    collector_version: COLLECTOR_VERSION,
+    scope: ANALYSIS_SCOPE,
+    coverage: coverageBlock(CollectionStatus.COMPLETE),
+    location: { file: filePath, line: test.line },
+    provider: perDecl.report.provider,
+    provider_version: perDecl.report.providerVersion,
+    source_revision: perDecl.report.sourceRevision ?? 'unknown',
+    reason: `coverage evidence from a run scoped to ${perDecl.testFile}`,
+  });
+}
+
+function attributedLineCoverageRecord(
+  filePath: string,
+  test: PythonTest,
+  covered: { lines: number[]; report: ParsedPythonCoverage },
+): ReturnType<typeof makeEvidenceRecord> {
+  return makeEvidenceRecord({
+    type: 'line_coverage',
+    value: intersectLines(toLineSet(covered.lines), test.line, test.end),
+    availability: Availability.KNOWN,
+    provenance: Provenance.EXTERNAL,
+    source: ANALYZER_ID,
+    collector_version: COLLECTOR_VERSION,
+    scope: ANALYSIS_SCOPE,
+    coverage: coverageBlock(CollectionStatus.COMPLETE),
+    location: { file: filePath, line: test.line },
+    provider: covered.report.provider,
+    provider_version: covered.report.providerVersion,
+    source_revision: covered.report.sourceRevision ?? 'unknown',
+  });
+}
+
+function lineCoverageRecord(
+  filePath: string,
+  test: PythonTest,
+  covered: { lines: number[]; report: ParsedPythonCoverage } | undefined,
+  perDecl: ScopedPerDecl | undefined,
+): ReturnType<typeof makeEvidenceRecord> | undefined {
+  if (perDecl?.mode === 'scoped' && perDecl.fresh) {
+    return scopedLineCoverageRecord(filePath, test, perDecl);
   }
-  const evidence: Record<string, ReturnType<typeof makeEvidenceRecord>> = {
-    [EVIDENCE_ASSERTION_COUNT]: assertionCountRecord,
-    mutation_score: makeEvidenceRecord({
-      type: 'mutation_score',
-      value: undefined,
-      availability: Availability.UNKNOWN,
-      provenance: Provenance.DIRECT,
-      source: ANALYZER_ID,
-      collector_version: COLLECTOR_VERSION,
-      scope: ANALYSIS_SCOPE,
-      coverage: coverageBlock(CollectionStatus.UNAVAILABLE),
-      reason: gapReason('no-mutation-report'),
-    }),
+  return covered === undefined ? undefined : attributedLineCoverageRecord(filePath, test, covered);
+}
+
+function freshExecutionProofRecord(
+  filePath: string,
+  test: PythonTest,
+  perDecl: ScopedPerDecl,
+): ReturnType<typeof makeEvidenceRecord> {
+  const revision = perDecl.report.sourceRevision ?? 'unknown';
+  const proof = makeEvidenceRecord({
+    type: 'execution_proof',
+    value: perDecl.report.value.length,
+    availability: Availability.KNOWN,
+    provenance: Provenance.EXTERNAL,
+    source: ANALYZER_ID,
+    collector_version: COLLECTOR_VERSION,
+    scope: ANALYSIS_SCOPE,
+    coverage: coverageBlock(CollectionStatus.COMPLETE),
+    provider: perDecl.report.provider,
+    provider_version: perDecl.report.providerVersion,
+    source_revision: revision,
+    covered_assertion_lines: [...perDecl.report.value],
+    source_tier: 'tier1',
+    location: { file: filePath, line: test.line },
+    reason: `execution proof covers declaration at line ${test.line} (run scoped to ${perDecl.testFile}; revision ${revision} matches; per-test-run attested; single-declaration span)`,
+  });
+  proof.per_test_run = true;
+  return proof;
+}
+
+function staleExecutionProofRecord(
+  filePath: string,
+  test: PythonTest,
+  perDecl: ScopedPerDecl,
+): ReturnType<typeof makeEvidenceRecord> {
+  const revision = perDecl.report.sourceRevision ?? 'unknown';
+  return makeEvidenceRecord({
+    type: 'execution_proof',
+    value: undefined,
+    availability: Availability.UNKNOWN,
+    provenance: Provenance.EXTERNAL,
+    source: ANALYZER_ID,
+    collector_version: COLLECTOR_VERSION,
+    scope: ANALYSIS_SCOPE,
+    coverage: coverageBlock(CollectionStatus.PARTIAL),
+    provider: perDecl.report.provider,
+    provider_version: perDecl.report.providerVersion,
+    source_revision: revision,
+    source_tier: 'tier2',
+    location: { file: filePath, line: test.line },
+    reason: `stale execution proof: run-scoped coverage revision ${revision} does not match the analysed revision`,
+  });
+}
+
+/** ADR-048 (plan D task 7) — the scoped run proof, fresh (KNOWN) or stale (UNKNOWN). */
+function runExecutionProofRecord(
+  filePath: string,
+  test: PythonTest,
+  perDecl: ScopedPerDecl | undefined,
+): ReturnType<typeof makeEvidenceRecord> | undefined {
+  if (perDecl?.mode !== 'scoped') {
+    return undefined;
+  }
+  return perDecl.fresh
+    ? freshExecutionProofRecord(filePath, test, perDecl)
+    : staleExecutionProofRecord(filePath, test, perDecl);
+}
+
+/** Plan D.1 (K1) — DIRECT-tier static size proof record, or undefined. */
+function directStaticProofRecord(
+  filePath: string,
+  test: PythonTest,
+  existing: ReturnType<typeof makeEvidenceRecord> | undefined,
+): ReturnType<typeof makeEvidenceRecord> | undefined {
+  const candidates = (test.asserts.candidates ?? []).filter((candidate) => candidate.binding_key !== undefined);
+  if (candidates.length === 0 || (existing !== undefined && existing.availability === Availability.KNOWN)) {
+    return undefined;
+  }
+  const lines = [...new Set(candidates.map((candidate) => candidate.line))].sort((a, b) => a - b);
+  const record = makeEvidenceRecord({
+    type: 'execution_proof',
+    value: lines.length,
+    availability: Availability.KNOWN,
+    provenance: Provenance.DIRECT,
+    source: ANALYZER_ID,
+    collector_version: COLLECTOR_VERSION,
+    scope: ANALYSIS_SCOPE,
+    coverage: coverageBlock(testCoverageStatus(test)),
+    covered_assertion_lines: lines,
+    source_tier: 'direct-static-size',
+    location: { file: filePath, line: candidates[0].size_line ?? test.line },
+    reason: `static size proof: ${candidates
+      .map(
+        (candidate) => `${candidate.binding_key} non-empty (${candidate.size_literal} at line ${candidate.size_line})`,
+      )
+      .join('; ')} — in-loop assert(s) at line(s) ${lines.join(', ')}`,
+  });
+  if (existing === undefined) {
+    return record;
+  }
+  const note = existing.reason ?? 'unattested run proof';
+  return { ...record, reason: `${record.reason} (stale external execution proof ignored: ${note})` };
+}
+
+function assignIfDefined(
+  evidence: EvidenceMap,
+  key: string,
+  record: ReturnType<typeof makeEvidenceRecord> | undefined,
+): void {
+  if (record !== undefined) {
+    evidence[key] = record;
+  }
+}
+
+function testEvidence(
+  filePath: string,
+  test: PythonTest,
+  covered: { lines: number[]; report: ParsedPythonCoverage } | undefined,
+  perDecl: ScopedPerDecl | undefined,
+): EvidenceMap {
+  const unestablished = test.asserts.unestablished;
+  const unestablishedCount = unestablished?.count ?? 0;
+  const unestablishedReasons = (unestablished?.categories ?? []).map(unestablishedReason);
+  const evidence: EvidenceMap = {
+    [EVIDENCE_ASSERTION_COUNT]: buildAssertionCountRecord(
+      test,
+      collectUnclassifiedReasons(test),
+      unestablishedCount,
+      unestablishedReasons,
+    ),
+    mutation_score: mutationScoreRecord(),
   };
-  if (perDecl?.mode === 'scoped') {
-    evidence.line_coverage = makeEvidenceRecord({
-      type: 'line_coverage',
-      value: perDecl.value,
-      availability: Availability.KNOWN,
-      provenance: Provenance.EXTERNAL,
-      source: ANALYZER_ID,
-      collector_version: COLLECTOR_VERSION,
-      scope: ANALYSIS_SCOPE,
-      coverage: coverageBlock(CollectionStatus.COMPLETE),
-      location: { file: filePath, line: test.line },
-      provider: perDecl.report.provider,
-      provider_version: perDecl.report.providerVersion,
-      source_revision: perDecl.report.sourceRevision ?? 'unknown',
-      reason: `coverage evidence from a run scoped to ${perDecl.testFile}`,
-    });
-  } else if (covered !== undefined) {
-    evidence.line_coverage = makeEvidenceRecord({
-      type: 'line_coverage',
-      value: intersectLines(toLineSet(covered.lines), test.line, test.end),
-      availability: Availability.KNOWN,
-      provenance: Provenance.EXTERNAL,
-      source: ANALYZER_ID,
-      collector_version: COLLECTOR_VERSION,
-      scope: ANALYSIS_SCOPE,
-      coverage: coverageBlock(CollectionStatus.COMPLETE),
-      location: { file: filePath, line: test.line },
-      provider: covered.report.provider,
-      provider_version: covered.report.providerVersion,
-      source_revision: covered.report.sourceRevision ?? 'unknown',
-    });
+  if (unestablishedCount > 0) {
+    evidence[EVIDENCE_UNESTABLISHED_ASSERTION] = unestablishedSignalRecord(
+      test,
+      unestablishedCount,
+      unestablishedReasons,
+    );
   }
+  assignIfDefined(evidence, 'line_coverage', lineCoverageRecord(filePath, test, covered, perDecl));
+  const runProof = runExecutionProofRecord(filePath, test, perDecl);
+  assignIfDefined(evidence, 'execution_proof', runProof);
+  assignIfDefined(evidence, 'execution_proof', directStaticProofRecord(filePath, test, runProof));
   return evidence;
 }
 
@@ -1604,6 +2358,12 @@ interface PythonScopedCoverage {
   value: 0 | 1;
   testFile: string;
   report: ParsedPythonCoverage;
+  /**
+   * ADR-048 (plan D task 7) — the scoped run's revision freshness. `true` when
+   * the report revision matches the analysed revision (a KNOWN execution proof);
+   * `false` carries an UNKNOWN proof that establishes nothing (ADR-048 §4).
+   */
+  fresh: boolean;
 }
 
 function applyCoverageReport(
@@ -1649,10 +2409,22 @@ function applyCoverageReport(
             value: (count >= 1 ? 1 : 0) as 0 | 1,
             testFile: basename(filePath),
             report: parsed,
+            fresh: true,
           },
         };
       }
-      return {};
+      // ADR-048 (task 7): a stale scoped run still yields a per-declaration proof
+      // ATTEMPT so CT-INT-003 can report INDETERMINATE rather than a legacy FAIL;
+      // the proof carries availability UNKNOWN and no value (ADR-048 §4).
+      return {
+        perDeclScoped: {
+          mode: 'scoped',
+          value: (count >= 1 ? 1 : 0) as 0 | 1,
+          testFile: basename(filePath),
+          report: parsed,
+          fresh: false,
+        },
+      };
     } catch (error) {
       const msg = (error as Error).message;
       const missing = msg.includes(`no entry for ${mappedTo}`);

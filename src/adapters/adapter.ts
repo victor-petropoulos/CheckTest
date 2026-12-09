@@ -114,6 +114,15 @@ export interface AdapterOptions {
   /** Raw "from=to" strings, already validated by CLI parseArgs. */
   readonly coverageMap?: string[];
   readonly perTestRun?: boolean;
+
+  /**
+   * The revision the analysis run is attributed to, for adapter-owned coverage
+   * freshness (python collector: `pythonCoverageFreshness`). Adapters that do
+   * not consume it ignore this field. Declared as part of the shared contract so
+   * the CLI can thread it without a cast (Phase 9 task 1.5 left it a
+   * python-local intersection; plan-D task 7 follow-up hoists it here).
+   */
+  readonly analyzedRevision?: string;
 }
 
 /**

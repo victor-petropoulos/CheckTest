@@ -623,6 +623,89 @@ function attributedPerDeclarationRecord(
 }
 
 /**
+ * Plan D.1 (K6) — precedence: an admissible EXTERNAL run proof wins; a stale or
+ * unattested EXTERNAL proof is treated as absent for the DIRECT fallback, so the
+ * collector's `direct-static-size` proof survives and the stale reason is
+ * recorded on it. Two-tier static proofs never override an admissible run proof.
+ */
+function preferredExecutionProof(existing: EvidenceRecord | undefined, derived: EvidenceRecord): EvidenceRecord {
+  if (derived.availability !== Availability.KNOWN && existing?.provenance === Provenance.DIRECT) {
+    const note = derived.reason ?? 'unattested run proof';
+    return {
+      ...existing,
+      reason: `${existing.reason ?? 'static execution proof'} (stale external execution proof ignored: ${note})`,
+    };
+  }
+  return derived;
+}
+
+/**
+ * ADR-048 (plan D task 7) — the `execution_proof` adjudication input, derived
+ * from the same per-declaration coverage attribution as ADR-045 Tier-1. A
+ * Tier-1 attestation (per-test-run + self-coverage + single declaration +
+ * revision match, gated at applyCoverageReport) yields a KNOWN proof carrying the
+ * covered-line count and the covered lines; Tier 2/3 yield an UNKNOWN proof that
+ * carries NO numeric value (ADR-048 §4) and cannot establish anything. The
+ * record is EXTERNAL (run-derived) and present-only; it is consumed solely by
+ * CT-INT-003.local_decision (ADR-048 §6).
+ */
+function executionProofRecord(
+  targetRecord: EvidenceRecord,
+  parsed: CoverageReportResult,
+  testFile: string,
+  declLine: number,
+  tier: 1 | 2 | 3,
+  mappingReason: string | undefined,
+): EvidenceRecord {
+  const provider = targetRecord.provider ?? parsed.provider;
+  const version = targetRecord.provider_version ?? parsed.provider_version;
+  const revision = targetRecord.source_revision ?? parsed.source_revision;
+  if (tier === 1) {
+    const covered = toCoveredLineNumbers(targetRecord.value);
+    const lines = covered === null ? [] : [...covered].filter((line) => line >= declLine).sort((a, b) => a - b);
+    const record = makeEvidenceRecord({
+      type: 'execution_proof',
+      value: lines.length,
+      availability: Availability.KNOWN,
+      provenance: Provenance.EXTERNAL,
+      source: provider,
+      collector_version: version,
+      scope: EVIDENCE_SCOPE_TEST_BODY,
+      coverage: coverageBlock(targetRecord.coverage.status),
+      provider,
+      provider_version: version,
+      source_revision: revision,
+      covered_assertion_lines: lines,
+      source_tier: 'tier1',
+      location: { file: testFile, line: declLine },
+      reason: `execution proof covers declaration at line ${declLine} (${mappingReason ?? 'mapped'}; revision ${revision} matches; per-test-run attested; single-declaration span)`,
+    });
+    record.per_test_run = true;
+    return record;
+  }
+  const cause =
+    tier === 2
+      ? `stale/unattested execution proof: run-scoped file-level coverage, not per-test-causal (revision ${revision})`
+      : (targetRecord.reason ?? 'per-declaration execution proof unavailable');
+  return makeEvidenceRecord({
+    type: 'execution_proof',
+    value: undefined,
+    availability: Availability.UNKNOWN,
+    provenance: Provenance.EXTERNAL,
+    source: provider,
+    collector_version: version,
+    scope: EVIDENCE_SCOPE_TEST_BODY,
+    coverage: coverageBlock(targetRecord.coverage.status),
+    provider,
+    provider_version: version,
+    source_revision: revision,
+    source_tier: tier === 2 ? 'tier2' : 'tier3',
+    location: { file: testFile, line: declLine },
+    reason: cause,
+  });
+}
+
+/**
  * CT-COV-001 per-test-run mode (design §2). A numeric per-declaration record
  * standing for the file-level claim "the mapped production file was exercised in
  * the run of this test file". Declaration lines are never instrumented (design
@@ -787,6 +870,10 @@ export function applyCoverageReport(
         (opts?.analyzedRevision === mappedTargetRecord.source_revision ||
           opts?.analyzed_revision === mappedTargetRecord.source_revision);
       let lineCoverage: EvidenceRecord | undefined;
+      // ADR-048 (task 7): the execution-proof adjudication input is derived
+      // alongside the per-declaration coverage record, ONLY in per-declaration
+      // mode, so other paths keep byte-identical output.
+      let executionProof: EvidenceRecord | undefined;
       if (opts?.per_declaration_coverage !== true) {
         lineCoverage =
           perDeclNumericSource !== undefined
@@ -796,6 +883,14 @@ export function applyCoverageReport(
               : undefined;
       } else if (tier1 && mappedTargetRecord !== undefined) {
         lineCoverage = attributedPerDeclarationRecord(
+          mappedTargetRecord,
+          parsed,
+          analysis.subject.file,
+          testScope.test.line,
+          1,
+          mappingReason,
+        );
+        executionProof = executionProofRecord(
           mappedTargetRecord,
           parsed,
           analysis.subject.file,
@@ -818,8 +913,24 @@ export function applyCoverageReport(
             2,
             mappingReason,
           );
+          executionProof = executionProofRecord(
+            mappedTargetRecord,
+            parsed,
+            analysis.subject.file,
+            testScope.test.line,
+            2,
+            mappingReason,
+          );
         } else {
           lineCoverage = attributedPerDeclarationRecord(
+            mappedTargetRecord ?? fileRecord,
+            parsed,
+            analysis.subject.file,
+            testScope.test.line,
+            3,
+            mappingReason,
+          );
+          executionProof = executionProofRecord(
             mappedTargetRecord ?? fileRecord,
             parsed,
             analysis.subject.file,
@@ -831,10 +942,19 @@ export function applyCoverageReport(
       } else {
         lineCoverage = undefined;
       }
+      const nextEvidence =
+        lineCoverage === undefined && executionProof === undefined
+          ? testScope.evidence
+          : {
+              ...testScope.evidence,
+              ...(lineCoverage === undefined ? {} : { line_coverage: lineCoverage }),
+              ...(executionProof === undefined
+                ? {}
+                : { execution_proof: preferredExecutionProof(testScope.evidence.execution_proof, executionProof) }),
+            };
       return {
         ...testScope,
-        evidence:
-          lineCoverage === undefined ? testScope.evidence : { ...testScope.evidence, line_coverage: lineCoverage },
+        evidence: nextEvidence,
       };
     });
   }

@@ -18,6 +18,12 @@ export interface ConfigRuleOverride {
   enabled?: boolean;
   thresholds?: ConfigThresholds;
   severity?: 'error' | 'warning' | 'info';
+  /**
+   * ADR-048 §8 / council Q4 — execution-proof adjudication kill-switch
+   * (default ON). `false` ignores any `execution_proof` evidence and restores the
+   * rule's legacy verdicts; see RuleMetadata.execution_proof.
+   */
+  execution_proof?: boolean;
 }
 
 export interface CheckTestConfig {
@@ -27,7 +33,7 @@ export interface CheckTestConfig {
   sourceRevision?: string;
 }
 
-const RULE_OVERRIDE_KEYS = ['enabled', 'thresholds', 'severity'] as const;
+const RULE_OVERRIDE_KEYS = ['enabled', 'thresholds', 'severity', 'execution_proof'] as const;
 const THRESHOLD_KEYS = ['passAtLeast', 'failAtMost'] as const;
 const VALID_SEVERITIES = ['error', 'warning', 'info'] as const;
 
@@ -128,6 +134,9 @@ function parseRuleOverride(
   if (rawOverride.severity !== undefined) {
     override.severity = parseSeverity(ruleId, rawOverride.severity);
   }
+  if (rawOverride.execution_proof !== undefined) {
+    override.execution_proof = parseExecutionProof(ruleId, rawOverride.execution_proof);
+  }
   return override;
 }
 
@@ -142,6 +151,14 @@ function validateOverrideKeys(ruleId: string, rawOverride: Record<string, unknow
 function parseEnabled(ruleId: string, value: unknown): boolean {
   if (typeof value !== 'boolean') {
     throw new UsageError(`invalid --config: 'enabled' for '${ruleId}' must be a boolean`);
+  }
+  return value;
+}
+
+/** ADR-048 §8 — the execution-proof adjudication kill-switch (default ON). */
+function parseExecutionProof(ruleId: string, value: unknown): boolean {
+  if (typeof value !== 'boolean') {
+    throw new UsageError(`invalid --config: 'execution_proof' for '${ruleId}' must be a boolean`);
   }
   return value;
 }
@@ -209,45 +226,88 @@ export function loadConfig(
   return parseConfig(raw, knownRuleIds, localDecisionRuleIds, thresholdsInertRuleIds);
 }
 
+/** Reject a non-boolean optional override field. */
+function assertOptionalBooleanOverride(ruleId: string, name: string, value: unknown): void {
+  if (value !== undefined && typeof value !== 'boolean') {
+    throw new UsageError(`invalid config overrides for '${ruleId}': ${name} must be a boolean`);
+  }
+}
+
+/** Reject an optional severity override outside error|warning|info. */
+function assertOptionalSeverityOverride(ruleId: string, value: unknown): void {
+  if (value !== undefined && !VALID_SEVERITIES.includes(value as any)) {
+    throw new UsageError(`invalid config overrides for '${ruleId}': severity must be error|warning|info`);
+  }
+}
+
+/** Reject an override threshold key the rule contract does not declare. */
+function assertOverrideThresholdKeys(ruleId: string, thresholds: ConfigThresholds): void {
+  for (const k of Object.keys(thresholds)) {
+    if (!THRESHOLD_KEYS.includes(k as (typeof THRESHOLD_KEYS)[number])) {
+      throw new UsageError(`invalid config overrides for '${ruleId}': unknown threshold '${k}'`);
+    }
+  }
+}
+
+/** Resolve the passAtLeast override, validating finiteness when present. */
+function resolvePassAtLeastOverride(rule: RuleMetadata, thresholds: ConfigThresholds): number {
+  const value = thresholds.passAtLeast;
+  if (value === undefined) {
+    return rule.evaluation.pass_at_least;
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new UsageError(`invalid config overrides for '${rule.id}': passAtLeast must be finite`);
+  }
+  return value;
+}
+
+/** Resolve the failAtMost override, validating finiteness when present. */
+function resolveFailAtMostOverride(rule: RuleMetadata, thresholds: ConfigThresholds): number {
+  const value = thresholds.failAtMost;
+  if (value === undefined) {
+    return rule.evaluation.fail_at_most;
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new UsageError(`invalid config overrides for '${rule.id}': failAtMost must be finite`);
+  }
+  return value;
+}
+
+/** Enforce the strict pass > fail ordering after overrides resolve. */
+function assertPassAboveFail(ruleId: string, pass: number, fail: number): void {
+  if (!(pass > fail)) {
+    throw new UsageError(
+      `invalid config overrides for '${ruleId}': passAtLeast (${pass}) must be greater than failAtMost (${fail})`,
+    );
+  }
+}
+
+/** The override severity when declared, else the rule's own severity. */
+function resolveSeverityOverride(rule: RuleMetadata, overrides: ConfigRuleOverride): RuleMetadata['severity'] {
+  return overrides.severity === undefined ? rule.severity : overrides.severity;
+}
+
+/** The execution_proof patch to spread onto the rule when the override declares it. */
+function executionProofOverride(overrides: ConfigRuleOverride): Partial<RuleMetadata> {
+  return overrides.execution_proof !== undefined ? { execution_proof: overrides.execution_proof } : {};
+}
+
 export function applyConfigToRule(rule: RuleMetadata, overrides?: ConfigRuleOverride): RuleMetadata {
   if (overrides === undefined) {
     return { ...rule, evaluation: { ...rule.evaluation } };
   }
-  if (overrides.enabled !== undefined && typeof overrides.enabled !== 'boolean') {
-    throw new UsageError(`invalid config overrides for '${rule.id}': enabled must be a boolean`);
-  }
-  if (overrides.severity !== undefined && !VALID_SEVERITIES.includes(overrides.severity as any)) {
-    throw new UsageError(`invalid config overrides for '${rule.id}': severity must be error|warning|info`);
-  }
+  assertOptionalBooleanOverride(rule.id, 'enabled', overrides.enabled);
+  assertOptionalSeverityOverride(rule.id, overrides.severity);
+  assertOptionalBooleanOverride(rule.id, 'execution_proof', overrides.execution_proof);
   const thresholds = overrides.thresholds ?? {};
-  for (const k of Object.keys(thresholds)) {
-    if (!THRESHOLD_KEYS.includes(k as (typeof THRESHOLD_KEYS)[number])) {
-      throw new UsageError(`invalid config overrides for '${rule.id}': unknown threshold '${k}'`);
-    }
-  }
-  let pass = rule.evaluation.pass_at_least;
-  let fail = rule.evaluation.fail_at_most;
-  if (thresholds.passAtLeast !== undefined) {
-    if (typeof thresholds.passAtLeast !== 'number' || !Number.isFinite(thresholds.passAtLeast)) {
-      throw new UsageError(`invalid config overrides for '${rule.id}': passAtLeast must be finite`);
-    }
-    pass = thresholds.passAtLeast;
-  }
-  if (thresholds.failAtMost !== undefined) {
-    if (typeof thresholds.failAtMost !== 'number' || !Number.isFinite(thresholds.failAtMost)) {
-      throw new UsageError(`invalid config overrides for '${rule.id}': failAtMost must be finite`);
-    }
-    fail = thresholds.failAtMost;
-  }
-  if (!(pass > fail)) {
-    throw new UsageError(
-      `invalid config overrides for '${rule.id}': passAtLeast (${pass}) must be greater than failAtMost (${fail})`,
-    );
-  }
-  const nextSeverity = overrides.severity === undefined ? rule.severity : overrides.severity;
+  assertOverrideThresholdKeys(rule.id, thresholds);
+  const pass = resolvePassAtLeastOverride(rule, thresholds);
+  const fail = resolveFailAtMostOverride(rule, thresholds);
+  assertPassAboveFail(rule.id, pass, fail);
   return {
     ...rule,
     evaluation: { ...rule.evaluation, pass_at_least: pass, fail_at_most: fail },
-    severity: nextSeverity,
+    severity: resolveSeverityOverride(rule, overrides),
+    ...executionProofOverride(overrides),
   };
 }

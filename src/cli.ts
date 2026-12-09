@@ -1255,20 +1255,30 @@ function assertMutationReportSize(path: string): void {
  * dispatcher; this helper only moves that existing block off runAnalysis's
  * complexity count. Return value is the rewritten envelope.
  */
+/**
+ * Git HEAD for report freshness (WP1.3), falling back to 'unknown' outside a
+ * repo. Extracted so the adapter collect call (collectAnalysisWithEvidence) and
+ * the report-backed providers (applyEvidenceProviders) resolve the analyzed
+ * revision identically.
+ */
+function detectAnalyzedRevision(): string {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
 function applyEvidenceProviders(options: Options, analysis: AnalysisOutput, adapterId: string): AnalysisOutput {
   // Git HEAD auto-detect for report freshness (WP1.3): when a report is
   // supplied, obtain the analyzed revision from git HEAD (falling back to
   // 'unknown' outside a repo) and pass it to the providers as analyzed_revision.
   let analyzedRevision: string | undefined;
   if (options.coverageReport !== undefined || options.mutationReport !== undefined) {
-    try {
-      analyzedRevision = execFileSync('git', ['rev-parse', 'HEAD'], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim();
-    } catch {
-      analyzedRevision = 'unknown';
-    }
+    analyzedRevision = detectAnalyzedRevision();
   }
   if (options.coverageReport !== undefined || (options.coverageMap !== undefined && options.coverageMap.length > 0)) {
     // Coverage report path is required for a mapping to resolve; if only a map is
@@ -1352,11 +1362,24 @@ function collectAnalysisWithEvidence(
   resolution: ReturnType<typeof resolveAdapter>,
   adapter: NonNullable<ReturnType<typeof defaultRegistry.get>>,
 ): { analysis: AnalysisOutput; warning?: string } {
+  // Adapter-owned coverage (python) establishes report freshness against the
+  // analyzed revision. Thread it so a stale/unknown report degrades to UNKNOWN
+  // instead of defaulting to a no-freshness-claim KNOWN (task-8 measured gap:
+  // CLI never threaded analyzedRevision, so a stale python proof was treated as
+  // fresh). Thread ONLY an explicitly supplied revision (--source-revision or
+  // the config key); never git-detect a default: a revision-less report keeps
+  // the adapter's legacy no-freshness-claim KNOWN path (D-20261112-6,
+  // collector.ts pythonCoverageFreshness undefined→KNOWN). Git-HEAD detection
+  // remains only on the TS provider path (applyEvidenceProviders). Absent a
+  // coverage report the option stays unset (inert).
+  const analyzedRevision =
+    options.coverageReport !== undefined ? (options.sourceRevision ?? options.config?.sourceRevision) : undefined;
   let analysis = adapter.collectAnalysis(options.test, {
     declaredType: options.type,
     ...(options.coverageReport !== undefined ? { coverageReport: options.coverageReport } : {}),
     ...(options.coverageMap !== undefined ? { coverageMap: options.coverageMap } : {}),
     ...(options.perTestRun !== undefined ? { perTestRun: options.perTestRun } : {}),
+    ...(analyzedRevision !== undefined ? { analyzedRevision } : {}),
   });
   // Computed before the providers below rewrite the envelope, so the warning
   // reads the collector's own parse-diagnostics reason verbatim.

@@ -22,9 +22,151 @@
  */
 
 import { TestType } from '../core/analysis';
-import { Availability, CollectionStatus } from '../core/evidence';
+import { Availability, CollectionStatus, EvidenceRecord, Provenance } from '../core/evidence';
 import { RuleResult } from '../core/result';
-import { RuleMetadata, RuleStatus } from '../core/rule';
+import { RuleLocalDecision, RuleMetadata, RuleStatus } from '../core/rule';
+
+/**
+ * ADR-048 (plan D task 7) — the D1 loop-candidate supply marker.
+ *
+ * The TypeScript (`src/adapters/typescript/collector.ts`) and Python
+ * (`src/adapters/python/support.ts`) recognisers emit this substring — verbatim
+ * and identically in both languages — as the unestablished reason for a loop
+ * whose iterable has a static non-empty proof and whose in-loop expect was
+ * recognised. Its presence is the "in-loop expect recognised" half of the Q3
+ * require-both rule (`establishment = valid proof AND in-loop expect recognised`).
+ * Core consumes it as a language-agnostic contract substring, so no per-language
+ * code lives in the consumer (ADR-048 §6).
+ */
+const LOOP_CANDIDATE_MARKER = 'candidate supplied for execution-proof adjudication';
+
+/** The unestablished signal's count and reasons (absent-safe). */
+function readUnestablishedSignal(record: EvidenceRecord): { count: number; reasons: string[] } {
+  const unestablished = record.unestablished_assertions;
+  return { count: unestablished?.count ?? 0, reasons: unestablished?.reasons ?? [] };
+}
+
+/** A negative verdict still needs decidable evidence: KNOWN + finite integer count >= 0. */
+function isDecidableSignal(record: EvidenceRecord, count: number): boolean {
+  return record.availability === Availability.KNOWN && Number.isInteger(count) && count >= 0;
+}
+
+/** Q3 require-both: every reason is a D1 loop-candidate reason. */
+function allReasonsAreLoopCandidates(reasons: readonly string[]): boolean {
+  return reasons.length > 0 && reasons.every((r) => r.includes(LOOP_CANDIDATE_MARKER));
+}
+
+/** ADR-048 §4 admissibility: KNOWN, EXTERNAL provenance, per-test-run attested. */
+function isExternalRunProof(proof: EvidenceRecord): boolean {
+  return (
+    proof.availability === Availability.KNOWN && proof.provenance === Provenance.EXTERNAL && proof.per_test_run === true
+  );
+}
+
+/**
+ * Plan D.1 (K1) — DIRECT-tier static-size proof: KNOWN, DIRECT provenance, and
+ * the `direct-static-size` source tier emitted by the collectors' identifier/
+ * member size recognizers. The sibling in-loop expect is enforced separately by
+ * the require-both gate, for both tiers.
+ */
+function isDirectStaticProof(proof: EvidenceRecord): boolean {
+  return (
+    proof.availability === Availability.KNOWN &&
+    proof.provenance === Provenance.DIRECT &&
+    proof.source_tier === 'direct-static-size'
+  );
+}
+
+/** Admissible proof: an EXTERNAL per-test-run proof OR a DIRECT static-size proof. */
+function isAdmissibleProof(proof: EvidenceRecord): boolean {
+  return isExternalRunProof(proof) || isDirectStaticProof(proof);
+}
+
+function countZeroVerdict(record: EvidenceRecord, count: number): RuleLocalDecision {
+  return {
+    result: RuleResult.PASS,
+    reason: `${CT_INT_003.id}: unestablished_assertions=${count}`,
+    location: record.location,
+  };
+}
+
+function undecidableSignalVerdict(record: EvidenceRecord, count: number): RuleLocalDecision {
+  return {
+    result: RuleResult.INDETERMINATE,
+    reason: `${CT_INT_003.id}: unestablished_assertions=${count} but availability is ${record.availability} — an undecidable signal cannot prove this verdict`,
+    location: record.location,
+  };
+}
+
+function proofNotAdmissibleVerdict(proof: EvidenceRecord, record: EvidenceRecord): RuleLocalDecision {
+  const why = proof.reason !== undefined ? ` — ${proof.reason}` : '';
+  return {
+    result: RuleResult.INDETERMINATE,
+    reason: `${CT_INT_003.id}: execution_proof present but not admissible (availability ${proof.availability}, provenance ${proof.provenance})${why}`,
+    location: record.location,
+  };
+}
+
+function executionProofPassVerdict(proof: EvidenceRecord, count: number, record: EvidenceRecord): RuleLocalDecision {
+  const rev = proof.source_revision !== undefined ? `, revision ${proof.source_revision}` : '';
+  return {
+    result: RuleResult.PASS,
+    reason: `${CT_INT_003.id}: ${count} unestablished assertion(s) established by execution_proof (provenance ${proof.provenance}, source ${proof.source}${rev})`,
+    location: record.location,
+  };
+}
+
+function legacyFailVerdict(record: EvidenceRecord, count: number, reasons: readonly string[]): RuleLocalDecision {
+  // The field is additive and optional: a caller can hand-build a record whose
+  // count is positive without the reasons list. FAIL still stands on the
+  // count; the reason names that the collector supplied no detail.
+  const detail = reasons.length > 0 ? reasons.join('; ') : 'no collector reason recorded';
+  return {
+    result: RuleResult.FAIL,
+    reason: `${CT_INT_003.id}: unestablished_assertions=${count}: ${detail}`,
+    location: record.location,
+  };
+}
+
+/** The active execution proof, or undefined when the per-rule kill-switch is OFF (default ON). */
+function activeExecutionProof(context: {
+  rule?: RuleMetadata;
+  evidence?: Record<string, EvidenceRecord>;
+}): EvidenceRecord | undefined {
+  return context.rule?.execution_proof === false ? undefined : context.evidence?.execution_proof;
+}
+
+/**
+ * K6 precedence + Q3 require-both: an admissible proof with every unestablished
+ * reason a D1 loop candidate establishes the assertions; an inadmissible proof
+ * yields INDETERMINATE; anything else returns null (fall through to legacy).
+ */
+function proofVerdict(
+  proof: EvidenceRecord,
+  reasons: readonly string[],
+  count: number,
+  record: EvidenceRecord,
+): RuleLocalDecision | null {
+  if (!isAdmissibleProof(proof)) {
+    return proofNotAdmissibleVerdict(proof, record);
+  }
+  return allReasonsAreLoopCandidates(reasons) ? executionProofPassVerdict(proof, count, record) : null;
+}
+
+/** The engine context doubles as the metric record; prefer the explicit record. */
+function scopeRecord(context: EvidenceRecord & { record?: EvidenceRecord }): EvidenceRecord {
+  return context.record ?? context;
+}
+
+/** Run proof verdict when a proof exists, else null (fall through to legacy). */
+function proofDecision(
+  proof: EvidenceRecord | undefined,
+  reasons: readonly string[],
+  count: number,
+  record: EvidenceRecord,
+): RuleLocalDecision | null {
+  return proof === undefined ? null : proofVerdict(proof, reasons, count, record);
+}
 
 export const CT_INT_003: RuleMetadata = {
   id: 'CT-INT-003',
@@ -50,17 +192,13 @@ export const CT_INT_003: RuleMetadata = {
   status: RuleStatus.ACTIVE,
   version: '1.0',
   local_decision: (context) => {
-    const record = context.record ?? context;
-    const unestablished = record.unestablished_assertions;
-    const count = unestablished?.count ?? 0;
-    const reasons = unestablished?.reasons ?? [];
+    const record = scopeRecord(context);
+    const signal = readUnestablishedSignal(record);
+    const count = signal.count;
+    const reasons = signal.reasons;
 
     if (count === 0) {
-      return {
-        result: RuleResult.PASS,
-        reason: `${CT_INT_003.id}: unestablished_assertions=${count}`,
-        location: record.location,
-      };
+      return countZeroVerdict(record, count);
     }
 
     // A negative verdict still needs decidable evidence. The signal record's
@@ -68,23 +206,16 @@ export const CT_INT_003: RuleMetadata = {
     // the guard checks availability KNOWN + a finite integer count >= 0 instead
     // of the assertion_count coverage rank. The hook is public and can be
     // invoked directly on a record, so it repeats the guard here.
-    if (!(record.availability === Availability.KNOWN && Number.isInteger(count) && count >= 0)) {
-      return {
-        result: RuleResult.INDETERMINATE,
-        reason: `${CT_INT_003.id}: unestablished_assertions=${count} but availability is ${record.availability} — an undecidable signal cannot prove this verdict`,
-        location: record.location,
-      };
+    if (!isDecidableSignal(record, count)) {
+      return undecidableSignalVerdict(record, count);
     }
 
-    // The field is additive and optional: a caller can hand-build a record whose
-    // count is positive without the reasons list. FAIL still stands on the
-    // count; the reason names that the collector supplied no detail.
-    const detail = reasons.length > 0 ? reasons.join('; ') : 'no collector reason recorded';
-    return {
-      result: RuleResult.FAIL,
-      reason: `${CT_INT_003.id}: unestablished_assertions=${count}: ${detail}`,
-      location: record.location,
-    };
+    // ADR-048 (plan D task 7) / Plan D.1 K6: central execution-proof
+    // adjudication, EXTERNAL run proof or DIRECT static-size proof, both gated
+    // by the require-both marker rule in `proofVerdict`.
+    return (
+      proofDecision(activeExecutionProof(context), reasons, count, record) ?? legacyFailVerdict(record, count, reasons)
+    );
   },
   rationale:
     'A recognized assertion inside a callback, nested block, or after an unconditional halt is not proven to execute by the static test-body shape, so its verification is unestablished (SPEC:490-525; collector.ts:85-89).',

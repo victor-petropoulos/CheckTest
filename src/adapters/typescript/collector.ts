@@ -93,6 +93,15 @@ const REASON_AFTER_HALT =
 const REASON_CALLBACK = 'assertion is inside a callback; callback execution cannot be established statically';
 const REASON_NESTED_BLOCK =
   'assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically';
+/**
+ * Plan D (task 5) — D1 loop-candidate supply. A loop-nested assertion whose
+ * loop has a statically non-empty iterable (or a literal bound) and an in-loop
+ * recognized expect is NOT established here — only SUPPLIED as a candidate for
+ * the central execution-proof layer (task 7, ADR-048). Q1 hybrid hard ordering:
+ * the D1 recognizer never sets `established` or a verdict on its own.
+ */
+const REASON_LOOP_CANDIDATE =
+  'assertion is inside a loop with a statically non-empty iterable; execution cannot be established without run proof (candidate supplied for execution-proof adjudication)';
 
 /**
  * P1.3 — reported when the framework was DERIVED from bare-global identifiers
@@ -119,6 +128,34 @@ interface AssertionFinding {
   /** Short source rendering, used in reasons. */
   syntax: string;
   line: number;
+  /**
+   * Plan D (task 5) — D1 loop-candidate supply. Set only on a recognized
+   * assertion whose enclosing loop has a static non-empty proof AND an in-loop
+   * recognized expect. Never flips `established`: candidate-only per Q1; the
+   * central execution-proof layer (task 7) adjudicates.
+   */
+  proofCandidate?: LoopProofCandidate;
+}
+
+/** One D1 loop-candidate proof (task 5). */
+interface LoopProofCandidate {
+  /** Loop form: `for-of` | `for-in` | `for` | `while`. */
+  loopForm: string;
+  /** Static non-empty proof, e.g. `non-empty array literal (3 elements)`. */
+  proof: string;
+  /**
+   * Plan D.1 (K1/K2/K3) — DIRECT-tier static size proof fields. Present only
+   * when the loop iterates an identifier/member expression proven non-empty by
+   * a strict size assertion (K3 forms) placed straight-line before the loop in
+   * the same block with no intervening write/alias/mutating call on the binding
+   * (K2). Absent for the literal-bound proof path above.
+   */
+  bindingKey?: string;
+  sizeLiteral?: string;
+  nonZero?: boolean;
+  sizeLine?: number;
+  /** Lines of the recognized in-loop expect(s), filled after the loop body scan. */
+  expectLines?: number[];
 }
 
 /** Findings owned by EXACTLY one declaration site (plan task 1 — never summed across declarations). */
@@ -496,6 +533,16 @@ function testScopeResult(filePath: string, declaredType: TestType, entry: Declar
     };
   }
 
+  // Plan D.1 (K1) — DIRECT-tier static size proof candidates on this
+  // declaration. The collector supplies the adjudication input only; it never
+  // sets `established` or a verdict (Q1/ADR-048 §6).
+  const directCandidates = findings
+    .map((finding) => finding.proofCandidate)
+    .filter(
+      (candidate): candidate is LoopProofCandidate =>
+        candidate !== undefined && candidate.bindingKey !== undefined && (candidate.expectLines?.length ?? 0) > 0,
+    );
+
   // ADR-035 amendment 2026-11-18 — gap-vocabulary sibling signal record.
   // Emitted when the declaration has at least one recognized assertion (count
   // may be 0), so clean scopes reach PASS; absent when nothing is recognized
@@ -515,6 +562,32 @@ function testScopeResult(filePath: string, declaredType: TestType, entry: Declar
       coverage: coverage(coverageStatus),
       unestablished_assertions: { count: unestablishedCount, reasons: unestablishedReasons },
       evidenceStrength: EvidenceStrength.SYNTAX_OBSERVED,
+    });
+  }
+  // Plan D.1 (K1/K6) — DIRECT-tier `execution_proof` record for static size
+  // proofs. CT-INT-003 admits it only when provenance DIRECT +
+  // source_tier 'direct-static-size' + the in-loop expect marker (require-both).
+  if (directCandidates.length > 0) {
+    const lines = [...new Set(directCandidates.flatMap((candidate) => candidate.expectLines ?? []))].sort(
+      (a, b) => a - b,
+    );
+    scopeEvidence.execution_proof = makeEvidenceRecord({
+      type: 'execution_proof',
+      value: lines.length,
+      availability: Availability.KNOWN,
+      provenance: Provenance.DIRECT,
+      source: ANALYZER_ID,
+      collector_version: COLLECTOR_VERSION,
+      scope: ANALYSIS_SCOPE,
+      coverage: coverage(coverageStatus),
+      covered_assertion_lines: lines,
+      source_tier: 'direct-static-size',
+      location: { file: filePath, line: directCandidates[0].sizeLine ?? site.line },
+      reason: `static size proof: ${directCandidates
+        .map(
+          (candidate) => `${candidate.bindingKey} non-empty (${candidate.sizeLiteral} at line ${candidate.sizeLine})`,
+        )
+        .join('; ')} — in-loop expect(s) at line(s) ${lines.join(', ')}`,
     });
   }
   const reason = gapped ? declarationGapReason(site) : coverageReason(unclassified, recognized, nonePresent, [site]);
@@ -669,19 +742,19 @@ function scanTestBody(
       }
     });
     body.statements.forEach((statement, index) => {
-      visit(statement, declarationReason ?? (index > haltAt ? REASON_AFTER_HALT : undefined));
+      visit(statement, declarationReason ?? (index > haltAt ? REASON_AFTER_HALT : undefined), undefined);
     });
     return;
   }
   // Concise arrow body: () => expect(x).toBe(1)
-  visit(body, declarationReason);
+  visit(body, declarationReason, undefined);
 
   /**
    * Carries the reason (if any) that everything below fails the definition
    * above. The OUTERMOST reason wins — a `return` above a callback is a
    * stronger statement about the assertion than the callback itself.
    */
-  function visit(node: ts.Node, reason: string | undefined): void {
+  function visit(node: ts.Node, reason: string | undefined, candidate: LoopProofCandidate | undefined): void {
     // Rule 6 — declaration boundary: a finding belongs to AT MOST one
     // declaration. An `it` nested in a test body has its OWN site and its own
     // record, so scanning it here would count its assertions for the outer
@@ -691,22 +764,77 @@ function scanTestBody(
     }
     const finding = describeAssertion(sourceFile, node, reason);
     if (finding !== null) {
+      // Plan D (task 5) — candidate supply only, never `established` (Q1).
+      if (candidate !== undefined) {
+        finding.proofCandidate = candidate;
+      }
       out.push(finding);
       return; // never descend into an assertion chain
     }
-    if (ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node)) {
+    if (isFunctionNode(node)) {
       // Rule 4 — a function nested inside the test body is a callback.
-      ts.forEachChild(node, (child) => visit(child, reason ?? REASON_CALLBACK));
+      ts.forEachChild(node, (child) => visit(child, reason ?? REASON_CALLBACK, candidate));
+      return;
+    }
+    // Plan D (task 5) — D1 loop-candidate branch. Only at the OUTERMOST level
+    // (`reason === undefined`): a loop already inside a callback/nested block
+    // keeps that stronger reason. Candidate-only — never sets `established`.
+    if (reason === undefined && visitLoopCandidate(node, out, visit)) {
       return;
     }
     // Rules 3 — control flow may or may not run; `isBlock` catches the braced
     // bodies those constructs hang their statements on.
     if (isControlFlow(node)) {
-      ts.forEachChild(node, (child) => visit(child, reason ?? REASON_NESTED_BLOCK));
+      ts.forEachChild(node, (child) => visit(child, reason ?? REASON_NESTED_BLOCK, candidate));
       return;
     }
-    ts.forEachChild(node, (child) => visit(child, reason));
+    ts.forEachChild(node, (child) => visit(child, reason, candidate));
   }
+}
+
+/** Revert a tentative loop-candidate supply when the loop carried no recognised in-loop expect. */
+function revertLoopCandidate(added: AssertionFinding[]): void {
+  for (const finding of added) {
+    delete finding.proofCandidate;
+    if (finding.reason === REASON_LOOP_CANDIDATE) {
+      finding.reason = REASON_NESTED_BLOCK;
+    }
+  }
+}
+
+/**
+ * Plan D (task 5) — try the D1 loop-candidate branch at the outermost level.
+ * Returns true when the node is a loop with a valid static non-empty proof and
+ * was handled (whether or not an in-loop expect was recognised); false to fall
+ * through to the control-flow branch.
+ */
+function visitLoopCandidate(
+  node: ts.Node,
+  out: AssertionFinding[],
+  visitChild: (child: ts.Node, reason: string | undefined, candidate: LoopProofCandidate | undefined) => void,
+): boolean {
+  if (!isLoopStatement(node)) {
+    return false;
+  }
+  const loopCandidate = loopProofCandidate(node) ?? directSizeLoopCandidate(node);
+  if (loopCandidate === null) {
+    return false;
+  }
+  const before = out.length;
+  ts.forEachChild(node, (child) => visitChild(child, REASON_LOOP_CANDIDATE, loopCandidate));
+  const added = out.slice(before);
+  const recognizedInLoop = added.filter((addedFinding) => addedFinding.form !== null);
+  if (recognizedInLoop.length > 0) {
+    // Plan D.1 (K1) — the DIRECT proof record cites the in-loop expect lines.
+    if (loopCandidate.bindingKey !== undefined) {
+      loopCandidate.expectLines = [...new Set(recognizedInLoop.map((finding) => finding.line))].sort((a, b) => a - b);
+    }
+    return true; // recognized in-loop expect → candidate supplied
+  }
+  // No recognized in-loop expect: the loop is still just a nested block;
+  // the tentative candidate is dropped (never a falsified proof).
+  revertLoopCandidate(added);
+  return true;
 }
 
 /** Constructs whose body is conditional, looping or guarded — never straight-line. */
@@ -723,6 +851,524 @@ function isControlFlow(node: ts.Node): boolean {
     ts.isTryStatement(node) ||
     ts.isLabeledStatement(node)
   );
+}
+
+/** Plan D (task 5) — the loop forms D1 recognises (do-while is OUT of scope). */
+function isLoopStatement(node: ts.Node): boolean {
+  return ts.isForOfStatement(node) || ts.isForInStatement(node) || ts.isForStatement(node) || ts.isWhileStatement(node);
+}
+
+function loopBody(node: ts.Node): ts.Node | null {
+  if (ts.isForStatement(node) || ts.isForInStatement(node) || ts.isForOfStatement(node) || ts.isWhileStatement(node)) {
+    return node.statement;
+  }
+  return null;
+}
+
+function loopFormName(node: ts.Node): string {
+  if (ts.isForOfStatement(node)) return 'for-of';
+  if (ts.isForInStatement(node)) return 'for-in';
+  if (ts.isForStatement(node)) return 'for';
+  return 'while';
+}
+
+/**
+ * Plan D (task 5) — D1 loop-candidate analysis. Returns the static non-empty
+ * proof when the loop can be shown to run its body (non-empty literal
+ * collection, literal object, or a positive numeric literal bound) AND the body
+ * carries no control transfer and no nested callback; null otherwise
+ * (unknown/empty iterable, `while(true)`, conditional break/return, nested
+ * callback). Candidate-only per Q1 — never sets `established`.
+ */
+function loopProofCandidate(node: ts.Node): LoopProofCandidate | null {
+  const proof = nonEmptyLoopProof(node);
+  if (proof === null) {
+    return null;
+  }
+  const body = loopBody(node);
+  if (body === null || loopBodyHasDisqualifier(body)) {
+    return null;
+  }
+  return { loopForm: loopFormName(node), proof };
+}
+
+/** Non-empty object literal proof, or null when it is absent or empty. */
+function objectLiteralProof(object: ts.Expression): string | null {
+  if (!ts.isObjectLiteralExpression(object) || object.properties.length === 0) {
+    return null;
+  }
+  return `non-empty object literal (${object.properties.length} propert${object.properties.length === 1 ? 'y' : 'ies'})`;
+}
+
+/** Static non-empty proof for a loop, or null when the trip count is unknown. */
+function nonEmptyLoopProof(node: ts.Node): string | null {
+  if (ts.isForOfStatement(node)) {
+    return literalCollectionProof(node.expression);
+  }
+  if (ts.isForInStatement(node)) {
+    return objectLiteralProof(node.expression);
+  }
+  // index-`for` compares a counter to its bound; `while` tests the bound directly.
+  if (ts.isForStatement(node)) {
+    return numericBoundProof(node.condition);
+  }
+  if (ts.isWhileStatement(node)) {
+    return numericBoundProof(node.expression);
+  }
+  return null;
+}
+
+/** Set/Map/WeakSet/WeakMap/Array constructors whose array argument proves non-empty. */
+const COLLECTION_CONSTRUCTORS = ['Set', 'Map', 'WeakSet', 'WeakMap', 'Array'];
+
+/** `[1, 2, 3]` — a literal array with ≥ 1 element. */
+function arrayLiteralProof(expression: ts.Expression): string | null {
+  if (!ts.isArrayLiteralExpression(expression)) {
+    return null;
+  }
+  return expression.elements.length > 0 ? `non-empty array literal (${expression.elements.length} element(s))` : null;
+}
+
+/** The non-empty array literal passed as a constructor's first argument, or null. */
+function nonEmptyArrayArg(newExpression: ts.NewExpression): ts.ArrayLiteralExpression | null {
+  const arg = newExpression.arguments?.[0];
+  if (arg === undefined || !ts.isArrayLiteralExpression(arg) || arg.elements.length === 0) {
+    return null;
+  }
+  return arg;
+}
+
+/** `new Set([...])`, `new Map([...])`, ... — a known collection constructor with a non-empty array arg. */
+function collectionConstructorProof(expression: ts.Expression): string | null {
+  if (!ts.isNewExpression(expression)) {
+    return null;
+  }
+  const callee = expression.expression;
+  if (!ts.isIdentifier(callee) || !COLLECTION_CONSTRUCTORS.includes(callee.text)) {
+    return null;
+  }
+  const arg = nonEmptyArrayArg(expression);
+  if (arg === null) {
+    return null;
+  }
+  return `non-empty ${callee.text} literal (${arg.elements.length} element(s))`;
+}
+
+/** `[1, 2, 3]`, `new Set([...])`, `new Map([...])` — a literal with ≥ 1 element. */
+function literalCollectionProof(expression: ts.Expression): string | null {
+  return arrayLiteralProof(expression) ?? collectionConstructorProof(expression);
+}
+
+/** Direction of a comparison: 'less' bounds on the right, 'greater' on the left. */
+function comparisonDirection(kind: ts.SyntaxKind): 'less' | 'greater' | null {
+  if (kind === ts.SyntaxKind.LessThanToken || kind === ts.SyntaxKind.LessThanEqualsToken) {
+    return 'less';
+  }
+  if (kind === ts.SyntaxKind.GreaterThanToken || kind === ts.SyntaxKind.GreaterThanEqualsToken) {
+    return 'greater';
+  }
+  return null;
+}
+
+/** A positive numeric literal bound proof, or null. */
+function positiveNumericBound(bound: ts.Expression, direction: 'less' | 'greater'): string | null {
+  return ts.isNumericLiteral(bound) && Number(bound.text) > 0
+    ? `literal bound (${direction === 'less' ? '<' : '>'} ${bound.text})`
+    : null;
+}
+
+/** `i < N` / `N > i` with N a positive numeric literal. */
+function numericBoundProof(test: ts.Expression | undefined): string | null {
+  if (test === undefined || !ts.isBinaryExpression(test)) {
+    return null;
+  }
+  const direction = comparisonDirection(test.operatorToken.kind);
+  if (direction === null) {
+    return null;
+  }
+  // `i < N` (bound on the right) or `N > i` (bound on the left).
+  const bound = direction === 'less' ? test.right : test.left;
+  return positiveNumericBound(bound, direction);
+}
+
+/* ------------------------------------------------------------------ *
+ * Plan D.1 — DIRECT-tier static size recognizers (K1/K2/K3/K4)
+ * ------------------------------------------------------------------ */
+
+/** A recognized strict size assertion (K3 forms only). */
+interface SizeAssertion {
+  bindingKey: string;
+  sizeLiteral: string;
+  nonZero: boolean;
+  line: number;
+}
+
+/**
+ * Plan D.1 (K2) — normalize an identifier/member-expression iterable to its
+ * binding key text (`info`, `out.changedFunctions`). Computed/optional member
+ * access and any non-static expression return null (rejected forms, K3).
+ */
+function staticBindingKey(expr: ts.Expression): string | null {
+  if (ts.isIdentifier(expr)) {
+    return expr.text;
+  }
+  if (ts.isPropertyAccessExpression(expr) && expr.questionDotToken === undefined) {
+    const base = staticBindingKey(expr.expression);
+    return base === null ? null : `${base}.${expr.name.text}`;
+  }
+  return null;
+}
+
+/** `<key>.length` target of a size matcher (`expect(info.length)`), or null. */
+function lengthBindingKey(target: ts.Expression): string | null {
+  if (!ts.isPropertyAccessExpression(target) || target.questionDotToken !== undefined) {
+    return null;
+  }
+  return target.name.text === 'length' ? staticBindingKey(target.expression) : null;
+}
+
+/** The single numeric literal argument of a matcher call, or null. */
+function numericArg(call: ts.CallExpression): number | null {
+  const arg = call.arguments.length === 1 ? call.arguments[0] : undefined;
+  return arg !== undefined && ts.isNumericLiteral(arg) ? Number(arg.text) : null;
+}
+
+/** Unwrap a `.not` receiver: the base expression plus whether `.not` was present. */
+function unwrapNot(receiver: ts.Expression): { base: ts.Expression; negated: boolean } {
+  if (ts.isPropertyAccessExpression(receiver) && receiver.name.text === 'not') {
+    return { base: receiver.expression, negated: true };
+  }
+  return { base: receiver, negated: false };
+}
+
+/** `expect(<target>)` call with exactly one argument, or null. */
+function singleArgExpectCall(expr: ts.Expression): ts.CallExpression | null {
+  if (!ts.isCallExpression(expr) || !ts.isIdentifier(expr.expression) || expr.expression.text !== 'expect') {
+    return null;
+  }
+  return expr.arguments.length === 1 ? expr : null;
+}
+
+/** `expect(<target>)[.not].<matcher>()` receiver decomposition, or null. */
+function expectSizeReceiver(call: ts.CallExpression): { target: ts.Expression; negated: boolean } | null {
+  if (!ts.isPropertyAccessExpression(call.expression)) {
+    return null;
+  }
+  const { base, negated } = unwrapNot(call.expression.expression);
+  const expectCall = singleArgExpectCall(base);
+  return expectCall === null ? null : { target: expectCall.arguments[0], negated };
+}
+
+/**
+ * Plan D.1 (K3 strict forms) — the binding key when a statement is one of the
+ * exact size-assertion forms; null otherwise. Truthiness / toBeDefined alone
+ * are NOT size assertions.
+ */
+/** Matcher -> numeric bound predicate for `.length` size forms (K3). */
+const LENGTH_SIZE_MATCHERS: Readonly<Record<string, (n: number) => boolean>> = {
+  toBeGreaterThan: (n) => n === 0,
+  toBeGreaterThanOrEqual: (n) => n === 1,
+  toEqual: (n) => n > 0,
+};
+
+/** Negated K3 form: `not.toHaveLength(0)` on the collection itself. */
+function negatedSizeKey(matcher: string, n: number, target: ts.Expression): string | null {
+  return matcher === 'toHaveLength' && n === 0 ? staticBindingKey(target) : null;
+}
+
+/** Positive K3 forms: `toHaveLength(n>0)` or a `.length` matcher bound. */
+function positiveSizeKey(matcher: string, n: number, target: ts.Expression): string | null {
+  if (matcher === 'toHaveLength') {
+    return n > 0 ? staticBindingKey(target) : null;
+  }
+  const accepts = LENGTH_SIZE_MATCHERS[matcher];
+  return accepts !== undefined && accepts(n) ? lengthBindingKey(target) : null;
+}
+
+function sizeAssertionKey(
+  matcher: string,
+  n: number,
+  receiver: { target: ts.Expression; negated: boolean },
+): string | null {
+  return receiver.negated ? negatedSizeKey(matcher, n, receiver.target) : positiveSizeKey(matcher, n, receiver.target);
+}
+
+/** The property-access matcher call of a statement (`expect(x).m(...)`), or null. */
+function statementMatcherCall(stmt: ts.Statement): { call: ts.CallExpression; matcher: string } | null {
+  const call = ts.isExpressionStatement(stmt) ? stmt.expression : undefined;
+  if (call === undefined || !ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) {
+    return null;
+  }
+  return { call, matcher: call.expression.name.text };
+}
+
+/** The numeric bound and expect receiver of a matcher call, or null. */
+function sizeAssertionArgs(
+  call: ts.CallExpression,
+): { n: number; receiver: { target: ts.Expression; negated: boolean } } | null {
+  const n = numericArg(call);
+  const receiver = expectSizeReceiver(call);
+  return n === null || receiver === null ? null : { n, receiver };
+}
+
+/** A statement that is a strict size assertion (K3), or null. */
+function expectSizeAssertion(stmt: ts.Statement): SizeAssertion | null {
+  const matcherCall = statementMatcherCall(stmt);
+  if (matcherCall === null) {
+    return null;
+  }
+  const args = sizeAssertionArgs(matcherCall.call);
+  if (args === null) {
+    return null;
+  }
+  const key = sizeAssertionKey(matcherCall.matcher, args.n, args.receiver);
+  if (key === null) {
+    return null;
+  }
+  const line = stmt.getSourceFile().getLineAndCharacterOfPosition(stmt.getStart()).line + 1;
+  const literal = `${args.receiver.negated ? 'not.' : ''}${matcherCall.matcher}(${args.n})`;
+  return { bindingKey: key, sizeLiteral: literal, nonZero: true, line };
+}
+
+/** Methods that mutate their receiver (K2 disqualifier list). */
+const TS_MUTATING_METHODS: ReadonlySet<string> = new Set([
+  'push',
+  'pop',
+  'shift',
+  'unshift',
+  'splice',
+  'sort',
+  'reverse',
+  'fill',
+  'copyWithin',
+  'set',
+  'add',
+  'delete',
+  'clear',
+]);
+
+/** Whitespace-free source text of a node, for binding-key comparison. */
+function bindingText(node: ts.Node): string {
+  return node.getText().replace(/\s+/g, '');
+}
+
+/** Text refers to the binding or a member/subscript of it (or its root reassigned). */
+function matchesBinding(text: string, key: string): boolean {
+  const t = text.trim();
+  return (
+    t === key ||
+    t.startsWith(`${key}.`) ||
+    t.startsWith(`${key}[`) ||
+    key.startsWith(`${t}.`) ||
+    key.startsWith(`${t}[`)
+  );
+}
+
+/** Assignment operator kinds (`=` and the compound forms). */
+const TS_ASSIGNMENT_OPERATORS: ReadonlySet<ts.SyntaxKind> = new Set([
+  ts.SyntaxKind.EqualsToken,
+  ts.SyntaxKind.PlusEqualsToken,
+  ts.SyntaxKind.MinusEqualsToken,
+  ts.SyntaxKind.AsteriskEqualsToken,
+  ts.SyntaxKind.AsteriskAsteriskEqualsToken,
+  ts.SyntaxKind.SlashEqualsToken,
+  ts.SyntaxKind.PercentEqualsToken,
+  ts.SyntaxKind.LessThanLessThanEqualsToken,
+  ts.SyntaxKind.GreaterThanGreaterThanEqualsToken,
+  ts.SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken,
+  ts.SyntaxKind.AmpersandEqualsToken,
+  ts.SyntaxKind.BarEqualsToken,
+  ts.SyntaxKind.CaretEqualsToken,
+  ts.SyntaxKind.BarBarEqualsToken,
+  ts.SyntaxKind.AmpersandAmpersandEqualsToken,
+  ts.SyntaxKind.QuestionQuestionEqualsToken,
+]);
+
+/** Assignment / compound-assignment write to the binding. */
+function isAssignmentWrite(node: ts.Node, key: string): boolean {
+  return (
+    ts.isBinaryExpression(node) &&
+    TS_ASSIGNMENT_OPERATORS.has(node.operatorToken.kind) &&
+    matchesBinding(bindingText(node.left), key)
+  );
+}
+
+/** `++`/`--` write to the binding. */
+function isUpdateWrite(node: ts.Node, key: string): boolean {
+  if (!ts.isPrefixUnaryExpression(node) && !ts.isPostfixUnaryExpression(node)) {
+    return false;
+  }
+  const writes = node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken;
+  return writes && matchesBinding(bindingText(node.operand), key);
+}
+
+/** `delete binding.x` write to the binding. */
+function isDeleteWrite(node: ts.Node, key: string): boolean {
+  return ts.isDeleteExpression(node) && matchesBinding(bindingText(node.expression), key);
+}
+
+/** A write to the binding: assignment, compound assignment, ++/--, delete. */
+function isBindingWrite(node: ts.Node, key: string): boolean {
+  return isAssignmentWrite(node, key) || isUpdateWrite(node, key) || isDeleteWrite(node, key);
+}
+
+/** A mutating method call on the binding/member target. */
+function isBindingMutation(node: ts.Node, key: string): boolean {
+  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) {
+    return false;
+  }
+  const callee = node.expression;
+  return TS_MUTATING_METHODS.has(callee.name.text) && matchesBinding(bindingText(callee.expression), key);
+}
+
+/** `const v = arr` / `v = arr` — an alias copy of the binding (K2). */
+function isAliasCopy(node: ts.Node, key: string): boolean {
+  if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
+    return bindingText(node.initializer) === key;
+  }
+  return (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    bindingText(node.right) === key
+  );
+}
+
+/** True when a statement between the size assertion and the loop touches the binding. */
+function disqualifiesBinding(stmt: ts.Statement, key: string): boolean {
+  let found = false;
+  const check = (node: ts.Node): void => {
+    if (found) {
+      return;
+    }
+    if (isBindingWrite(node, key) || isBindingMutation(node, key) || isAliasCopy(node, key)) {
+      found = true;
+      return;
+    }
+    node.forEachChild(check);
+  };
+  check(stmt);
+  return found;
+}
+
+/** The iterable binding key of a `for-of` node, or null. */
+function forOfBindingKey(node: ts.Node): string | null {
+  return ts.isForOfStatement(node) ? staticBindingKey(node.expression) : null;
+}
+
+/** The enclosing block statement of a loop, or null. */
+function loopStatementBlock(node: ts.Node): ts.Block | null {
+  const parent = node.parent;
+  return parent !== undefined && ts.isBlock(parent) ? parent : null;
+}
+
+/** The loop's binding key, parent statement list and position, or null. */
+function loopBlockPosition(
+  node: ts.Node,
+): { key: string; statements: ts.NodeArray<ts.Statement>; index: number } | null {
+  const key = forOfBindingKey(node);
+  const block = loopStatementBlock(node);
+  if (key === null || block === null) {
+    return null;
+  }
+  const index = block.statements.indexOf(node as ts.Statement);
+  return index < 0 ? null : { key, statements: block.statements, index };
+}
+
+/** One preceding statement: a matching size assertion, a reject, or a skip. */
+function scanPrecedingStatement(stmt: ts.Statement, key: string): SizeAssertion | 'stop' | null {
+  const size = expectSizeAssertion(stmt);
+  if (size === null) {
+    return disqualifiesBinding(stmt, key) ? 'stop' : null;
+  }
+  return size.bindingKey === key ? size : null;
+}
+
+/** The nearest preceding matching size assertion, or null on an intervening disqualifier. */
+function precedingSizeAssertion(
+  statements: ts.NodeArray<ts.Statement>,
+  index: number,
+  key: string,
+): SizeAssertion | null {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    const found = scanPrecedingStatement(statements[i], key);
+    if (found === 'stop') {
+      return null;
+    }
+    if (found !== null) {
+      return found;
+    }
+  }
+  return null;
+}
+
+/** The loop body runs without control transfer or nested callback. */
+function loopBodyProvablyRuns(node: ts.Node): boolean {
+  const body = loopBody(node);
+  return body !== null && !loopBodyHasDisqualifier(body);
+}
+
+function directCandidate(node: ts.Node, key: string, size: SizeAssertion): LoopProofCandidate {
+  return {
+    loopForm: loopFormName(node),
+    proof: `static size assertion on '${key}' (${size.sizeLiteral})`,
+    bindingKey: key,
+    sizeLiteral: size.sizeLiteral,
+    nonZero: size.nonZero,
+    sizeLine: size.line,
+  };
+}
+
+/**
+ * Plan D.1 (K1/K4) — DIRECT-tier candidate for a `for-of` over an identifier or
+ * member expression, when the nearest preceding straight-line sibling size
+ * assertion (same block, K4) proves that binding non-empty and no statement
+ * between it and the loop writes/aliases/mutates the binding (K2). Size
+ * assertions inside a loop body never reach here (only preceding siblings are
+ * scanned). Null when any precondition fails.
+ */
+function directSizeLoopCandidate(node: ts.Node): LoopProofCandidate | null {
+  const position = loopBlockPosition(node);
+  if (position === null) {
+    return null;
+  }
+  const size = precedingSizeAssertion(position.statements, position.index, position.key);
+  if (size === null || !loopBodyProvablyRuns(node)) {
+    return null;
+  }
+  return directCandidate(node, position.key, size);
+}
+
+/** A statement that transfers control out of the loop body or skips an iteration. */
+function isControlTransfer(node: ts.Node): boolean {
+  return (
+    ts.isBreakStatement(node) || ts.isContinueStatement(node) || ts.isReturnStatement(node) || ts.isThrowStatement(node)
+  );
+}
+
+/** A nested function — a callback whose execution a loop trip does not establish. */
+function isFunctionNode(node: ts.Node): boolean {
+  return ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node);
+}
+
+/**
+ * Plan D (task 5) — a loop body whose contained assertion is not guaranteed to
+ * execute stays unestablished: any control transfer (break/continue/return/
+ * throw) or a nested function (callback) disqualifies the loop.
+ */
+function loopBodyHasDisqualifier(body: ts.Node): boolean {
+  let found = false;
+  const walk = (node: ts.Node): void => {
+    if (found) {
+      return;
+    }
+    if (isControlTransfer(node) || isFunctionNode(node)) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(node, walk);
+  };
+  walk(body);
+  return found;
 }
 
 function collectTestBodyFindings(

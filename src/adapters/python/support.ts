@@ -28,6 +28,14 @@ export const COLLECTOR_VERSION = '0.1.0';
 
 /** The single evidence type this adapter emits. */
 export const EVIDENCE_ASSERTION_COUNT = 'assertion_count';
+/**
+ * Plan D (task 4) — per-declaration unestablished-assertion signal record,
+ * mirroring the TypeScript adapter's `unestablished_assertion` evidence kind
+ * (src/adapters/typescript/support.ts:43). Emitted alongside `assertion_count`
+ * when a declaration has ≥1 unestablished assertion, so CT-INT-003 (whose
+ * required evidence lists this key) becomes decidable on Python.
+ */
+export const EVIDENCE_UNESTABLISHED_ASSERTION = 'unestablished_assertion';
 
 /**
  * Capability vocabulary lives in the leaf `./capabilities` (single definition,
@@ -75,6 +83,20 @@ export const CUSTOM_HELPER_REASON = 'custom assertion helper call';
 
 /** AD-2 C12: unresolved call in test body (classified, not fabricated as assertion). */
 export const UNRESOLVED_CALL_REASON = 'unresolved call';
+
+/**
+ * Plan D (task 4) — unestablished-assertion reason vocabulary. These mirror the
+ * TypeScript adapter's reasons verbatim where the semantics match (an assertion
+ * inside a nested block / a callback), so the two adapters speak one vocabulary;
+ * adapter->core only, so the literals are duplicated here (no cross-adapter
+ * import). `executability cannot be established statically`, never `never runs`.
+ */
+export const REASON_NESTED_BLOCK =
+  'assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically';
+export const REASON_CALLBACK = 'assertion is inside a callback; callback execution cannot be established statically';
+/** Plan D (task 6) — D1 loop-candidate supply reason (mirrors the TS adapter). */
+export const REASON_LOOP_CANDIDATE =
+  'assertion is inside a loop with a statically non-empty iterable; execution cannot be established without run proof (candidate supplied for execution-proof adjudication)';
 
 /**
  * Why a collected piece of evidence is not KNOWN, mirroring the TS adapter's

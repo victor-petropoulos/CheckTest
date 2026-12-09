@@ -358,6 +358,15 @@
         "evidenceStrength": {
           "description": "HOW the evidence was established. Present-only; omitted when the producer classifies no strength.",
           "$ref": "#/$defs/evidenceStrength"
+        },
+        "covered_assertion_lines": {
+          "type": "array",
+          "description": "ADR-048 execution_proof only: the unestablished assertion line numbers the run proof reaches. Present-only on a KNOWN execution_proof record.",
+          "items": { "type": "integer" }
+        },
+        "source_tier": {
+          "type": "string",
+          "description": "ADR-048 execution_proof only: the attribution tier the proof was derived at ('tier1' numeric/attested; 'tier2'/'tier3' UNKNOWN). Present-only on an execution_proof record."
         }
       },
       "additionalProperties": true

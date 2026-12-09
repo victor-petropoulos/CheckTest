@@ -109,6 +109,13 @@ function serializeEvidence(record: EvidenceRecord): Json {
   setIfPresent(json, 'provider', record.provider);
   setIfPresent(json, 'provider_version', record.provider_version);
   setIfPresent(json, 'source_revision', record.source_revision);
+  // ADR-048 (task 7): the execution-proof attestation marker is the record's own
+  // admission criterion, so it is serialized ON THE PROOF RECORD. The
+  // pre-existing subject-level `per_test_run` run-scope marker stays unserialized
+  // (CT-COV-001 precedent, tests/cli-coverage.test.ts).
+  if (record.type === 'execution_proof' && record.per_test_run !== undefined) {
+    json.per_test_run = record.per_test_run;
+  }
   // Phase 3 (Unit A): per-declaration additive evidence fields — emitted only
   // when present (never as `{count:0, reasons:[]}`), so consumers reading
   // older records see unchanged bytes.
@@ -121,6 +128,12 @@ function serializeEvidence(record: EvidenceRecord): Json {
   setIfPresent(json, 'property_based', record.property_based);
   // D10 (task 5): evidence record strength — present-when-present, never null.
   setIfPresent(json, 'evidenceStrength', record.evidenceStrength);
+  // ADR-048 (plan D task 7): execution-proof fields — present-only, so consumers
+  // reading older records see unchanged bytes.
+  if (record.covered_assertion_lines !== undefined) {
+    json.covered_assertion_lines = [...record.covered_assertion_lines];
+  }
+  setIfPresent(json, 'source_tier', record.source_tier);
   return json;
 }
 

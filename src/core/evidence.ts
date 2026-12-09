@@ -59,6 +59,10 @@ export const EVIDENCE_TYPES = [
   'uncovered_critical',
   'coverage_range',
   'unestablished_assertion',
+  // ADR-048 (plan D task 7): central execution-proof adjudication input. Fifth
+  // member per ADR-048 (§1) — appended after `unestablished_assertion`, additive
+  // at schema 0.5. Its only consumer is CT-INT-003.local_decision.
+  'execution_proof',
 ] as const;
 export type EvidenceType = (typeof EVIDENCE_TYPES)[number];
 
@@ -237,6 +241,24 @@ export interface EvidenceRecord {
    * the two are independent axes and a strength never turns UNKNOWN into KNOWN.
    */
   evidenceStrength?: EvidenceStrength;
+  /**
+   * ADR-048 (plan D task 7) — per-declaration execution-proof adjudication
+   * input. Additive, optional, present-only: absent (undefined) unless a
+   * run-derived proof with the ADR-045 Tier-1 preconditions (per-test-run
+   * attestation, self-coverage mapping, single declaration, revision match) was
+   * derived for the declaration. A KNOWN proof carries a finite covered-line
+   * count in `value` and the line numbers it reaches in `covered_assertion_lines`;
+   * an UNKNOWN/NOT_APPLICABLE proof carries NO numeric value (ADR-048 §4,
+   * UNKNOWN⇒no-value invariant) and cannot establish anything. Consumed only by
+   * CT-INT-003.local_decision; the engine stays type-blind (ADR-035:42).
+   */
+  covered_assertion_lines?: number[];
+  /**
+   * ADR-048 (§3) — source tier the proof was derived at (`'tier1'` is the
+   * numeric, attested tier; `'tier2'`/`'tier3'` are the UNKNOWN availability
+   * tiers). Present-only; meaningful only on an `execution_proof` record.
+   */
+  source_tier?: string;
 }
 
 /**
@@ -263,6 +285,8 @@ export type MakeEvidenceBaseParams = {
   unclassified_constructs?: { count: number; reasons: string[] };
   evidenceStrength?: EvidenceStrength;
   property_based?: boolean;
+  covered_assertion_lines?: number[];
+  source_tier?: string;
 };
 
 export type MakeEvidenceDirectParams = MakeEvidenceBaseParams & {
@@ -318,6 +342,12 @@ export function makeEvidenceRecord(params: MakeEvidenceParams): EvidenceRecord {
   }
   if (params.property_based !== undefined) {
     record.property_based = params.property_based;
+  }
+  if (params.covered_assertion_lines !== undefined) {
+    record.covered_assertion_lines = params.covered_assertion_lines;
+  }
+  if (params.source_tier !== undefined) {
+    record.source_tier = params.source_tier;
   }
   if (params.provenance === Provenance.EXTERNAL) {
     const external = params as MakeEvidenceExternalParams;
