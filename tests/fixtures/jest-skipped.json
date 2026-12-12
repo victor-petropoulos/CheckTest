@@ -1,0 +1,23 @@
+{
+  "numTotalTests": 1,
+  "numPassedTests": 0,
+  "testResults": [
+    {
+      "name": "jest-sample.test.ts",
+      "assertionResults": [
+        {
+          "title": "adds two numbers",
+          "fullName": "adds two numbers",
+          "ancestorTitles": [],
+          "status": "pending",
+          "invocations": 0,
+          "retryReasons": [],
+          "location": { "column": 1, "line": 2 },
+          "failureMessages": [],
+          "numPassingAsserts": 0,
+          "duration": 0
+        }
+      ]
+    }
+  ]
+}

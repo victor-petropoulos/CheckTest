@@ -183,7 +183,7 @@
       }
     }
   ],
-  "schemaVersion": "0.5",
+  "schemaVersion": "0.6",
   "run_identity": {
     "id": "run:a3e09004a2c391b7",
     "revPinned": false

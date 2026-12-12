@@ -77,7 +77,7 @@ describe('reporting contract schema — representative shapes', () => {
 /** Mirrors the CLI envelope at src/cli.ts:686-701, field for field. */
 const NO_ADAPTER_ENVELOPE = {
   kind: 'check',
-  schemaVersion: '0.5',
+  schemaVersion: '0.6',
   analysisStatus: 'UNSUPPORTED',
   evaluationStatus: 'FAILED',
   completeness: 'NOT_APPLICABLE',

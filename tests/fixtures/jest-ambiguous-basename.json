@@ -1,0 +1,40 @@
+{
+  "numTotalTests": 2,
+  "numPassedTests": 2,
+  "testResults": [
+    {
+      "name": "dir-a/jest-sample.test.ts",
+      "assertionResults": [
+        {
+          "title": "adds two numbers",
+          "fullName": "adds two numbers",
+          "ancestorTitles": [],
+          "status": "passed",
+          "invocations": 2,
+          "retryReasons": ["Error: first attempt failed"],
+          "location": { "column": 1, "line": 2 },
+          "failureMessages": [],
+          "numPassingAsserts": 1,
+          "duration": 8
+        }
+      ]
+    },
+    {
+      "name": "dir-b/jest-sample.test.ts",
+      "assertionResults": [
+        {
+          "title": "adds two numbers",
+          "fullName": "adds two numbers",
+          "ancestorTitles": [],
+          "status": "passed",
+          "invocations": 1,
+          "retryReasons": [],
+          "location": { "column": 1, "line": 2 },
+          "failureMessages": [],
+          "numPassingAsserts": 1,
+          "duration": 4
+        }
+      ]
+    }
+  ]
+}

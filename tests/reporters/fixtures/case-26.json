@@ -210,7 +210,7 @@
       }
     }
   ],
-  "schemaVersion": "0.5",
+  "schemaVersion": "0.6",
   "run_identity": {
     "id": "run:46443facbaec700a",
     "revPinned": false

@@ -880,7 +880,7 @@
       "completeness": "COMPLETE"
     }
   ],
-  "schemaVersion": "0.5",
+  "schemaVersion": "0.6",
   "run_identity": {
     "id": "run:b258239789a4104e",
     "revPinned": false

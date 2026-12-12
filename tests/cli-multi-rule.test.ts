@@ -121,7 +121,7 @@ describe('multi-rule report shape (--rule repeated)', () => {
     expect(code).toBe(0);
     expect(stderr).toBe('');
     expect(json.evaluationStatus).toBe('EVALUATED');
-    expect(json.schemaVersion).toBe('0.5');
+    expect(json.schemaVersion).toBe('0.6');
     expect(json.rules).toHaveLength(2);
     expect(json.rules.map((r: any) => r.rule)).toEqual(['CT-INT-001', 'CT-INT-003']);
     for (const entry of json.rules) {

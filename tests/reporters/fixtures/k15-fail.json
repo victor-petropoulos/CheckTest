@@ -107,7 +107,7 @@
       "completeness": "COMPLETE"
     }
   ],
-  "schemaVersion": "0.5",
+  "schemaVersion": "0.6",
   "run_identity": {
     "id": "run:d6fc9c95ac430342",
     "revPinned": false

@@ -1,0 +1,12 @@
+[
+  {
+    "name": "jest-sample.test.ts",
+    "assertionResults": [
+      {
+        "title": "adds two numbers",
+        "status": "passed",
+        "invocations": 2
+      }
+    ]
+  }
+]

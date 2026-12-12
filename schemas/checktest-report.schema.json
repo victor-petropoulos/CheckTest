@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://checktest.dev/schemas/checktest-report.schema.json",
-  "title": "CheckTest check report (schemaVersion 0.5)",
-  "description": "Wire contract for a CheckTest `check` report at schemaVersion 0.5, describing the shape emitted by src/reporters/json.ts and the CLI no-adapter envelope in src/cli.ts. Stability policy (ADR-042, docs/product-contract.md section 3): 0.5 is additive only \u2014 nothing removed, renamed or reshaped; optional keys append after fixed keys; the version is bumped only when the report shape changes meaningfully, never per run. Consumers should check `schemaVersion` first and ignore unknown keys, so this schema accepts unknown keys at every level (additionalProperties: true). A normal check report has no `kind` key; the JSON-only no-adapter envelope is the $defs.noAdapterEnvelope variant. This file is descriptive, not generative: the reporter remains the single producer.",
+  "title": "CheckTest check report (schemaVersion 0.6)",
+  "description": "Wire contract for a CheckTest `check` report at schemaVersion 0.6, describing the shape emitted by src/reporters/json.ts and the CLI no-adapter envelope in src/cli.ts. Stability policy (ADR-042, ADR-049, docs/product-contract.md section 3): 0.6 is additive only over 0.5 \u2014 nothing removed, renamed or reshaped; optional keys append after fixed keys; the version is bumped only when the report shape changes meaningfully, never per run. Consumers should check `schemaVersion` first and ignore unknown keys, so this schema accepts unknown keys at every level (additionalProperties: true). A normal check report has no `kind` key; the JSON-only no-adapter envelope is the $defs.noAdapterEnvelope variant. This file is descriptive, not generative: the reporter remains the single producer.",
   "type": "object",
   "required": [
     "test",
@@ -65,8 +65,8 @@
       }
     },
     "schemaVersion": {
-      "const": "0.5",
-      "description": "Wire-contract version. 0.5 adds the OPTIONAL adapter/decidedBy envelope fields and the JSON-only no-adapter envelope, all additive: nothing removed or renamed. Bumped only when the report shape changes meaningfully, never per run."
+      "const": "0.6",
+      "description": "Wire-contract version. 0.6 adds the OPTIONAL per-declaration advisory flaky-signal evidence record (ADR-049), continuing the 0.5 additive lineage (0.5 added the OPTIONAL adapter/decidedBy envelope fields and the JSON-only no-adapter envelope); nothing removed or renamed. Bumped only when the report shape changes meaningfully, never per run."
     },
     "kind": {
       "type": "string",
@@ -536,7 +536,7 @@
         "failed": {
           "type": "integer",
           "minimum": 0,
-          "description": "Scopes that did NOT end in a clean PASS: FAIL verdicts PLUS scopes the engine aborted (evaluationStatus FAILED), which produced no verdict. Dual meaning is DOCUMENTED here only; no additional wire key disambiguates it at 0.5."
+          "description": "Scopes that did NOT end in a clean PASS: FAIL verdicts PLUS scopes the engine aborted (evaluationStatus FAILED), which produced no verdict. Dual meaning is DOCUMENTED here only; no additional wire key disambiguates it at 0.6."
         }
       },
       "additionalProperties": true
@@ -569,7 +569,7 @@
     },
     "noAdapterEnvelope": {
       "type": "object",
-      "description": "The JSON-only no-verdict envelope emitted on stdout when no adapter matches the test file (default JSON format). It is a no-verdict statement, not an error object and not a rule report: schemaVersion stays 0.5 (ADR-042) and the SARIF path is deliberately unchanged (stderr prose, empty stdout, exit 2). evaluationStatus FAILED here means no analysis ran, so no verdict was produced.",
+      "description": "The JSON-only no-verdict envelope emitted on stdout when no adapter matches the test file (default JSON format). It is a no-verdict statement, not an error object and not a rule report: schemaVersion stays 0.6 (ADR-049; 0.5 lineage ADR-042) and the SARIF path is deliberately unchanged (stderr prose, empty stdout, exit 2). evaluationStatus FAILED here means no analysis ran, so no verdict was produced.",
       "required": [
         "kind",
         "schemaVersion",
@@ -588,7 +588,7 @@
           "const": "check"
         },
         "schemaVersion": {
-          "const": "0.5"
+          "const": "0.6"
         },
         "analysisStatus": {
           "const": "UNSUPPORTED"
@@ -619,12 +619,12 @@
         },
         "ruleResults": {
           "type": "array",
-          "description": "Always empty in the shipped 0.5 envelope: no rule was evaluated, and no verdict is invented.",
+          "description": "Always empty in the shipped 0.6 envelope: no rule was evaluated, and no verdict is invented.",
           "maxItems": 0
         },
         "testResults": {
           "type": "array",
-          "description": "Always empty in the shipped 0.5 envelope.",
+          "description": "Always empty in the shipped 0.6 envelope.",
           "maxItems": 0
         },
         "summary": {

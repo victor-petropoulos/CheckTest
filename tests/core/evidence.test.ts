@@ -201,8 +201,8 @@ describe('DPC-4 external provenance fields', () => {
     expect(r.source_revision).toBe('abc123');
   });
 
-  it('REPORT_SCHEMA_VERSION is 0.5', () => {
-    expect(REPORT_SCHEMA_VERSION).toBe('0.5');
+  it('REPORT_SCHEMA_VERSION is 0.6', () => {
+    expect(REPORT_SCHEMA_VERSION).toBe('0.6');
   });
 
   it('reporter emits provider fields when present', () => {
@@ -239,7 +239,7 @@ describe('DPC-4 external provenance fields', () => {
     expect(json.evidence.assertion_count.provider).toBe('coverage-tool');
     expect(json.evidence.assertion_count.provider_version).toBe('1.2.3');
     expect(json.evidence.assertion_count.source_revision).toBe('abc123');
-    expect(json.schemaVersion).toBe('0.5');
+    expect(json.schemaVersion).toBe(REPORT_SCHEMA_VERSION);
   });
 
   it('reporter omits provider fields when absent', () => {

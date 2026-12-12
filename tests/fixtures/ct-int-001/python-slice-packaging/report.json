@@ -1696,7 +1696,7 @@
       "completeness": "COMPLETE"
     }
   ],
-  "schemaVersion": "0.5",
+  "schemaVersion": "0.6",
   "run_identity": {
     "id": "run:3c6be75873e36d7f",
     "revPinned": false

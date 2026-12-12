@@ -41,6 +41,7 @@ import { join, dirname } from 'path';
 import { defaultRegistry, resolveAdapter } from './adapters/registry';
 import { typescriptAdapter } from './adapters/typescript/adapter';
 import { applyCoverageReport } from './providers/coverage';
+import { applyJestReport } from './providers/jest';
 import { applyMutationReport } from './providers/mutation';
 import { AnalysisOutput, AnalysisStatus, Completeness, TestType } from './core/analysis';
 import { EVIDENCE_ASSERTION_COUNT } from './adapters/typescript/support';
@@ -103,6 +104,8 @@ const USAGE = [
   '  --source-revision <rev>   declared revision the coverage report was produced against',
   '  --mutation-report <path>  external Stryker mutation report to attach',
   '  --mutation-source-revision <rev>  declared revision the mutation report was produced against (valid git rev or unknown)',
+  '  --jest-report <path>      external Jest --json report to attach (advisory per-declaration flaky signal)',
+  '  --jest-source-revision <rev>  declared revision the Jest report was produced against (valid git rev or unknown; advisory only)',
   '  --provenance <path>       write a provenance manifest JSON sidecar to <path> (single path, not repeatable)',
   '  --no-log                  do not write .checktest/ run logs or update .gitignore (default: logging on)',
   '  --config <path>           explicit config file (checktest.config.json); no implicit discovery',
@@ -182,6 +185,10 @@ export interface Options {
   mutationReport?: string;
   /** Declared mutation report revision (--mutation-source-revision). */
   mutationSourceRevision?: string;
+  /** External Jest --json report (--jest-report); advisory per-declaration flaky signal (ADR-049). */
+  jestReport?: string;
+  /** Declared Jest report revision (--jest-source-revision). */
+  jestSourceRevision?: string;
   /** Path to write provenance manifest sidecar (--provenance). */
   provenancePath?: string;
   /**
@@ -225,6 +232,57 @@ function expandAllRules(options: Options): void {
   options.ruleExplicit = true;
 }
 
+/**
+ * Apply a value-less boolean flag; returns true when it was handled. This runs
+ * BEFORE the missing-value guard in parseArgs, so a value-less flag consumes
+ * only its own token. The check order matches the historical inline sequence.
+ */
+function handleValueLessFlag(flag: string, options: Options): boolean {
+  if (flag === '--per-test-run') {
+    options.perTestRun = true;
+    return true;
+  }
+  if (flag === '--per-declaration-coverage') {
+    options.perDeclarationCoverage = true;
+    return true;
+  }
+  if (flag === '--all-rules') {
+    expandAllRules(options);
+    return true;
+  }
+  if (flag === '--no-log') {
+    options.noLog = true;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Validate a declared-revision value shared by --mutation-source-revision and
+ * --jest-source-revision. Interpolating the flag name keeps each error message
+ * byte-identical to the former per-case throw.
+ */
+function parseDeclaredRevision(flag: string, value: string): string {
+  if (!isValidGitRevision(value)) {
+    throw new UsageError(`invalid ${flag} '${value}'; expected a git revision (SHA or tag) or 'unknown'`);
+  }
+  return value;
+}
+
+/**
+ * Post-loop invariants: --test is required, and an omitted --rule defaults to
+ * CT-INT-001 (as an implicit default, so ruleExplicit stays false).
+ */
+function finalizeOptions(options: Options): void {
+  if (options.test === '') {
+    throw new UsageError('--test <path> is required');
+  }
+  if (options.rules.length === 0) {
+    options.rules = [CT_INT_001.id];
+    options.ruleExplicit = false;
+  }
+}
+
 function parseArgs(argv: readonly string[]): Options {
   const options: Options = {
     test: '',
@@ -238,20 +296,7 @@ function parseArgs(argv: readonly string[]): Options {
     const flag = argv[i];
     // Value-less flags: handled BEFORE the missing-value guard below,
     // and `continue` advances past this token only.
-    if (flag === '--per-test-run') {
-      options.perTestRun = true;
-      continue;
-    }
-    if (flag === '--per-declaration-coverage') {
-      options.perDeclarationCoverage = true;
-      continue;
-    }
-    if (flag === '--all-rules') {
-      expandAllRules(options);
-      continue;
-    }
-    if (flag === '--no-log') {
-      options.noLog = true;
+    if (handleValueLessFlag(flag, options)) {
       continue;
     }
     // Every supported flag is `--name value`, so a missing value is detected
@@ -314,12 +359,13 @@ function parseArgs(argv: readonly string[]): Options {
         options.mutationReport = value;
         break;
       case '--mutation-source-revision':
-        if (!isValidGitRevision(value)) {
-          throw new UsageError(
-            `invalid --mutation-source-revision '${value}'; expected a git revision (SHA or tag) or 'unknown'`,
-          );
-        }
-        options.mutationSourceRevision = value;
+        options.mutationSourceRevision = parseDeclaredRevision(flag, value);
+        break;
+      case '--jest-report':
+        options.jestReport = value;
+        break;
+      case '--jest-source-revision':
+        options.jestSourceRevision = parseDeclaredRevision(flag, value);
         break;
       case '--adapter':
         // No id validation here: an unregistered id falls through to the
@@ -339,13 +385,7 @@ function parseArgs(argv: readonly string[]): Options {
     i += 1;
   }
 
-  if (options.test === '') {
-    throw new UsageError('--test <path> is required');
-  }
-  if (options.rules.length === 0) {
-    options.rules = [CT_INT_001.id];
-    options.ruleExplicit = false;
-  }
+  finalizeOptions(options);
   return options;
 }
 
@@ -1024,7 +1064,7 @@ export function main(argv: readonly string[]): number {
         // special-case. Additive-only: this path emitted NO stdout before, so
         // every existing report stays byte-identical.
         //
-        // POLICY — KEEP schemaVersion 0.5 (docs/product-contract.md:82-88):
+        // POLICY — schemaVersion 0.6 additive-only (ADR-049; 0.5-era policy docs/product-contract.md:82-88):
         //   "Version 0.5 adds OPTIONAL `adapter`/`decidedBy` envelope fields;
         //    additive only, nothing removed or renamed"
         //   "Bumped only when report shape changes meaningfully, never per run"
@@ -1163,6 +1203,10 @@ function writeProvenanceIfRequested(
     ...(options.sourceRevision !== undefined ? { coverageSourceRevision: options.sourceRevision } : {}),
     runIdentityRevision,
     ...(options.mutationSourceRevision !== undefined ? { mutationSourceRevision: options.mutationSourceRevision } : {}),
+    // ADR-049 (T5, plan F2): the Jest input is recorded present-only, mirroring
+    // coverageReportPath/mutationReportPath above.
+    ...(options.jestReport !== undefined ? { jestReportPath: options.jestReport } : {}),
+    ...(options.jestSourceRevision !== undefined ? { jestSourceRevision: options.jestSourceRevision } : {}),
     ...(manifestFramework !== undefined ? { manifestFramework } : {}),
     config: {
       type: options.type,
@@ -1277,7 +1321,11 @@ function applyEvidenceProviders(options: Options, analysis: AnalysisOutput, adap
   // supplied, obtain the analyzed revision from git HEAD (falling back to
   // 'unknown' outside a repo) and pass it to the providers as analyzed_revision.
   let analyzedRevision: string | undefined;
-  if (options.coverageReport !== undefined || options.mutationReport !== undefined) {
+  if (
+    options.coverageReport !== undefined ||
+    options.mutationReport !== undefined ||
+    options.jestReport !== undefined
+  ) {
     analyzedRevision = detectAnalyzedRevision();
   }
   if (options.coverageReport !== undefined || (options.coverageMap !== undefined && options.coverageMap.length > 0)) {
@@ -1317,6 +1365,15 @@ function applyEvidenceProviders(options: Options, analysis: AnalysisOutput, adap
       ...(options.mutationSourceRevision !== undefined
         ? { mutationSourceRevision: options.mutationSourceRevision }
         : {}),
+    });
+  }
+  // Jest ingestion (ADR-049): advisory per-declaration flaky signal, present-only
+  // and verdict-blind. Parse-only: a missing/malformed/unknown-shape report
+  // degrades to UNKNOWN/INDETERMINATE, never a crash and never an exit-code move.
+  if (options.jestReport !== undefined) {
+    analysis = applyJestReport(analysis, options.jestReport, {
+      analyzedRevision,
+      ...(options.jestSourceRevision !== undefined ? { sourceRevision: options.jestSourceRevision } : {}),
     });
   }
   return analysis;

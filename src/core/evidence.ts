@@ -19,8 +19,8 @@
  *
  * DPC-4 (WP4.1, task 56a): provider identity/version/revision fields are
  * present on `EvidenceRecord` (provider?, provider_version?, source_revision?),
- * together with the REPORT_SCHEMA_VERSION bump to '0.4' (current version: '0.5',
- * ADR-035). They remain optional and
+ * together with the REPORT_SCHEMA_VERSION bump to '0.4' (current version: '0.6',
+ * ADR-035 0.4-to-0.5 lineage; ADR-049 0.5-to-0.6). They remain optional and
  * only meaningful when provenance === EXTERNAL.
  */
 export enum Provenance {
@@ -50,7 +50,7 @@ export const EVIDENCE_SCOPE_TEST_BODY = 'test-body';
  * mutation provider emits next to `mutation_score` (Phase 4 Unit 1, backlog #2;
  * decision `sibling_evidence_records` in
  * jev/record/ctmut001-payload-2026-11-30.md). They are additive: no existing
- * record's value shape changes (schema 0.5 stays additive-only).
+ * record's value shape changes (wire stays additive-only; 0.5→0.6 per ADR-049).
  */
 export const EVIDENCE_TYPES = [
   'assertion_count',

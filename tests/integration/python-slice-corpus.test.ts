@@ -86,7 +86,7 @@ describe('E4 — python-slice corpus integration', () => {
         const d = JSON.parse(out) as { adapter: string; decidedBy: string; schemaVersion: string };
         expect(d.adapter).toBe('python-pytest-adapter');
         expect(['flag', 'manifest', 'extension']).toContain(d.decidedBy);
-        expect(d.schemaVersion).toBe('0.5');
+        expect(d.schemaVersion).toBe('0.6');
       });
 
       it('CT-COV-001: line_coverage availability KNOWN with non-empty value', () => {

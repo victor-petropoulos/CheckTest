@@ -63,7 +63,7 @@ describe('mutation-sandbox init — sandbox dir creation', () => {
       expect(code).toBe(0);
       const json = JSON.parse(stdout);
       expect(json.kind).toBe('mutation-sandbox');
-      expect(json.schemaVersion).toBe('0.5');
+      expect(json.schemaVersion).toBe('0.6');
       expect(existsSync(json.sandboxDir)).toBe(true);
       expect(existsSync(json.configPath)).toBe(true);
       expect(json.sandboxDir).toBe(join(dir, '.checktest-sandbox'));

@@ -332,11 +332,11 @@ describe('WF-4 consumer compatibility (roadmap §8)', () => {
   });
 
   // Roadmap §8 item 3: schema evolution — schemaVersion 0.5 + additive fields
-  it('schema evolution: schemaVersion 0.5 and additive fields tolerated', () => {
+  it('schema evolution: schemaVersion 0.6 and additive fields tolerated', () => {
     const c01 = runCheck(join(FIXTURES, 'case-01-standard-assertion', 'sample.test.ts'));
 
-    // schemaVersion must be 0.5
-    expect(c01.schemaVersion).toBe('0.5');
+    // schemaVersion must be 0.6
+    expect(c01.schemaVersion).toBe('0.6');
 
     // ruleVersion on a ruleResult is present-only (additive); it exists in this report
     expect(c01.ruleResults[0].ruleVersion).toBeDefined();

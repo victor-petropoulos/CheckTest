@@ -1,0 +1,47 @@
+{
+  "numTotalTests": 3,
+  "numPassedTests": 3,
+  "testResults": [
+    {
+      "name": "jest-sample.test.ts",
+      "assertionResults": [
+        {
+          "title": "adds two numbers with a",
+          "fullName": "adds two numbers with a",
+          "ancestorTitles": [],
+          "status": "passed",
+          "invocations": 2,
+          "retryReasons": ["Error: first attempt failed"],
+          "location": { "column": 1, "line": 2 },
+          "failureMessages": [],
+          "numPassingAsserts": 1,
+          "duration": 8
+        },
+        {
+          "title": "adds two numbers with b",
+          "fullName": "adds two numbers with b",
+          "ancestorTitles": [],
+          "status": "passed",
+          "invocations": 1,
+          "retryReasons": [],
+          "location": { "column": 1, "line": 2 },
+          "failureMessages": [],
+          "numPassingAsserts": 1,
+          "duration": 4
+        },
+        {
+          "title": "adds two numbers with c",
+          "fullName": "adds two numbers with c",
+          "ancestorTitles": [],
+          "status": "passed",
+          "invocations": 1,
+          "retryReasons": [],
+          "location": { "column": 1, "line": 2 },
+          "failureMessages": [],
+          "numPassingAsserts": 1,
+          "duration": 4
+        }
+      ]
+    }
+  ]
+}

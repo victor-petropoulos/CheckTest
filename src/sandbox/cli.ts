@@ -87,7 +87,7 @@ export function runMutationSandbox(args: readonly string[]): number {
         `${JSON.stringify(
           {
             kind: 'mutation-sandbox',
-            schemaVersion: '0.5',
+            schemaVersion: '0.6',
             dir: result.dir,
             sandboxDir: result.sandboxDir,
             configPath: result.configPath,

@@ -49,7 +49,7 @@
       "completeness": "INCOMPLETE"
     }
   ],
-  "schemaVersion": "0.5",
+  "schemaVersion": "0.6",
   "adapter": "typescript-jest-adapter",
   "decidedBy": "flag",
   "deprecatedSince": "1.2.0",

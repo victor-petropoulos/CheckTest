@@ -18,6 +18,12 @@ export interface ProvenanceManifest {
   external_evidence: {
     coverage_report: { path: string; sha256: string; source_revision: string } | null;
     mutation_report: { path: string; sha256: string; source_revision: string } | null;
+    /**
+     * ADR-049 (T5): the external Jest `--json` input. PRESENT-ONLY — the key is
+     * omitted when no `--jest-report` was supplied (the advisory flaky signal is
+     * itself present-only, so there is nothing to record).
+     */
+    jest_report?: { path: string; sha256: string; source_revision: string };
   };
   exit_code: number;
   report_file: string | null;
@@ -62,6 +68,9 @@ export interface BuildProvenanceOptions {
   mutationReportPath?: string;
   coverageSourceRevision?: string;
   mutationSourceRevision?: string;
+  /** ADR-049 (T5): external Jest --json report and its declared revision, present-only. */
+  jestReportPath?: string;
+  jestSourceRevision?: string;
   /** Exact wire revision from the serialized analysis. `null` = wire had none. */
   runIdentityRevision?: string | null;
   exitCode: number;
@@ -132,6 +141,15 @@ export function buildProvenanceManifest(opts: BuildProvenanceOptions): Provenanc
 
   const config = buildConfigCapture(opts.config);
 
+  let jest: { path: string; sha256: string; source_revision: string } | undefined;
+  if (opts.jestReportPath) {
+    jest = {
+      path: opts.jestReportPath,
+      sha256: hashFile(opts.jestReportPath),
+      source_revision: opts.jestSourceRevision ?? '',
+    };
+  }
+
   return {
     checktest_version: readVersion(),
     timestamp: new Date().toISOString(),
@@ -141,7 +159,11 @@ export function buildProvenanceManifest(opts: BuildProvenanceOptions): Provenanc
     decidedBy: opts.decidedBy,
     ...(opts.manifestFramework !== undefined ? { manifestFramework: opts.manifestFramework } : {}),
     rules: opts.rules,
-    external_evidence: { coverage_report: coverage, mutation_report: mutation },
+    external_evidence: {
+      coverage_report: coverage,
+      mutation_report: mutation,
+      ...(jest !== undefined ? { jest_report: jest } : {}),
+    },
     exit_code: opts.exitCode,
     report_file: opts.reportFilePath ?? null,
     // The CLI passes the revision toJson actually read; `null` means absent there.

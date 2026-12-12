@@ -217,12 +217,12 @@ Report shape — the envelope keeps all single-rule keys, plus:
 
 `doctor` uses `0` = diagnostic success, `1` = usage error (unknown flag / id), `2` = unresolvable dispatch (`doctor --test <path>` with no matching adapter). `explain` uses `0` = rule printed and `1` = missing/unregistered `--rule`; it has no exit-2 case.
 
-Exit 2 is the no-verdict bucket, not an error severity. When `check` cannot dispatch an adapter (dispatch throws `UnsupportedDispatchError`), it exits 2 with a diagnostic on stderr. In the default JSON format it also writes a stable no-verdict envelope to stdout (additive, `schemaVersion` 0.5 — no rule verdicts are invented). A file that resolves an adapter but declares no tests also exits 2; its report is the normal FAILED-evaluation envelope with empty verdict lists. Live inventory in this checkout resolves most paths via `package.json` (verify with `doctor --test <path>`):
+Exit 2 is the no-verdict bucket, not an error severity. When `check` cannot dispatch an adapter (dispatch throws `UnsupportedDispatchError`), it exits 2 with a diagnostic on stderr. In the default JSON format it also writes a stable no-verdict envelope to stdout (additive, `schemaVersion` 0.6 — no rule verdicts are invented). A file that resolves an adapter but declares no tests also exits 2; its report is the normal FAILED-evaluation envelope with empty verdict lists. Live inventory in this checkout resolves most paths via `package.json` (verify with `doctor --test <path>`):
 
 ```json
 {
   "kind": "check",
-  "schemaVersion": "0.5",
+  "schemaVersion": "0.6",
   "analysisStatus": "UNSUPPORTED",
   "evaluationStatus": "FAILED",
   "completeness": "NOT_APPLICABLE",
@@ -245,7 +245,7 @@ Read-only subcommands help orient a new user without running an analysis.
 
 ```sh
 checktest doctor            # human-readable env probe (exits 0)
-checktest doctor --json     # machine-readable env probe (kind: doctor, schemaVersion 0.5)
+checktest doctor --json     # machine-readable env probe (kind: doctor, schemaVersion 0.6)
 checktest doctor --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts
 checktest doctor --test <path> --adapter <id>   # explicit adapter for the dispatch probe
 ```
@@ -271,7 +271,7 @@ Adapter: typescript-jest-adapter (manifest) resolved
 ```json
 {
   "kind": "doctor",
-  "schemaVersion": "0.5",
+  "schemaVersion": "0.6",
   "mode": "env",
   "node": "v24.18.1",
   "manifests": [{ "name": "package.json", "present": true }],
@@ -298,7 +298,7 @@ Adapter: typescript-jest-adapter (manifest) resolved
 
 ```sh
 checktest explain --rule CT-INT-001          # human-readable (exits 0)
-checktest explain --rule CT-INT-001 --json   # machine-readable (kind: explain, schemaVersion 0.5)
+checktest explain --rule CT-INT-001 --json   # machine-readable (kind: explain, schemaVersion 0.6)
 checktest explain --rule CT-NOPE             # unknown id -> exit 1, lists registered ids on stderr
 ```
 
@@ -462,7 +462,7 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
       }
     }
   ],
-  "schemaVersion": "0.5",
+  "schemaVersion": "0.6",
   "adapter": "typescript-jest-adapter",
   "decidedBy": "manifest",
   "testResults": [
@@ -533,7 +533,7 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
 }
 ```
 
-**schemaVersion 0.5.** The report envelope optionally carries `adapter` and `decidedBy` keys between `schemaVersion` and `testResults`; `decidedBy` records the dispatch layer (`flag`/`manifest`/`extension`/`unsupported`, ADR-034). The example block above already shows `0.5` + `adapter` + `decidedBy`.
+**schemaVersion 0.6.** The report envelope optionally carries `adapter` and `decidedBy` keys between `schemaVersion` and `testResults`; `decidedBy` records the dispatch layer (`flag`/`manifest`/`extension`/`unsupported`, ADR-034). The example block above already shows `0.6` + `adapter` + `decidedBy`.
 
 ### Richer example: evidence strength and unestablished assertions
 
@@ -646,7 +646,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
       }
     }
   ],
-  "schemaVersion": "0.5",
+  "schemaVersion": "0.6",
   "adapter": "typescript-jest-adapter",
   "decidedBy": "manifest",
   "testResults": [

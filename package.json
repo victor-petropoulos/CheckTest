@@ -1,6 +1,6 @@
 {
   "name": "checktest-cli",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Static test-quality analysis: deterministic evidence collector + rule engine",
   "license": "MIT",
   "repository": {

@@ -1,0 +1,23 @@
+{
+  "numTotalTests": 1,
+  "numPassedTests": 1,
+  "testResults": [
+    {
+      "testFilePath": "/virtual/abs/jest-sample.test.ts",
+      "assertionResults": [
+        {
+          "title": "adds two numbers",
+          "fullName": "adds two numbers",
+          "ancestorTitles": [],
+          "status": "passed",
+          "invocations": 2,
+          "retryReasons": ["Error: first attempt failed"],
+          "location": { "column": 1, "line": 2 },
+          "failureMessages": [],
+          "numPassingAsserts": 1,
+          "duration": 9
+        }
+      ]
+    }
+  ]
+}

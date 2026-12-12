@@ -160,7 +160,7 @@ describe('T3 run-log wiring — verdict path', () => {
       test?: unknown;
     };
     // The logged artifact is the JSON report even though stdout is SARIF.
-    expect(written.schemaVersion).toBe('0.5');
+    expect(written.schemaVersion).toBe('0.6');
     expect(written.test).toBeDefined();
   });
 

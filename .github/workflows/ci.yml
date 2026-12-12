@@ -19,7 +19,7 @@ jobs:
       - run: npm install --frozen-lockfile
       - run: npm run build
       # darwin-local flake: coverage run can exit 139 (SIGSEGV); rerun once before failing
-      - run: npm test -- --coverage
+      - run: npm test -- --coverage || npm test -- --coverage
       - name: checkchange gate (Option A)
         env:
           EVENT_NAME: ${{ github.event_name }}

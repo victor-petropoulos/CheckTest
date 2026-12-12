@@ -317,7 +317,7 @@ describe('CLI exit codes', () => {
     expect(json.evaluationStatus).toBe('FAILED');
     expect(json.ruleResults).toEqual([]);
     expect(json.summary.total).toBe(0);
-    expect(json.schemaVersion).toBe('0.5');
+    expect(json.schemaVersion).toBe('0.6');
     expect(stderr).toBe('');
   });
 });
@@ -327,7 +327,7 @@ describe('CLI --format sarif (WP4.3)', () => {
     const code = main(['--test', fixture('case-01-standard-assertion'), '--type', 'UNIT']);
     expect(code).toBe(0);
     const json = report();
-    expect(json.schemaVersion).toBe('0.5');
+    expect(json.schemaVersion).toBe('0.6');
     expect(json.$schema).toBeUndefined();
   });
 
@@ -1034,7 +1034,7 @@ describe('CLI adapter dispatch (Phase 8 task B3, ADR-034)', () => {
       // no-verdict envelope now rides stdout instead of leaving it empty.
       const json = report();
       expect(json.kind).toBe('check');
-      expect(json.schemaVersion).toBe('0.5');
+      expect(json.schemaVersion).toBe('0.6');
       expect(json.analysisStatus).toBe('UNSUPPORTED');
       expect(json.evaluationStatus).toBe('FAILED');
       expect(json.completeness).toBe('NOT_APPLICABLE');
@@ -1275,7 +1275,7 @@ describe('CLI doctor (Phase 2a)', () => {
     expect(code).toBe(0);
     const json = JSON.parse(stdout);
     expect(json.kind).toBe('doctor');
-    expect(json.schemaVersion).toBe('0.5');
+    expect(json.schemaVersion).toBe('0.6');
   });
 
   it('doctor --test <file> prints adapterId/decidedBy/reason and exits 0', () => {
@@ -1457,7 +1457,7 @@ describe('CLI explain (Phase 2b)', () => {
     expect(code).toBe(0);
     const json = JSON.parse(stdout);
     expect(json.kind).toBe('explain');
-    expect(json.schemaVersion).toBe('0.5');
+    expect(json.schemaVersion).toBe('0.6');
     // Full-shape pin: every registered rule carries rationale/limitations/docsUrl;
     // deprecatedSince stays absent; thresholds_inert present for CT-MUT-001 since Task 8 hook-rule flag.
     expect(json.id).toBe('CT-MUT-001');
@@ -1664,7 +1664,10 @@ describe('default check stdout byte-stability (WP11 task 24)', () => {
   // Rebased 2026-12-06 (bun:test support): coverage.supported_frameworks gained
   // `bun` (capabilities.ts 3→4), so the default report bytes changed. Only the
   // supported_frameworks list moved; every other byte is identical.
-  const PINNED_STDOUT_SHA256 = '5972e4b6616f8a808fd4d05debd5fad9ed66fea3debc548b09ff6784cbb58508';
+  // Rebased 2026-12-11 (ADR-049 wire bump 0.5→0.6, T3/T4): schemaVersion byte
+  // moved 0.5→0.6; every other byte identical (verified: 0 occurrences of
+  // "0.5" in the new stdout).
+  const PINNED_STDOUT_SHA256 = 'e74b26b516ebb24cb0313ee4fbdf0d1d01a48550c303eca5c22f152f462b6fff';
   const SUBJECT = 'tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts';
 
   it('default `check` stdout sha256 equals the pinned digest (byte-stability contract)', () => {

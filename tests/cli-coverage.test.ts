@@ -86,7 +86,7 @@ describe('CLI --coverage-report with CT-COV-001 (active: evidence attaches, verd
 
     expect(code).toBe(0); // active rule: INDETERMINATE is a verdict
     const json = reportJson();
-    expect(json.schemaVersion).toBe('0.5');
+    expect(json.schemaVersion).toBe('0.6');
     expect(json.evaluationStatus).toBe('EVALUATED');
     expect(json.ruleResults).toHaveLength(1);
     expect(json.ruleResults[0].result).toBe('INDETERMINATE');
@@ -131,7 +131,7 @@ describe('CLI --coverage-report with CT-COV-001 (active: evidence attaches, verd
 
     expect(code).toBe(0);
     const json = reportJson();
-    expect(json.schemaVersion).toBe('0.5');
+    expect(json.schemaVersion).toBe('0.6');
     expect(json.testResults[0].ruleResults).toHaveLength(1);
     expect(json.testResults[0].ruleResults[0].result).toBe('INDETERMINATE');
     const evid = json.evidence.line_coverage;
@@ -362,7 +362,7 @@ describe('--per-test-run flag (CT-COV-001 unit A)', () => {
     ]);
     expect(code).toBe(0);
     const json = reportJson();
-    expect(json.schemaVersion).toBe('0.5');
+    expect(json.schemaVersion).toBe('0.6');
     const decl = json.testResults[0].evidence?.line_coverage ?? json.evidence.line_coverage;
     expect(decl.value).toBe(1);
     expect(decl.availability).toBe('KNOWN');
@@ -388,7 +388,7 @@ describe('--per-test-run flag (CT-COV-001 unit A)', () => {
     ]);
     expect(code).toBe(0);
     const json = reportJson();
-    expect(json.schemaVersion).toBe('0.5');
+    expect(json.schemaVersion).toBe('0.6');
     const decl2 = json.testResults[0].evidence?.line_coverage ?? json.evidence.line_coverage;
     expect(decl2.availability).toBe('UNKNOWN');
     expect(decl2.value).toBeNull();
@@ -417,7 +417,7 @@ describe('--per-test-run flag (CT-COV-001 unit A)', () => {
     expect(codeA).toBe(0);
     const jsonA = reportJson();
     // Pin exact advisory expectations from pre-Option B baseline
-    expect(jsonA.schemaVersion).toBe('0.5');
+    expect(jsonA.schemaVersion).toBe('0.6');
     const declA = jsonA.testResults[0].evidence?.line_coverage ?? jsonA.evidence.line_coverage;
     expect(declA.availability).toBe('UNKNOWN');
     expect(declA.value).toBeNull();

@@ -50,7 +50,7 @@ type Json = Record<string, unknown>;
  * original keys sees unchanged bytes, and a consumer reading the new keys
  * checks `schemaVersion` first.
  */
-export const REPORT_SCHEMA_VERSION = '0.5';
+export const REPORT_SCHEMA_VERSION = '0.6';
 
 function locationJson(location: EvidenceLocation): Json {
   return {
