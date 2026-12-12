@@ -20,10 +20,10 @@ npm run build
 ## Usage
 
 ```
-checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--config <path>] [--no-log]
+checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--jest-report <path>] [--jest-source-revision <rev>] [--config <path>] [--no-log]
 ```
 
-Full `--help` output (verified live at 2026-12-09 / HEAD 7bd0c79):
+Full `--help` output (verified live at 2026-12-12 / HEAD 3f9f44c):
 
 ```
 Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--format <fmt>] [--config <path>]
@@ -42,6 +42,8 @@ Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--format <
   --source-revision <rev>   declared revision the coverage report was produced against
   --mutation-report <path>  external Stryker mutation report to attach
   --mutation-source-revision <rev>  declared revision the mutation report was produced against (valid git rev or unknown)
+  --jest-report <path>      external Jest --json report to attach (advisory per-declaration flaky signal)
+  --jest-source-revision <rev>  declared revision the Jest report was produced against (valid git rev or unknown; advisory only)
   --provenance <path>       write a provenance manifest JSON sidecar to <path> (single path, not repeatable)
   --no-log                  do not write .checktest/ run logs or update .gitignore (default: logging on)
   --config <path>           explicit config file (checktest.config.json); no implicit discovery
@@ -111,6 +113,8 @@ never runs Stryker. Exits 0 on success, 1 on usage error.
 | `--source-revision <rev>`          | Declared revision the coverage report was produced against (CLI beats config `sourceRevision`)                                                                                                                                                                                                                                                           |
 | `--mutation-report <path>`         | External Stryker mutation report JSON to attach                                                                                                                                                                                                                                                                                                          |
 | `--mutation-source-revision <rev>` | Declared revision the mutation report was produced against (valid git rev or `unknown`)                                                                                                                                                                                                                                                                  |
+| `--jest-report <path>`             | External Jest `--json` report to attach (advisory per-declaration flaky signal; jest 29.7.0 shape only, ADR-049)                                                                                                                                                                                                                                         |
+| `--jest-source-revision <rev>`     | Declared revision the Jest report was produced against (valid git rev or `unknown`; advisory only)                                                                                                                                                                                                                                                       |
 | `--provenance <path>`              | Write a provenance manifest JSON sidecar to `<path>` (single path, not repeatable)                                                                                                                                                                                                                                                                       |
 | `--no-log`                         | Opt out of run logging for this invocation: no `.checktest/runs/*.json` write, no `.checktest/index.jsonl` append, no `.gitignore` append. Logging is on by default; independent of `--provenance`.                                                                                                                                                      |
 | `--config <path>`                  | Explicit config file (`checktest.config.json`); no implicit discovery                                                                                                                                                                                                                                                                                    |
@@ -177,6 +181,17 @@ Inspect the effective log dir with `checktest doctor --json` (env mode): its `lo
 Supported: Istanbul JSON, c8 JSON, per-test-run derived shape, and raw vitest `coverage-final.json` (flat Istanbul map, shape A) — parsed natively; malformed shape-A entries fail closed to `UNKNOWN`, never a zero-coverage `KNOWN`. See [docs/limitations.md](./docs/limitations.md) §25 for accepted shapes, freshness, and file-identity matching, and [supported syntax](./docs/supported-syntax.md#coverage-formats) for adapter-specific matching rules.
 
 Per-declaration coverage: the opt-in `--per-declaration-coverage` flag (default off; requires `--coverage-report`) attributes `line_coverage` evidence per declaration behind a tiered model ([Limitations §43](./docs/limitations.md#43-per-declaration-coverage-attribution-behind-a-flag-adr-045-council-verdict-3-2-b-2026-11-26); ADR-045). Tier 1 yields a numeric KNOWN covered-line count only when every precondition holds: `--per-test-run` attestation, a declared `--source-revision` equal to the analyzed revision, a KNOWN+COMPLETE mapped target, self-coverage, and exactly one declaration in the analyzed file. Tier 2/3 report availability UNKNOWN with no numeric value (missing is not zero). Coverage evidence is run-scoped file-level linkage reported per declaration — it is not per-test execution causality proof.
+
+### Jest advisory flaky signal
+
+Attach an external Jest `--json` report — produced by your own Jest run (jest is NOT a CheckTest dependency) — with `--jest-report <path>` and declare its revision with `--jest-source-revision <rev>`. The provider (`applyJestReport` in `src/providers/jest.ts`) attaches an OPTIONAL, present-only advisory `flaky_signal` record to the per-declaration evidence (`testResults[].evidence`) ([ADR-049](./docs/adr/ADR-049-advisory-flaky-signal-jest-ingestion.md)):
+
+- **Advisory only.** The record never gates a rule verdict, never changes `evaluationStatus`, and never changes an exit code. It is a hint, not a finding.
+- **Derivation is an inference, not a measurement.** A within-report disagreement is derived stop-on-pass style: a test with `status: 'passed'` and `invocations > 1` implies an earlier invocation failed (jest-circus only re-runs while failing). `retryReasons[]` is enrichment-only and is not read.
+- **Supported shape: jest 29.7.0 `--json` only.** Unknown-shape or other-major (e.g. jest 30+) reports are validated before derivation and degrade to `INDETERMINATE` — never a crash, never a fabricated signal, never a zero.
+- **Freshness.** A `--jest-source-revision` that mismatches the analyzed revision (or is `unknown`) yields `UNKNOWN` — no stale signal — mirroring the coverage provider's revision gate. Cross-revision joins are not supported.
+- **Identity is a title join, never guessed.** Duplicate titles, multiple assertion rows sharing the (file, title) key, and `it.each` row titles all yield `INDETERMINATE`. Declaration line IDs drift on source edits: do not persist or join `flaky_signal` records across revisions by line id.
+- **Degrade-safe.** A missing, unreadable, or malformed report leaves the envelope untouched. No `--jest-report` means no record and no key (present-only).
 
 ### Multi-rule reports
 
@@ -333,12 +348,13 @@ Docs URL: https://github.com/victor-petropoulos/CheckTest/blob/main/docs/support
 - `CT-INT-004` — **Active**
 - `CT-COV-001` — **Active**
 - `CT-MUT-001` — **Active**
+- `CT-FRESH-001` — **Active** (never FAILs; file-level-only evidence — [rule catalog](./docs/rules/catalog.md))
 
 - **Active** — evaluated by default; verdicts produced like any rule.
 - **Draft** — excluded by default; opt in via `--rule <id>`.
 - **Deprecated** — still evaluated and reported until removal; reports carry `deprecatedSince`.
 
-No Draft or Deprecated rules are registered today; all five registered rules are Active. `src/rules/ct-demo-001.ts` is an unregistered N/A-path stub used only in tests; it is not a shipped rule (see [rule catalog](./docs/rules/catalog.md)).
+No Draft or Deprecated rules are registered today; all six registered rules are Active. `src/rules/ct-demo-001.ts` is an unregistered N/A-path stub used only in tests; it is not a shipped rule (see [rule catalog](./docs/rules/catalog.md)).
 
 ### Rule applicability — declared type, category-derived
 
@@ -352,12 +368,12 @@ No Draft or Deprecated rules are registered today; all five registered rules are
 
 Integrity and coverage rules declare all five concrete types; CT-MUT-001 declares `UNIT` + `COMPONENT` only (`src/rules/ct-mut-001.ts:37`), so CT-MUT-001 evaluates N/A on INTEGRATION/CONTRACT/E2E runs. CT-DEMO-001 stays the unregistered UNIT-only N/A witness, never a shipped rule.
 
-### Running all five rules on one file
+### Running all six rules on one file
 
-`--rule` is repeatable: `checktest --test path/to/file.test.ts --rule CT-INT-001 --rule CT-COV-001` evaluates both named rules in one run, deduplicated, in first-occurrence order. There is also an `--all-rules` flag that evaluates every ACTIVE registered rule (DRAFT rules stay excluded unless also named via `--rule`). There is no `--ruleset`. To run the full five-rule battery against one test file, repeat `--rule` once per id, or loop over the ids:
+`--rule` is repeatable: `checktest --test path/to/file.test.ts --rule CT-INT-001 --rule CT-COV-001` evaluates both named rules in one run, deduplicated, in first-occurrence order. There is also an `--all-rules` flag that evaluates every ACTIVE registered rule (DRAFT rules stay excluded unless also named via `--rule`). There is no `--ruleset`. To run the full six-rule battery against one test file, repeat `--rule` once per id, or loop over the ids:
 
 ```sh
-for rule in CT-INT-001 CT-INT-003 CT-INT-004 CT-COV-001 CT-MUT-001; do
+for rule in CT-INT-001 CT-INT-003 CT-INT-004 CT-COV-001 CT-MUT-001 CT-FRESH-001; do
   echo "== $rule =="
   checktest --test path/to/file.test.ts --rule "$rule" \
     --coverage-report coverage.json \

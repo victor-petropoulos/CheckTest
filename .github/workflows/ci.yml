@@ -49,23 +49,39 @@ jobs:
           cat cc.json
           GATE=$(jq -r '.gate // "NOT_EVALUATED"' cc.json) || GATE=""
           echo "checkchange gate: $GATE (process exit $CC_EXIT)"
+          PASS_COUNT=0
+          NOT_EVAL_COUNT=0
+          WARN_FAIL_COUNT=0
+          EXIT_CODE=0
           case "$GATE" in
             PASS)
+              PASS_COUNT=$((PASS_COUNT + 1))
               if [ -n "$GITHUB_STEP_SUMMARY" ]; then
                 printf '%s\n' "- checkchange: **PASS** (evaluated)" >> "$GITHUB_STEP_SUMMARY"
               fi
-              exit 0
               ;;
             NOT_EVALUATED)
+              NOT_EVAL_COUNT=$((NOT_EVAL_COUNT + 1))
               echo "::warning::checkchange NOT EVALUATED — gate not computed (e.g. no supported changed files); NOT a pass"
               if [ -n "$GITHUB_STEP_SUMMARY" ]; then
                 printf '%s\n' "- checkchange: **NOT EVALUATED** — gate not computed (e.g. no supported changed files); this is NOT an evaluated pass" >> "$GITHUB_STEP_SUMMARY"
               fi
-              exit 0
               ;;
-            WARN|FAILED) exit 1 ;;
-            *) echo "::error::unreadable checkchange gate (process exit $CC_EXIT)"; exit 1 ;;
+            WARN|FAILED)
+              WARN_FAIL_COUNT=$((WARN_FAIL_COUNT + 1))
+              echo "::warning::checkchange gate $GATE — blocking (exit 1); this is NOT an evaluated pass"
+              EXIT_CODE=1
+              ;;
+            *)
+              WARN_FAIL_COUNT=$((WARN_FAIL_COUNT + 1))
+              echo "::error::unreadable checkchange gate (process exit $CC_EXIT)"
+              EXIT_CODE=1
+              ;;
           esac
+          if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+            printf '%s\n' "- checkchange summary: $PASS_COUNT evaluated PASS, $NOT_EVAL_COUNT NOT_EVALUATED, $WARN_FAIL_COUNT WARN/FAILED" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$EXIT_CODE"
       - run: npm run typecheck
       - name: format check
         run: |

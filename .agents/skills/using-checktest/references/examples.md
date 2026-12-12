@@ -1,6 +1,6 @@
-# CheckTest worked examples (12 scenarios)
+# CheckTest worked examples (13 scenarios)
 
-All commands executed at HEAD `f77c38f` on 2026-11-20 (historical fact — observed outputs were captured at that commit and are not re-claimed here). Command forms re-checked against the v2.0.1 baseline (commit `8b4493b`, 2026-12-05); re-verify output against `checktest --help` before relying. Use them as templates; replace only the `--test` path with the actual changed test file. Fixture paths keep the examples runnable in this repo.
+All commands executed at HEAD `f77c38f` on 2026-11-20 (historical fact — observed outputs were captured at that commit and are not re-claimed here). Command forms re-checked against the v2.5.0 baseline (commit `3f9f44c`, 2026-12-12; `--help` captured live at that commit); re-verify output against `checktest --help` before relying. Use them as templates; replace only the `--test` path with the actual changed test file. Fixture paths keep the examples runnable in this repo.
 
 ## 1. Creating a new test
 
@@ -102,3 +102,13 @@ npx --yes tsx src/cli.ts explain --rule CT-INT-001 --json
 ```
 
 Observed: `doctor --json` lists adapters/capabilities; dispatch probe reports `Adapter: typescript-jest-adapter (flag) resolved` (exit 0); `explain --json` prints rule applicability, required evidence, and policies (exit 0). Compare declared capabilities against observed evidence, then classify as adapter defect, evidence-attribution problem, applicability issue, or product defect. If undecidable, report uncertainty; do not patch a test to hide the anomaly.
+
+## 13. Attaching an external Jest flaky report (advisory)
+
+Jest is not a CheckTest dependency: run your Jest suite with `--json` (supported shape: jest 29.7.0) and attach the report. Template (semantics verified at the provider seam — `applyJestReport` in `src/providers/jest.ts` and `tests/providers/jest.test.ts`; no CLI-level capture is claimed here):
+
+```bash
+npx --yes tsx src/cli.ts check --test path/to/file.test.ts --jest-report jest-report.json --jest-source-revision "$(git rev-parse HEAD)"
+```
+
+The report adds an OPTIONAL, present-only advisory `flaky_signal` record to per-declaration evidence. Advisory-only: it never gates verdicts, evaluation status, or exit codes. Revision mismatch or unknown revision → UNKNOWN (no stale signal); duplicate titles or ambiguous (file, title) joins (including `it.each` rows) → INDETERMINATE; unknown-shape or other-major (jest 30+) reports → INDETERMINATE; a missing or malformed report leaves the envelope untouched. A derived signal is a within-report disagreement (stop-on-pass inference: `status: 'passed'` with `invocations > 1`), not a measured flake rate. Full semantics: ADR-049 (`docs/adr/ADR-049-advisory-flaky-signal-jest-ingestion.md`).
