@@ -155,39 +155,39 @@
   "justifiedDifferences": {
     "perTest.assertion_count.evidenceStrength": {
       "reason": "Language-specific override: perTest.assertion_count.evidenceStrength differs from shared block per language adaptation requirements",
-      "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"
+      "decisionRef": "—"
     },
     "perTest.assertion_count.unestablished_assertions.reasons": {
       "reason": "Language-specific override: perTest.assertion_count.unestablished_assertions.reasons differs from shared block per language adaptation requirements",
-      "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"
+      "decisionRef": "—"
     },
     "perTest.assertion_count.unestablished_assertions.count": {
       "reason": "Language-specific override: perTest.assertion_count.unestablished_assertions.count differs from shared block per language adaptation requirements",
-      "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"
+      "decisionRef": "—"
     },
     "perTest.assertion_count.availability": {
       "reason": "Language-specific override: perTest.assertion_count.availability has language-specific value per sidecar branch",
-      "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"
+      "decisionRef": "—"
     },
     "perTest.assertion_count.value": {
       "reason": "Language-specific override: perTest.assertion_count.value has language-specific value per sidecar branch",
-      "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"
+      "decisionRef": "—"
     },
     "perTest.assertion_count.coverage.status": {
       "reason": "Language-specific override: perTest.assertion_count.coverage.status has language-specific value per sidecar branch",
-      "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"
+      "decisionRef": "—"
     },
     "completeness": {
       "reason": "Language-specific override: completeness has language-specific value per sidecar branch",
-      "decisionRef": "jev/record/post-v1151-cluster-rulings-2026-11-21.md"
+      "decisionRef": "—"
     },
     "perTest.assertion_count.parametrize_case_count": {
-      "reason": "Option B additive per-case surface (C4 ruling 2026-12-02): literal parametrize expands to case-count metadata on the declaration's assertion_count record; identity unchanged",
-      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+      "reason": "Option B additive per-case surface: literal parametrize expands to case-count metadata on the declaration's assertion_count record; identity unchanged",
+      "decisionRef": "—"
     },
     "perTest.assertion_count.parametrize_cases": {
-      "reason": "Option B additive per-case surface (C4 ruling 2026-12-02): per-case descriptors (index-only for statically enumerable literal cases); identity unchanged",
-      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+      "reason": "Option B additive per-case surface: per-case descriptors (index-only for statically enumerable literal cases); identity unchanged",
+      "decisionRef": "—"
     }
   }
 }

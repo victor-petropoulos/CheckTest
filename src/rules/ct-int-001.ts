@@ -69,7 +69,7 @@ export const CT_INT_001: RuleMetadata = {
   // Advisory, milestone-1 only (validated as non-empty by registry.validateRule,
   // otherwise unused by the engine).
   rationale:
-    'A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence (SPEC:490-525).',
+    'A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence.',
   limitations:
     'Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.',
   docsUrl:

@@ -34,5 +34,5 @@ export const CT_COV_001: RuleMetadata = {
   limitations:
     'Depends entirely on an externally produced coverage report; a missing, stale, partial or mismatched report yields INDETERMINATE rather than FAIL. In --per-test-run mode a mapped-pair contradiction (other PARTIAL report entries) only prepends veto-WARN to the subject reason and never changes a verdict.',
   docsUrl:
-    'https://github.com/victor-petropoulos/CheckTest/blob/main/docs/limitations.md#14-external-coverage-provider-wp41-task-56b',
+    'https://github.com/victor-petropoulos/CheckTest/blob/main/docs/limitations.md#14-external-coverage-provider',
 };

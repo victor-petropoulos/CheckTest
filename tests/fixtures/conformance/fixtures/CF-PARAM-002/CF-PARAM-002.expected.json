@@ -151,31 +151,31 @@
   "justifiedDifferences": {
     "perTest.assertion_count.availability": {
       "reason": "Language-specific override: perTest.assertion_count.availability has language-specific value per sidecar branch",
-      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+      "decisionRef": "—"
     },
     "perTest.assertion_count.evidenceStrength": {
       "reason": "Language-specific override: perTest.assertion_count.evidenceStrength differs from shared block per language adaptation requirements",
-      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+      "decisionRef": "—"
     },
     "perTest.assertion_count.unestablished_assertions.count": {
       "reason": "Language-specific override: perTest.assertion_count.unestablished_assertions.count differs from shared block per language adaptation requirements",
-      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+      "decisionRef": "—"
     },
     "perTest.assertion_count.unestablished_assertions.reasons": {
       "reason": "Language-specific override: perTest.assertion_count.unestablished_assertions.reasons differs from shared block per language adaptation requirements",
-      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+      "decisionRef": "—"
     },
     "completeness": {
       "reason": "Language-specific override: completeness has language-specific value per sidecar branch",
-      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+      "decisionRef": "—"
     },
     "perTest.assertion_count.coverage.status": {
       "reason": "Language-specific override: perTest.assertion_count.coverage.status has language-specific value per sidecar branch",
-      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+      "decisionRef": "—"
     },
     "perTest.assertion_count.unclassified_constructs.reasons": {
-      "reason": "Language-specific override: perTest.assertion_count.unclassified_constructs.reasons has language-specific value per sidecar branch; comprehension/mixed/indirect parametrize have distinct reasons per C4 ruling 2026-12-02 (GAP-PY-1 count+classify)",
-      "decisionRef": ".opencode/plans/2026-12-02-phase6-137-umbrella.md ## Council C4 RULING 2026-12-02"
+      "reason": "Language-specific override: perTest.assertion_count.unclassified_constructs.reasons has language-specific value per sidecar branch; comprehension/mixed/indirect parametrize have distinct reasons",
+      "decisionRef": "—"
     }
   }
 }

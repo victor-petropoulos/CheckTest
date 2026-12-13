@@ -4,13 +4,13 @@
 consumers who need one citable statement of what CheckTest evaluates, what its
 verdicts mean, and what its evidence model guarantees.
 
-**Baseline:** historical audit at v1.15.0 (`checktest-cli@1.15.0`) (verified 2026-11-20 at HEAD `1fef191`). Current product baseline: v1.15.3 / HEAD `0387d73` (2026-11-26); file:line citations below were audited at the historical baseline and may drift at current HEAD — verify before relying.
+**Baseline:** historical audit at v1.15.0 (`checktest-cli@1.15.0`). Current product baseline: v1.15.3; file:line citations below were audited at the historical baseline and may drift at current HEAD — verify before relying.
 
-This document is the WP1 product-model definition. It authors no new policy: the
+This document is the product-model definition. It authors no new policy: the
 authoritative verdict semantics, outcome meanings, and evidence guarantees live in
 docs/product-contract.md §4-§5, and this document points to
 them and consolidates them — it deliberately does **not** restate their citations
-as a second source (initiative WP1 §1.3: "Do not create a second competing verdict
+as a second source: "Do not create a second competing verdict
 system"). The stage→component map of the same model is in
 [docs/architecture.md](architecture.md). Domain vocabulary is defined in
 CONTEXT.md.
@@ -68,12 +68,11 @@ Every outcome dimension is distinct and never collapsed: rule verdict,
 evaluation status, analysis status, completeness (`src/core/result.ts:2-5`,
 `src/core/analysis.ts:4-7`, `docs/product-contract.md` §5).
 
-**CT-DEMO-001 note (WP0 gap 10).** `src/rules/ct-demo-001.ts` exists and exports
+**CT-DEMO-001 note.** `src/rules/ct-demo-001.ts` exists and exports
 `CT_DEMO_001` (`:17`) but is registered nowhere in `src/` — the six registered
-rules are `src/cli.ts:970-975` (observed 2026-12-12; CT-INT-001, CT-INT-003, CT-INT-004, CT-COV-001,
+rules are `src/cli.ts:970-975` (CT-INT-001, CT-INT-003, CT-INT-004, CT-COV-001,
 CT-MUT-001, CT-FRESH-001). The unregistered demo rule is the engine's N/A-path witness
-(fixture `case-14-not-applicable`); it stays unregistered per owner decision
-(`docs/decisions.md`, A2). This is the model working as specified, not a gap.
+(fixture `case-14-not-applicable`); it stays unregistered. This is the model working as specified, not a gap.
 
 ---
 
@@ -134,7 +133,7 @@ initiative §1.5's candidate fields:
 | Configuration         | supported                                      | per-rule config overrides applied at `src/cli.ts` (config seam `src/core/config.ts`); config can change thresholds/severity/enabled, never evidence semantics                                                                                                                                                                                                                                                               |
 | Result explanation    | required                                       | `reason` on every `RuleFinding`, "no silent verdicts" (`src/core/result.ts:77` comment, `RuleFinding` `:78`)                                                                                                                                                                                                                                                                                                                |
 | Severity or priority  | severity required, priority absent             | `severity: 'error' \| 'warning' \| 'info'` `:181`; no priority field exists and severity never drives verdicts or exit codes (`docs/limitations.md:441`)                                                                                                                                                                                                                                                                    |
-| Remediation guidance  | **not a field**                                | Guidance rides `rationale` `:214` / `limitations` `:216` / `docsUrl` `:218` and the rule catalog; a dedicated remediation field was rejected as unnecessary metadata (initiative §1.5 "Do not add unnecessary metadata"; decision recorded in the WP1 checkpoint)                                                                                                                                                           |
+| Remediation guidance  | **not a field**                                | Guidance rides `rationale` `:214` / `limitations` `:216` / `docsUrl` `:218` and the rule catalog; a dedicated remediation field was rejected as unnecessary metadata                                                                                                                                                                                                                                                        |
 | Known limitations     | documented per rule                            | `limitations` `:216` plus `docs/limitations.md` and `docs/rules/catalog.md`                                                                                                                                                                                                                                                                                                                                                 |
 | Rule version          | required at registration, optional in the type | `version?: string` (`RuleMetadata.version` in `src/core/rule.ts`), scheme `MAJOR.MINOR` (`'1.0'` for every shipped rule). `validateRule` rejects a missing/empty/malformed value (`guardIdentity`, `src/rules/registry.ts`), so every registered rule carries one. Bump trigger: a change to the rule's REPORT-IMPACT (report-visible behaviour for the same id); a refactor whose report bytes are identical does not bump |     |
 
@@ -167,14 +166,14 @@ only through the single construction seam `makeEvidenceRecord`
 The model preserves the six distinctions initiative §1.6 requires; each has a
 distinct representation:
 
-| Distinction                                     | Representation                                                                                                                                                                                                                                       |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No evidence collected (scan ran, found none)    | `value: 0` (or empty per-declaration record) with `availability: KNOWN`, `coverage: COMPLETE` — a decided fact, can support FAIL                                                                                                                     |
-| Evidence collected with value zero              | same as above: zero is a measurement only when the scan completed (`src/core/evaluation.ts:29-36` guard)                                                                                                                                             |
-| Evidence unavailable                            | `availability: UNKNOWN` + `reason` required (`:167-168`); rule policy decides INDETERMINATE — never a favorable default                                                                                                                              |
-| Evidence unsupported                            | `EvidenceStrength.UNSUPPORTED` record / `AnalysisStatus.UNSUPPORTED` envelope — explicit condition, never a zero (`src/adapters/adapter.ts:64-69`)                                                                                                   |
-| Evidence incomplete                             | `coverage: PARTIAL` / `Completeness.INCOMPLETE`; FAIL is blocked on PARTIAL counts (asymmetric guard, `src/core/evaluation.ts:29-36`)                                                                                                                |
-| Evidence not attributable to an individual test | file-level records stay in `AnalysisOutput.evidence` and are presented as file-level; mutation evidence is FILE-LEVEL ONLY by contract (`src/providers/mutation.ts:13-16`, roadmap:1086 "Do not assume file-level evidence is test-level evidence.") |
+| Distinction                                     | Representation                                                                                                                                                                                                                          |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No evidence collected (scan ran, found none)    | `value: 0` (or empty per-declaration record) with `availability: KNOWN`, `coverage: COMPLETE` — a decided fact, can support FAIL                                                                                                        |
+| Evidence collected with value zero              | same as above: zero is a measurement only when the scan completed (`src/core/evaluation.ts:29-36` guard)                                                                                                                                |
+| Evidence unavailable                            | `availability: UNKNOWN` + `reason` required (`:167-168`); rule policy decides INDETERMINATE — never a favorable default                                                                                                                 |
+| Evidence unsupported                            | `EvidenceStrength.UNSUPPORTED` record / `AnalysisStatus.UNSUPPORTED` envelope — explicit condition, never a zero (`src/adapters/adapter.ts:64-69`)                                                                                      |
+| Evidence incomplete                             | `coverage: PARTIAL` / `Completeness.INCOMPLETE`; FAIL is blocked on PARTIAL counts (asymmetric guard, `src/core/evaluation.ts:29-36`)                                                                                                   |
+| Evidence not attributable to an individual test | file-level records stay in `AnalysisOutput.evidence` and are presented as file-level; mutation evidence is FILE-LEVEL ONLY by contract (`src/providers/mutation.ts:13-16`, "Do not assume file-level evidence is test-level evidence.") |
 
 No subjective confidence score exists in the model, and none may be introduced as
 a substitute for missing evidence (initiative §1.6).
@@ -220,13 +219,12 @@ CheckTest does not:
   outcomes, not enforcement policy; CI gating is policy above this layer
   (`src/cli.ts:19-22` as cited by `docs/product-contract.md` §6).
 
-These are product boundaries at this baseline, not roadmap ambitions; the
-initiative (WP8) layers workflow dispositions above them without changing what
-any verdict means.
+These are product boundaries at this baseline, not roadmap ambitions; workflow
+dispositions layer above them without changing what any verdict means.
 
 ## 8. Execution evidence semantics (EA-3)
 
-Roadmap §5 EA-3: duration, retries, failures, skips/disabled, timeouts,
+Execution-evidence fields (EA-3): duration, retries, failures, skips/disabled, timeouts,
 counts, environment, run identity, filtered/partial runs. CheckTest never
 executes tests (no clock/timestamps/environment reads — contractual,
 docs/product-contract.md §1), so runtime evidence is not collectible by design.
@@ -259,7 +257,5 @@ carries only the selected rule(s); no silently-complete case found with
 evidence.
 
 **Field decision table.** (a) collected fields adequate — failures, counts,
-filtered/partial runs need no record. run identity → proposed record
-`jev/record/checktest-p2-ea3-field-run-identity-2026-11-27.md` (additive run-id,
-not created). (c) exclusion records not created:
-`checktest-p2-ea3-field-{duration,retries,skips-disabled,timeouts,environment}-2026-11-27.md`.
+filtered/partial runs need no record. run identity → proposed: an additive run-id record (not created). (c) exclusion records not created:
+duration, retries, skips/disabled, timeouts, environment.

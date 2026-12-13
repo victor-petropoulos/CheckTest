@@ -223,17 +223,15 @@ invocation analyzes exactly one test file (`:260-262`). `--coverage-map` is the
 only repeatable flag (`:227-233`). There is no per-test selector and no
 repo-wide scan mode.
 
-**Closed — 2026-11-21 (WP11, owner ruling #14).** The open item above is
+**Closed.** The open item above is
 settled: `check` never emits a separate human count summary. Rejected
 alternatives, one reason each: a stderr-only summary (a second output surface
 with no demonstrated need); an opt-in stdout summary flag (two documented
 stdout shapes when the envelope already carries the counters); an always-on
 stdout summary (changes the default report bytes); a new envelope key
 (ADR-042 freezes the envelope). The machine-readable `summary` object above
-stays the only summary, and stdout stays report-only. Source: the ask-jev
-record `jev/record/post-v1151-section47-summary-2026-11-21.md`; the default
-`check` stdout is pinned byte-for-byte by a test (`tests/cli.test.ts`, WP11
-task 24).
+stays the only summary, and stdout stays report-only. The default
+`check` stdout is pinned byte-for-byte by a test (`tests/cli.test.ts`).
 
 See also docs/evaluation-model.md §8 (EA-3) for execution-evidence field classification.
 

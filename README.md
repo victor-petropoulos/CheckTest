@@ -23,7 +23,7 @@ npm run build
 checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--jest-report <path>] [--jest-source-revision <rev>] [--config <path>] [--no-log]
 ```
 
-Full `--help` output (verified live at 2026-12-12 / HEAD 3f9f44c):
+Full `--help` output (verified live):
 
 ```
 Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--format <fmt>] [--config <path>]
@@ -180,7 +180,7 @@ Inspect the effective log dir with `checktest doctor --json` (env mode): its `lo
 
 Supported: Istanbul JSON, c8 JSON, per-test-run derived shape, and raw vitest `coverage-final.json` (flat Istanbul map, shape A) — parsed natively; malformed shape-A entries fail closed to `UNKNOWN`, never a zero-coverage `KNOWN`. See [docs/limitations.md](./docs/limitations.md) §25 for accepted shapes, freshness, and file-identity matching, and [supported syntax](./docs/supported-syntax.md#coverage-formats) for adapter-specific matching rules.
 
-Per-declaration coverage: the opt-in `--per-declaration-coverage` flag (default off; requires `--coverage-report`) attributes `line_coverage` evidence per declaration behind a tiered model ([Limitations §43](./docs/limitations.md#43-per-declaration-coverage-attribution-behind-a-flag-adr-045-council-verdict-3-2-b-2026-11-26); ADR-045). Tier 1 yields a numeric KNOWN covered-line count only when every precondition holds: `--per-test-run` attestation, a declared `--source-revision` equal to the analyzed revision, a KNOWN+COMPLETE mapped target, self-coverage, and exactly one declaration in the analyzed file. Tier 2/3 report availability UNKNOWN with no numeric value (missing is not zero). Coverage evidence is run-scoped file-level linkage reported per declaration — it is not per-test execution causality proof.
+Per-declaration coverage: the opt-in `--per-declaration-coverage` flag (default off; requires `--coverage-report`) attributes `line_coverage` evidence per declaration behind a tiered model ([Limitations §43](./docs/limitations.md#43-per-declaration-coverage-attribution-behind-a-flag)). Tier 1 yields a numeric KNOWN covered-line count only when every precondition holds: `--per-test-run` attestation, a declared `--source-revision` equal to the analyzed revision, a KNOWN+COMPLETE mapped target, self-coverage, and exactly one declaration in the analyzed file. Tier 2/3 report availability UNKNOWN with no numeric value (missing is not zero). Coverage evidence is run-scoped file-level linkage reported per declaration — it is not per-test execution causality proof.
 
 ### Jest advisory flaky signal
 
@@ -261,7 +261,7 @@ Read-only subcommands help orient a new user without running an analysis.
 ```sh
 checktest doctor            # human-readable env probe (exits 0)
 checktest doctor --json     # machine-readable env probe (kind: doctor, schemaVersion 0.6)
-checktest doctor --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts
+checktest doctor --test ./your.test.ts
 checktest doctor --test <path> --adapter <id>   # explicit adapter for the dispatch probe
 ```
 
@@ -277,7 +277,7 @@ checktest plan --test <path> [--json]
 
 ```
 checktest doctor (dispatch)
-Test: tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts
+Test: ./your.test.ts
 Adapter: typescript-jest-adapter (manifest) resolved
 ```
 
@@ -336,7 +336,7 @@ Evaluation:
   Fail at most: 0
 Severity: error
 Status: active
-Rationale: A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence (SPEC:490-525).
+Rationale: A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence.
 Limitations: Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.
 Docs URL: https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9
 ```
@@ -390,16 +390,16 @@ Jest, Vitest and Bun are supported natively. Mocha-class bare-global derivations
 - **Jest**: import from `jest` or any `@jest/*` subpath that ships runtime code
 - **Vitest**: import from `vitest` or `vitest/*`; bare `vi.<name>(...)` calls also count as a Vitest signal
 - **Bun**: import from `bun:test` → framework `bun`, `derived: false` (`detectFrameworkDetail()` in `src/adapters/typescript/support.ts`); never re-labeled as Jest or Vitest.
-- **Derived fallback**: bare `it`/`test` + `expect` (no import) → inferred as Jest; bare `describe`/`it`/`test` without `expect` → `mocha` ([limitations §22](./docs/limitations.md#22-mocha-class-bare-global-derivation-p2-sp2))
-- **Supertest chains**: `request(app).<method>(...).expect(...)` → `supertest-expect-status` / `supertest-expect-body` ([supported-syntax](./docs/supported-syntax.md#supertest-http-assertion-chains-sp3-2026-11-09))
+- **Derived fallback**: bare `it`/`test` + `expect` (no import) → inferred as Jest; bare `describe`/`it`/`test` without `expect` → `mocha` ([limitations §22](./docs/limitations.md#22-mocha-class-bare-global-derivation))
+- **Supertest chains**: `request(app).<method>(...).expect(...)` → `supertest-expect-status` / `supertest-expect-body` ([supported-syntax](./docs/supported-syntax.md#supertest-http-assertion-chains))
 - **JSX in `.js`**: files with JSX tags parse via `ts.ScriptKind.JSX` with TS fallback on diagnostics
 
-- **Framework-unknown (`analysisStatus: UNSUPPORTED`, reason `framework 'unknown' is outside the supported framework list [jest, vitest, mocha, bun]`)**: §31's Q5=B boundary was reversed by owner ruling 2026-12-06 (`bun` added to `SUPPORTED_FRAMEWORKS`; `bun:test` imports resolve to framework `bun` via `detectFrameworkDetail()` in `src/adapters/typescript/support.ts`). Action: run the file under a supported runner manifest/import (jest, vitest, mocha, bun); other frameworks are reported UNSUPPORTED and are not auto-detected or adapted. See [limitations §42](./docs/limitations.md).
+- **Framework-unknown (`analysisStatus: UNSUPPORTED`, reason `framework 'unknown' is outside the supported framework list [jest, vitest, mocha, bun]`)**: the framework boundary was reversed (`bun` added to `SUPPORTED_FRAMEWORKS`; `bun:test` imports resolve to framework `bun` via `detectFrameworkDetail()` in `src/adapters/typescript/support.ts`). Action: run the file under a supported runner manifest/import (jest, vitest, mocha, bun); other frameworks are reported UNSUPPORTED and are not auto-detected or adapted. See [limitations §42](./docs/limitations.md).
 
 - **Python**: `pytest` and `unittest`, statically collected (the file is never executed) → adapter id `python-pytest-adapter` ([supported-syntax Python section](./docs/supported-syntax.md#python); [limitations §23](./docs/limitations.md)). The native `tree-sitter` + `tree-sitter-python` parser is declared under `optionalDependencies` in package.json and may be skipped at install; when absent the adapter falls back to the `python3` stdlib-ast earned fallback ([limitations §23](./docs/limitations.md)). Example: `checktest check --test test_sample.py --adapter python-pytest-adapter`
-- **Python pytest depth (v1.21.0)**: literal `@pytest.mark.parametrize` lists expand additively to `parametrize_case_count` / `parametrize_cases` on the declaration's `assertion_count` record (identity unchanged; stacked literal decorators multiply). Same-file custom assertion helpers are counted `+1` and classified (`custom assertion helper call`); an unknown simple-name call emits an `unresolved call` signal instead of a fabricated assertion. See [supported-syntax AD-2 depth](./docs/supported-syntax.md#parametrization-helper-detection--unresolved-calls-ad-2-depth) and [limitations §44/§45](./docs/limitations.md).
+- **Python pytest depth (v1.21.0)**: literal `@pytest.mark.parametrize` lists expand additively to `parametrize_case_count` / `parametrize_cases` on the declaration's `assertion_count` record (identity unchanged; stacked literal decorators multiply). Same-file custom assertion helpers are counted `+1` and classified (`custom assertion helper call`); an unknown simple-name call emits an `unresolved call` signal instead of a fabricated assertion. See [supported-syntax Python depth](./docs/supported-syntax.md#parametrization-helper-detection--unresolved-calls) and [limitations §44/§45](./docs/limitations.md).
 
-See [supported syntax](./docs/supported-syntax.md) for assertion forms and [framework detection](./docs/supported-syntax.md#framework-detection) rules. See [docs/limitations.md](./docs/limitations.md) for declared gaps. Coverage rule CT-COV-001 is Active (activated 2026-11-07 via ADR-031); with an explicit `--coverage-map` it evaluates mapped coverage — see [docs/limitations.md](./docs/limitations.md) §14.
+See [supported syntax](./docs/supported-syntax.md) for assertion forms and [framework detection](./docs/supported-syntax.md#framework-detection) rules. See [docs/limitations.md](./docs/limitations.md) for declared gaps. Coverage rule CT-COV-001 is Active; with an explicit `--coverage-map` it evaluates mapped coverage — see [docs/limitations.md](./docs/limitations.md) §14.
 
 ## Agent Skill (using-checktest)
 
@@ -414,9 +414,9 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
 ```json
 {
   "test": {
-    "id": "tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts",
-    "name": "sample.test.ts",
-    "file": "tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts",
+    "id": "tests/example.test.ts",
+    "name": "example.test.ts",
+    "file": "tests/example.test.ts",
     "language": "typescript",
     "framework": "jest",
     "type": "UNIT"
@@ -460,7 +460,7 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
         ]
       },
       "location": {
-        "file": "tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts",
+        "file": "tests/example.test.ts",
         "line": 9
       }
     }
@@ -471,9 +471,9 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
       "result": "PASS",
       "reason": "CT-INT-001: assertion_count=1 >= 1",
       "evidence": ["assertion_count"],
-      "test_id": "tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts#it@8",
+      "test_id": "tests/example.test.ts#it@8",
       "location": {
-        "file": "tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts",
+        "file": "tests/example.test.ts",
         "line": 9
       }
     }
@@ -484,7 +484,7 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
   "testResults": [
     {
       "test": {
-        "id": "tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts#it@8",
+        "id": "tests/example.test.ts#it@8",
         "name": "adds two numbers",
         "line": 8,
         "declaration": "it"
@@ -518,7 +518,7 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
             ]
           },
           "location": {
-            "file": "tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts",
+            "file": "tests/example.test.ts",
             "line": 9
           }
         }
@@ -529,9 +529,9 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
           "result": "PASS",
           "reason": "CT-INT-001: assertion_count=1 >= 1",
           "evidence": ["assertion_count"],
-          "test_id": "tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts#it@8",
+          "test_id": "tests/example.test.ts#it@8",
           "location": {
-            "file": "tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts",
+            "file": "tests/example.test.ts",
             "line": 9
           }
         }
@@ -628,7 +628,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
       "evidence": ["assertion_count"],
       "ruleStatus": "active",
       "description": "A test should contain at least one executable verification of an observable outcome.",
-      "rationale": "A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence (SPEC:490-525).",
+      "rationale": "A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence.",
       "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
       "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
       "evidenceStrength": "EXECUTION_ESTABLISHED",
@@ -648,7 +648,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
       "evidence": ["assertion_count"],
       "ruleStatus": "active",
       "description": "A test should contain at least one executable verification of an observable outcome.",
-      "rationale": "A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence (SPEC:490-525).",
+      "rationale": "A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence.",
       "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
       "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
       "evidenceStrength": "SYNTAX_OBSERVED",
@@ -746,7 +746,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
           "evidence": ["assertion_count"],
           "ruleStatus": "active",
           "description": "A test should contain at least one executable verification of an observable outcome.",
-          "rationale": "A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence (SPEC:490-525).",
+          "rationale": "A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence.",
           "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
           "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
           "evidenceStrength": "EXECUTION_ESTABLISHED",
@@ -846,7 +846,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
           "evidence": ["assertion_count"],
           "ruleStatus": "active",
           "description": "A test should contain at least one executable verification of an observable outcome.",
-          "rationale": "A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence (SPEC:490-525).",
+          "rationale": "A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence.",
           "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
           "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
           "evidenceStrength": "SYNTAX_OBSERVED",
@@ -881,7 +881,6 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
 | [docs/limitations.md](./docs/limitations.md)               | Known gaps and intentional boundaries                                                           |
 | [docs/architecture.md](./docs/architecture.md)             | Evaluation lifecycle, adapter/evidence/rule/reporting model                                     |
 | [docs/evaluation-model.md](./docs/evaluation-model.md)     | Verdict, evidence and analysis-condition semantics                                              |
-| docs/product-contract.md                                   | Authoritative report/determinism/exit-code contract                                             |
 | [docs/reporting-contract.md](./docs/reporting-contract.md) | Wire contract: envelope, evidence, findings, testResults, summary, SARIF mapping, compatibility |
 | [docs/exit-codes.md](./docs/exit-codes.md)                 | Exit-code matrix per command, with source anchors                                               |
 | [docs/rules/catalog.md](./docs/rules/catalog.md)           | Per-rule data, applicability, evidence and limitations                                          |
