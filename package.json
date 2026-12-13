@@ -19,6 +19,11 @@
     "docs/limitations.md",
     "docs/supported-syntax.md",
     "docs/rules/catalog.md",
+    "docs/adr/ADR-049-advisory-flaky-signal-jest-ingestion.md",
+    "docs/architecture.md",
+    "docs/evaluation-model.md",
+    "docs/exit-codes.md",
+    "docs/reporting-contract.md",
     "schemas/checktest-report.schema.json"
   ],
   "engines": {

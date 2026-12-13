@@ -881,7 +881,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
 | [docs/limitations.md](./docs/limitations.md)               | Known gaps and intentional boundaries                                                           |
 | [docs/architecture.md](./docs/architecture.md)             | Evaluation lifecycle, adapter/evidence/rule/reporting model                                     |
 | [docs/evaluation-model.md](./docs/evaluation-model.md)     | Verdict, evidence and analysis-condition semantics                                              |
-| [docs/product-contract.md](./docs/product-contract.md)     | Authoritative report/determinism/exit-code contract                                             |
+| docs/product-contract.md                                   | Authoritative report/determinism/exit-code contract                                             |
 | [docs/reporting-contract.md](./docs/reporting-contract.md) | Wire contract: envelope, evidence, findings, testResults, summary, SARIF mapping, compatibility |
 | [docs/exit-codes.md](./docs/exit-codes.md)                 | Exit-code matrix per command, with source anchors                                               |
 | [docs/rules/catalog.md](./docs/rules/catalog.md)           | Per-rule data, applicability, evidence and limitations                                          |

@@ -2,7 +2,7 @@
 
 This document lists the intentional gaps in Milestone-1. Each is a documented known limitation, not a bug.
 
-Report/verdict semantics live in [docs/evaluation-model.md](evaluation-model.md) and the authoritative [docs/product-contract.md](product-contract.md); the evaluation lifecycle and reporting map live in [docs/architecture.md](architecture.md). This page lists limitations only and does not restate their schemas.
+Report/verdict semantics live in [docs/evaluation-model.md](evaluation-model.md) and the authoritative docs/product-contract.md; the evaluation lifecycle and reporting map live in [docs/architecture.md](architecture.md). This page lists limitations only and does not restate their schemas.
 
 ---
 
@@ -248,7 +248,7 @@ Setup: run your coverage tool to produce a JSON report (Istanbul-style `{ "cover
 
 **Per-test-run mode (opt-in, ADR-032):** a coverage report can be attested as a single-test-file run via the opt-in `--per-test-run` flag (`CoverageReportOptions.per_test_run`, parsed at the CLI/config layer). The claim stays file-level; with mapping + `KNOWN` + `COMPLETE` + explicit source revision, per-declaration records become numeric under the claim "the mapped production file was exercised in the run of this test file". A mapped-pair contradiction (unrelated report entries `PARTIAL`) only prepends a `veto-WARN:` reason and never gates the verdict. Revision-less reports stay `INDETERMINATE`; per-test-run numeric attribution is reached via explicit source-revision declaration / programmatic corpus harness.
 
-**Python mapped coverage (ADR-038, shipped):** the Python adapter applies the same mapped-coverage semantics for `--coverage-report` + `--coverage-map` (coverage.py JSON / lcov) as the TypeScript provider — the claim is file-level evidence linkage, not per-test causality. Mapped semantics are numeric only when the mapping is present with `KNOWN`+`COMPLETE` evidence and `--per-test-run` attestation; without `--per-test-run`, mapped declarations stay `INDETERMINATE`. Reason strings (verbatim, `src/adapters/python/collector.ts`): `coverage evidence mapped to <to>`, `no coverage data for <to>`, `coverage map supplied without --per-test-run attestation; mapped semantics not applied`, `coverage evidence from a run scoped to <testFile>`. See [coverage provider landscape](providers/coverage-provider-landscape.md) for per-test attribution and format-parser ownership.
+**Python mapped coverage (ADR-038, shipped):** the Python adapter applies the same mapped-coverage semantics for `--coverage-report` + `--coverage-map` (coverage.py JSON / lcov) as the TypeScript provider — the claim is file-level evidence linkage, not per-test causality. Mapped semantics are numeric only when the mapping is present with `KNOWN`+`COMPLETE` evidence and `--per-test-run` attestation; without `--per-test-run`, mapped declarations stay `INDETERMINATE`. Reason strings (verbatim, `src/adapters/python/collector.ts`): `coverage evidence mapped to <to>`, `no coverage data for <to>`, `coverage map supplied without --per-test-run attestation; mapped semantics not applied`, `coverage evidence from a run scoped to <testFile>`. See the coverage provider landscape for per-test attribution and format-parser ownership.
 
 **Source:** `src/providers/coverage.ts`, `src/cli.ts` (`--coverage-report`), `src/core/evidence.ts` (EvidenceRecord), `src/reporters/json.ts`.
 
