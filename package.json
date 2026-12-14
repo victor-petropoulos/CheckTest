@@ -1,6 +1,6 @@
 {
   "name": "checktest-cli",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Static test-quality analysis: deterministic evidence collector + rule engine",
   "license": "MIT",
   "repository": {
@@ -34,6 +34,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "pretest": "npm run build",
     "test": "jest --runInBand",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"schemas/**/*.json\"",

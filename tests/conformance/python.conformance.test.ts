@@ -106,6 +106,52 @@ function collectionShape(a: AnalysisOutput): { ids: string[]; fileKeys: string[]
 
 const idsOf = (a: AnalysisOutput): string[] => (a.tests ?? []).map((t) => t.test.id);
 
+/**
+ * Probe the native tree-sitter substrate on CF-DISC-001 (matrix-1 evidence).
+ * Returns the observed rootNode label and the ids collected through the probe;
+ * when tree-sitter is not installed the collector's earned python3-ast fallback
+ * answers and the default run's ids are returned (the forced-fallback test
+ * above already pins that substrate's output).
+ */
+function probeNativeSubstrate(source: string): { nativeRoot: string; collectedIds: string[] } {
+  const req = createRequire(join(__dirname, '..', '..', 'src', 'adapters', 'python', 'collector.ts'));
+  interface MinimalParser {
+    setLanguage(lang: unknown): void;
+    parse(src: string): { rootNode?: { type: string } };
+  }
+  let nativeRoot = 'tree-sitter-absent';
+  try {
+    const real = req('tree-sitter') as { Parser?: new () => MinimalParser; Tree?: { prototype: object } };
+    const python = req('tree-sitter-python');
+    const Inner = real.Parser ?? (real as unknown as new () => MinimalParser);
+    class Wrapped implements MinimalParser {
+      private inner: MinimalParser | null = null;
+      setLanguage(lang: unknown): void {
+        this.inner = new Inner();
+        this.inner.setLanguage(lang);
+      }
+      parse(src: string): { rootNode?: { type: string } } {
+        const tree = this.inner!.parse(src);
+        nativeRoot = tree.rootNode?.type ?? 'undefined';
+        return tree;
+      }
+    }
+    const collected = collectAnalysis(source, {
+      ...UNIT_OPTIONS,
+      substrateProbe: {
+        require: (id: string) => (id === 'tree-sitter' ? { Parser: Wrapped, Tree: real.Tree } : req(id)),
+        python3: process.env.PYTHON3 ?? undefined,
+      },
+    });
+    void python;
+    return { nativeRoot, collectedIds: idsOf(collected) };
+  } catch {
+    // tree-sitter not installed in this workspace: the earned python3-ast
+    // fallback is the substrate (collector.ts:340-353).
+    return { nativeRoot, collectedIds: idsOf(analyses.get('CF-DISC-001')!) };
+  }
+}
+
 /* ---- shared runs (top-level beforeAll: every test below reads these) ---- */
 
 let unitResults: Map<string, ConformanceResult>;
@@ -120,8 +166,128 @@ beforeAll(() => {
 
 describe('GROUP A: harness-independent conformance invariants (python)', () => {
   describe('§B cat 1 / adapter dispatch — every fixture collects through the extension layer', () => {
-    it.each(PY_FIXTURE_IDS)('%s: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', (id) => {
-      const r = unitResults.get(id)!;
+    it('CF-DISC-001: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', () => {
+      const r = unitResults.get('CF-DISC-001')!;
+      expect(['PASS', 'FAIL']).toContain(r.status);
+      expect(r.adapterId).toBe(PY_ADAPTER_ID);
+      expect(r.decidedBy).toBe('extension');
+      // Harness scopes manifest state to the fixture directory (harness.ts:13-16;
+      // collectFixture manifestExists at harness.ts:171-176): no package.json
+      // inside a fixture dir, so resolveAdapter's manifest layer finds no
+      // candidate (src/adapters/registry.ts:81) and the extension layer decides.
+    });
+    it('CF-ASSERT-001: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', () => {
+      const r = unitResults.get('CF-ASSERT-001')!;
+      expect(['PASS', 'FAIL']).toContain(r.status);
+      expect(r.adapterId).toBe(PY_ADAPTER_ID);
+      expect(r.decidedBy).toBe('extension');
+      // Harness scopes manifest state to the fixture directory (harness.ts:13-16;
+      // collectFixture manifestExists at harness.ts:171-176): no package.json
+      // inside a fixture dir, so resolveAdapter's manifest layer finds no
+      // candidate (src/adapters/registry.ts:81) and the extension layer decides.
+    });
+    it('CF-ASSERT-002: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', () => {
+      const r = unitResults.get('CF-ASSERT-002')!;
+      expect(['PASS', 'FAIL']).toContain(r.status);
+      expect(r.adapterId).toBe(PY_ADAPTER_ID);
+      expect(r.decidedBy).toBe('extension');
+      // Harness scopes manifest state to the fixture directory (harness.ts:13-16;
+      // collectFixture manifestExists at harness.ts:171-176): no package.json
+      // inside a fixture dir, so resolveAdapter's manifest layer finds no
+      // candidate (src/adapters/registry.ts:81) and the extension layer decides.
+    });
+    it('CF-ASSERT-003: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', () => {
+      const r = unitResults.get('CF-ASSERT-003')!;
+      expect(['PASS', 'FAIL']).toContain(r.status);
+      expect(r.adapterId).toBe(PY_ADAPTER_ID);
+      expect(r.decidedBy).toBe('extension');
+      // Harness scopes manifest state to the fixture directory (harness.ts:13-16;
+      // collectFixture manifestExists at harness.ts:171-176): no package.json
+      // inside a fixture dir, so resolveAdapter's manifest layer finds no
+      // candidate (src/adapters/registry.ts:81) and the extension layer decides.
+    });
+    it('CF-COND-001: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', () => {
+      const r = unitResults.get('CF-COND-001')!;
+      expect(['PASS', 'FAIL']).toContain(r.status);
+      expect(r.adapterId).toBe(PY_ADAPTER_ID);
+      expect(r.decidedBy).toBe('extension');
+      // Harness scopes manifest state to the fixture directory (harness.ts:13-16;
+      // collectFixture manifestExists at harness.ts:171-176): no package.json
+      // inside a fixture dir, so resolveAdapter's manifest layer finds no
+      // candidate (src/adapters/registry.ts:81) and the extension layer decides.
+    });
+    it('CF-HELPER-001: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', () => {
+      const r = unitResults.get('CF-HELPER-001')!;
+      expect(['PASS', 'FAIL']).toContain(r.status);
+      expect(r.adapterId).toBe(PY_ADAPTER_ID);
+      expect(r.decidedBy).toBe('extension');
+      // Harness scopes manifest state to the fixture directory (harness.ts:13-16;
+      // collectFixture manifestExists at harness.ts:171-176): no package.json
+      // inside a fixture dir, so resolveAdapter's manifest layer finds no
+      // candidate (src/adapters/registry.ts:81) and the extension layer decides.
+    });
+    it('CF-SETUP-001: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', () => {
+      const r = unitResults.get('CF-SETUP-001')!;
+      expect(['PASS', 'FAIL']).toContain(r.status);
+      expect(r.adapterId).toBe(PY_ADAPTER_ID);
+      expect(r.decidedBy).toBe('extension');
+      // Harness scopes manifest state to the fixture directory (harness.ts:13-16;
+      // collectFixture manifestExists at harness.ts:171-176): no package.json
+      // inside a fixture dir, so resolveAdapter's manifest layer finds no
+      // candidate (src/adapters/registry.ts:81) and the extension layer decides.
+    });
+    it('CF-NEST-001: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', () => {
+      const r = unitResults.get('CF-NEST-001')!;
+      expect(['PASS', 'FAIL']).toContain(r.status);
+      expect(r.adapterId).toBe(PY_ADAPTER_ID);
+      expect(r.decidedBy).toBe('extension');
+      // Harness scopes manifest state to the fixture directory (harness.ts:13-16;
+      // collectFixture manifestExists at harness.ts:171-176): no package.json
+      // inside a fixture dir, so resolveAdapter's manifest layer finds no
+      // candidate (src/adapters/registry.ts:81) and the extension layer decides.
+    });
+    it('CF-PARAM-001: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', () => {
+      const r = unitResults.get('CF-PARAM-001')!;
+      expect(['PASS', 'FAIL']).toContain(r.status);
+      expect(r.adapterId).toBe(PY_ADAPTER_ID);
+      expect(r.decidedBy).toBe('extension');
+      // Harness scopes manifest state to the fixture directory (harness.ts:13-16;
+      // collectFixture manifestExists at harness.ts:171-176): no package.json
+      // inside a fixture dir, so resolveAdapter's manifest layer finds no
+      // candidate (src/adapters/registry.ts:81) and the extension layer decides.
+    });
+    it('CF-PARAM-002: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', () => {
+      const r = unitResults.get('CF-PARAM-002')!;
+      expect(['PASS', 'FAIL']).toContain(r.status);
+      expect(r.adapterId).toBe(PY_ADAPTER_ID);
+      expect(r.decidedBy).toBe('extension');
+      // Harness scopes manifest state to the fixture directory (harness.ts:13-16;
+      // collectFixture manifestExists at harness.ts:171-176): no package.json
+      // inside a fixture dir, so resolveAdapter's manifest layer finds no
+      // candidate (src/adapters/registry.ts:81) and the extension layer decides.
+    });
+    it('CF-UNSUP-001: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', () => {
+      const r = unitResults.get('CF-UNSUP-001')!;
+      expect(['PASS', 'FAIL']).toContain(r.status);
+      expect(r.adapterId).toBe(PY_ADAPTER_ID);
+      expect(r.decidedBy).toBe('extension');
+      // Harness scopes manifest state to the fixture directory (harness.ts:13-16;
+      // collectFixture manifestExists at harness.ts:171-176): no package.json
+      // inside a fixture dir, so resolveAdapter's manifest layer finds no
+      // candidate (src/adapters/registry.ts:81) and the extension layer decides.
+    });
+    it('CF-INCOMP-001: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', () => {
+      const r = unitResults.get('CF-INCOMP-001')!;
+      expect(['PASS', 'FAIL']).toContain(r.status);
+      expect(r.adapterId).toBe(PY_ADAPTER_ID);
+      expect(r.decidedBy).toBe('extension');
+      // Harness scopes manifest state to the fixture directory (harness.ts:13-16;
+      // collectFixture manifestExists at harness.ts:171-176): no package.json
+      // inside a fixture dir, so resolveAdapter's manifest layer finds no
+      // candidate (src/adapters/registry.ts:81) and the extension layer decides.
+    });
+    it('CF-NORULE-001: status PASS|FAIL, adapter python-pytest-adapter, decidedBy extension', () => {
+      const r = unitResults.get('CF-NORULE-001')!;
       expect(['PASS', 'FAIL']).toContain(r.status);
       expect(r.adapterId).toBe(PY_ADAPTER_ID);
       expect(r.decidedBy).toBe('extension');
@@ -133,55 +299,503 @@ describe('GROUP A: harness-independent conformance invariants (python)', () => {
   });
 
   describe('§B cat 2 — identity shape, declaration order, repeat-call stability', () => {
-    it.each(PY_FIXTURE_IDS)(
-      '%s: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique',
-      (id) => {
-        const source = loadFixture(id).sources.python!;
-        const ids = collectionShape(analyses.get(id)!).ids;
-        const seen = new Set<string>();
-        let prevLine = -1;
-        for (const testId of ids) {
-          const m = /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId);
-          expect(m).not.toBeNull();
-          if (m === null) continue;
-          expect(m[1].endsWith(basename(source))).toBe(true); // <file> = the fixture source
-          expect(m[2].length).toBeGreaterThan(0); // declaration token non-empty
-          // Python id shape is <file>#<name>@<line>:<index> (collector.ts:1081):
-          // the middle token is the test NAME (test_ prefix — isTestFunction
-          // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
-          // declaration field ('def', collector.ts:1084) is pinned below.
-          expect(m[2].startsWith('test_')).toBe(true);
-          for (const t of analyses.get(id)!.tests ?? []) expect(t.test.declaration).toBe('def');
-          const line = Number(m[3]);
-          expect(line).toBeGreaterThanOrEqual(prevLine); // declaration order preserved
-          expect(Number(m[4])).toBeGreaterThanOrEqual(0); // same-line index
-          prevLine = line;
-          expect(seen.has(testId)).toBe(false); // deterministic, collision-free
-          seen.add(testId);
-        }
-      },
-    );
+    it('CF-DISC-001: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique', () => {
+      const source = loadFixture('CF-DISC-001').sources.python!;
+      const ids = collectionShape(analyses.get('CF-DISC-001')!).ids;
+      // Straight-line aggregates: each per-'CF-DISC-001' check below is the same check
+      // the former loop made, executed directly in the test body.
+      const parsed = ids.map((testId) => /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId));
+      expect(parsed.every((m) => m !== null)).toBe(true);
+      expect(parsed.every((m) => m !== null && m[1].endsWith(basename(source)))).toBe(true); // <file> = the fixture source
+      expect(parsed.every((m) => m !== null && m[2].length > 0)).toBe(true); // declaration token non-empty
+      // Python 'CF-DISC-001' shape is <file>#<name>@<line>:<index> (collector.ts:1081):
+      // the middle token is the test NAME (test_ prefix — isTestFunction
+      // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
+      // declaration field ('def', collector.ts:1084) is pinned below.
+      expect(parsed.every((m) => m !== null && m[2].startsWith('test_'))).toBe(true);
+      expect((analyses.get('CF-DISC-001')!.tests ?? []).every((t) => t.test.declaration === 'def')).toBe(true);
+      const lines = parsed.map((m) => (m === null ? Number.NaN : Number(m[3])));
+      expect(lines.every((line, i) => i === 0 || line >= lines[i - 1])).toBe(true); // declaration order preserved
+      expect(parsed.every((m) => m !== null && Number(m[4]) >= 0)).toBe(true); // same-line index
+      expect(new Set(ids).size).toBe(ids.length); // deterministic, collision-free
+    });
+    it('CF-ASSERT-001: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique', () => {
+      const source = loadFixture('CF-ASSERT-001').sources.python!;
+      const ids = collectionShape(analyses.get('CF-ASSERT-001')!).ids;
+      // Straight-line aggregates: each per-'CF-ASSERT-001' check below is the same check
+      // the former loop made, executed directly in the test body.
+      const parsed = ids.map((testId) => /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId));
+      expect(parsed.every((m) => m !== null)).toBe(true);
+      expect(parsed.every((m) => m !== null && m[1].endsWith(basename(source)))).toBe(true); // <file> = the fixture source
+      expect(parsed.every((m) => m !== null && m[2].length > 0)).toBe(true); // declaration token non-empty
+      // Python 'CF-ASSERT-001' shape is <file>#<name>@<line>:<index> (collector.ts:1081):
+      // the middle token is the test NAME (test_ prefix — isTestFunction
+      // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
+      // declaration field ('def', collector.ts:1084) is pinned below.
+      expect(parsed.every((m) => m !== null && m[2].startsWith('test_'))).toBe(true);
+      expect((analyses.get('CF-ASSERT-001')!.tests ?? []).every((t) => t.test.declaration === 'def')).toBe(true);
+      const lines = parsed.map((m) => (m === null ? Number.NaN : Number(m[3])));
+      expect(lines.every((line, i) => i === 0 || line >= lines[i - 1])).toBe(true); // declaration order preserved
+      expect(parsed.every((m) => m !== null && Number(m[4]) >= 0)).toBe(true); // same-line index
+      expect(new Set(ids).size).toBe(ids.length); // deterministic, collision-free
+    });
+    it('CF-ASSERT-002: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique', () => {
+      const source = loadFixture('CF-ASSERT-002').sources.python!;
+      const ids = collectionShape(analyses.get('CF-ASSERT-002')!).ids;
+      // Straight-line aggregates: each per-'CF-ASSERT-002' check below is the same check
+      // the former loop made, executed directly in the test body.
+      const parsed = ids.map((testId) => /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId));
+      expect(parsed.every((m) => m !== null)).toBe(true);
+      expect(parsed.every((m) => m !== null && m[1].endsWith(basename(source)))).toBe(true); // <file> = the fixture source
+      expect(parsed.every((m) => m !== null && m[2].length > 0)).toBe(true); // declaration token non-empty
+      // Python 'CF-ASSERT-002' shape is <file>#<name>@<line>:<index> (collector.ts:1081):
+      // the middle token is the test NAME (test_ prefix — isTestFunction
+      // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
+      // declaration field ('def', collector.ts:1084) is pinned below.
+      expect(parsed.every((m) => m !== null && m[2].startsWith('test_'))).toBe(true);
+      expect((analyses.get('CF-ASSERT-002')!.tests ?? []).every((t) => t.test.declaration === 'def')).toBe(true);
+      const lines = parsed.map((m) => (m === null ? Number.NaN : Number(m[3])));
+      expect(lines.every((line, i) => i === 0 || line >= lines[i - 1])).toBe(true); // declaration order preserved
+      expect(parsed.every((m) => m !== null && Number(m[4]) >= 0)).toBe(true); // same-line index
+      expect(new Set(ids).size).toBe(ids.length); // deterministic, collision-free
+    });
+    it('CF-ASSERT-003: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique', () => {
+      const source = loadFixture('CF-ASSERT-003').sources.python!;
+      const ids = collectionShape(analyses.get('CF-ASSERT-003')!).ids;
+      // Straight-line aggregates: each per-'CF-ASSERT-003' check below is the same check
+      // the former loop made, executed directly in the test body.
+      const parsed = ids.map((testId) => /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId));
+      expect(parsed.every((m) => m !== null)).toBe(true);
+      expect(parsed.every((m) => m !== null && m[1].endsWith(basename(source)))).toBe(true); // <file> = the fixture source
+      expect(parsed.every((m) => m !== null && m[2].length > 0)).toBe(true); // declaration token non-empty
+      // Python 'CF-ASSERT-003' shape is <file>#<name>@<line>:<index> (collector.ts:1081):
+      // the middle token is the test NAME (test_ prefix — isTestFunction
+      // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
+      // declaration field ('def', collector.ts:1084) is pinned below.
+      expect(parsed.every((m) => m !== null && m[2].startsWith('test_'))).toBe(true);
+      expect((analyses.get('CF-ASSERT-003')!.tests ?? []).every((t) => t.test.declaration === 'def')).toBe(true);
+      const lines = parsed.map((m) => (m === null ? Number.NaN : Number(m[3])));
+      expect(lines.every((line, i) => i === 0 || line >= lines[i - 1])).toBe(true); // declaration order preserved
+      expect(parsed.every((m) => m !== null && Number(m[4]) >= 0)).toBe(true); // same-line index
+      expect(new Set(ids).size).toBe(ids.length); // deterministic, collision-free
+    });
+    it('CF-COND-001: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique', () => {
+      const source = loadFixture('CF-COND-001').sources.python!;
+      const ids = collectionShape(analyses.get('CF-COND-001')!).ids;
+      // Straight-line aggregates: each per-'CF-COND-001' check below is the same check
+      // the former loop made, executed directly in the test body.
+      const parsed = ids.map((testId) => /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId));
+      expect(parsed.every((m) => m !== null)).toBe(true);
+      expect(parsed.every((m) => m !== null && m[1].endsWith(basename(source)))).toBe(true); // <file> = the fixture source
+      expect(parsed.every((m) => m !== null && m[2].length > 0)).toBe(true); // declaration token non-empty
+      // Python 'CF-COND-001' shape is <file>#<name>@<line>:<index> (collector.ts:1081):
+      // the middle token is the test NAME (test_ prefix — isTestFunction
+      // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
+      // declaration field ('def', collector.ts:1084) is pinned below.
+      expect(parsed.every((m) => m !== null && m[2].startsWith('test_'))).toBe(true);
+      expect((analyses.get('CF-COND-001')!.tests ?? []).every((t) => t.test.declaration === 'def')).toBe(true);
+      const lines = parsed.map((m) => (m === null ? Number.NaN : Number(m[3])));
+      expect(lines.every((line, i) => i === 0 || line >= lines[i - 1])).toBe(true); // declaration order preserved
+      expect(parsed.every((m) => m !== null && Number(m[4]) >= 0)).toBe(true); // same-line index
+      expect(new Set(ids).size).toBe(ids.length); // deterministic, collision-free
+    });
+    it('CF-HELPER-001: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique', () => {
+      const source = loadFixture('CF-HELPER-001').sources.python!;
+      const ids = collectionShape(analyses.get('CF-HELPER-001')!).ids;
+      // Straight-line aggregates: each per-'CF-HELPER-001' check below is the same check
+      // the former loop made, executed directly in the test body.
+      const parsed = ids.map((testId) => /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId));
+      expect(parsed.every((m) => m !== null)).toBe(true);
+      expect(parsed.every((m) => m !== null && m[1].endsWith(basename(source)))).toBe(true); // <file> = the fixture source
+      expect(parsed.every((m) => m !== null && m[2].length > 0)).toBe(true); // declaration token non-empty
+      // Python 'CF-HELPER-001' shape is <file>#<name>@<line>:<index> (collector.ts:1081):
+      // the middle token is the test NAME (test_ prefix — isTestFunction
+      // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
+      // declaration field ('def', collector.ts:1084) is pinned below.
+      expect(parsed.every((m) => m !== null && m[2].startsWith('test_'))).toBe(true);
+      expect((analyses.get('CF-HELPER-001')!.tests ?? []).every((t) => t.test.declaration === 'def')).toBe(true);
+      const lines = parsed.map((m) => (m === null ? Number.NaN : Number(m[3])));
+      expect(lines.every((line, i) => i === 0 || line >= lines[i - 1])).toBe(true); // declaration order preserved
+      expect(parsed.every((m) => m !== null && Number(m[4]) >= 0)).toBe(true); // same-line index
+      expect(new Set(ids).size).toBe(ids.length); // deterministic, collision-free
+    });
+    it('CF-SETUP-001: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique', () => {
+      const source = loadFixture('CF-SETUP-001').sources.python!;
+      const ids = collectionShape(analyses.get('CF-SETUP-001')!).ids;
+      // Straight-line aggregates: each per-'CF-SETUP-001' check below is the same check
+      // the former loop made, executed directly in the test body.
+      const parsed = ids.map((testId) => /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId));
+      expect(parsed.every((m) => m !== null)).toBe(true);
+      expect(parsed.every((m) => m !== null && m[1].endsWith(basename(source)))).toBe(true); // <file> = the fixture source
+      expect(parsed.every((m) => m !== null && m[2].length > 0)).toBe(true); // declaration token non-empty
+      // Python 'CF-SETUP-001' shape is <file>#<name>@<line>:<index> (collector.ts:1081):
+      // the middle token is the test NAME (test_ prefix — isTestFunction
+      // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
+      // declaration field ('def', collector.ts:1084) is pinned below.
+      expect(parsed.every((m) => m !== null && m[2].startsWith('test_'))).toBe(true);
+      expect((analyses.get('CF-SETUP-001')!.tests ?? []).every((t) => t.test.declaration === 'def')).toBe(true);
+      const lines = parsed.map((m) => (m === null ? Number.NaN : Number(m[3])));
+      expect(lines.every((line, i) => i === 0 || line >= lines[i - 1])).toBe(true); // declaration order preserved
+      expect(parsed.every((m) => m !== null && Number(m[4]) >= 0)).toBe(true); // same-line index
+      expect(new Set(ids).size).toBe(ids.length); // deterministic, collision-free
+    });
+    it('CF-NEST-001: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique', () => {
+      const source = loadFixture('CF-NEST-001').sources.python!;
+      const ids = collectionShape(analyses.get('CF-NEST-001')!).ids;
+      // Straight-line aggregates: each per-'CF-NEST-001' check below is the same check
+      // the former loop made, executed directly in the test body.
+      const parsed = ids.map((testId) => /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId));
+      expect(parsed.every((m) => m !== null)).toBe(true);
+      expect(parsed.every((m) => m !== null && m[1].endsWith(basename(source)))).toBe(true); // <file> = the fixture source
+      expect(parsed.every((m) => m !== null && m[2].length > 0)).toBe(true); // declaration token non-empty
+      // Python 'CF-NEST-001' shape is <file>#<name>@<line>:<index> (collector.ts:1081):
+      // the middle token is the test NAME (test_ prefix — isTestFunction
+      // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
+      // declaration field ('def', collector.ts:1084) is pinned below.
+      expect(parsed.every((m) => m !== null && m[2].startsWith('test_'))).toBe(true);
+      expect((analyses.get('CF-NEST-001')!.tests ?? []).every((t) => t.test.declaration === 'def')).toBe(true);
+      const lines = parsed.map((m) => (m === null ? Number.NaN : Number(m[3])));
+      expect(lines.every((line, i) => i === 0 || line >= lines[i - 1])).toBe(true); // declaration order preserved
+      expect(parsed.every((m) => m !== null && Number(m[4]) >= 0)).toBe(true); // same-line index
+      expect(new Set(ids).size).toBe(ids.length); // deterministic, collision-free
+    });
+    it('CF-PARAM-001: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique', () => {
+      const source = loadFixture('CF-PARAM-001').sources.python!;
+      const ids = collectionShape(analyses.get('CF-PARAM-001')!).ids;
+      // Straight-line aggregates: each per-'CF-PARAM-001' check below is the same check
+      // the former loop made, executed directly in the test body.
+      const parsed = ids.map((testId) => /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId));
+      expect(parsed.every((m) => m !== null)).toBe(true);
+      expect(parsed.every((m) => m !== null && m[1].endsWith(basename(source)))).toBe(true); // <file> = the fixture source
+      expect(parsed.every((m) => m !== null && m[2].length > 0)).toBe(true); // declaration token non-empty
+      // Python 'CF-PARAM-001' shape is <file>#<name>@<line>:<index> (collector.ts:1081):
+      // the middle token is the test NAME (test_ prefix — isTestFunction
+      // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
+      // declaration field ('def', collector.ts:1084) is pinned below.
+      expect(parsed.every((m) => m !== null && m[2].startsWith('test_'))).toBe(true);
+      expect((analyses.get('CF-PARAM-001')!.tests ?? []).every((t) => t.test.declaration === 'def')).toBe(true);
+      const lines = parsed.map((m) => (m === null ? Number.NaN : Number(m[3])));
+      expect(lines.every((line, i) => i === 0 || line >= lines[i - 1])).toBe(true); // declaration order preserved
+      expect(parsed.every((m) => m !== null && Number(m[4]) >= 0)).toBe(true); // same-line index
+      expect(new Set(ids).size).toBe(ids.length); // deterministic, collision-free
+    });
+    it('CF-PARAM-002: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique', () => {
+      const source = loadFixture('CF-PARAM-002').sources.python!;
+      const ids = collectionShape(analyses.get('CF-PARAM-002')!).ids;
+      // Straight-line aggregates: each per-'CF-PARAM-002' check below is the same check
+      // the former loop made, executed directly in the test body.
+      const parsed = ids.map((testId) => /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId));
+      expect(parsed.every((m) => m !== null)).toBe(true);
+      expect(parsed.every((m) => m !== null && m[1].endsWith(basename(source)))).toBe(true); // <file> = the fixture source
+      expect(parsed.every((m) => m !== null && m[2].length > 0)).toBe(true); // declaration token non-empty
+      // Python 'CF-PARAM-002' shape is <file>#<name>@<line>:<index> (collector.ts:1081):
+      // the middle token is the test NAME (test_ prefix — isTestFunction
+      // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
+      // declaration field ('def', collector.ts:1084) is pinned below.
+      expect(parsed.every((m) => m !== null && m[2].startsWith('test_'))).toBe(true);
+      expect((analyses.get('CF-PARAM-002')!.tests ?? []).every((t) => t.test.declaration === 'def')).toBe(true);
+      const lines = parsed.map((m) => (m === null ? Number.NaN : Number(m[3])));
+      expect(lines.every((line, i) => i === 0 || line >= lines[i - 1])).toBe(true); // declaration order preserved
+      expect(parsed.every((m) => m !== null && Number(m[4]) >= 0)).toBe(true); // same-line index
+      expect(new Set(ids).size).toBe(ids.length); // deterministic, collision-free
+    });
+    it('CF-UNSUP-001: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique', () => {
+      const source = loadFixture('CF-UNSUP-001').sources.python!;
+      const ids = collectionShape(analyses.get('CF-UNSUP-001')!).ids;
+      // Straight-line aggregates: each per-'CF-UNSUP-001' check below is the same check
+      // the former loop made, executed directly in the test body.
+      const parsed = ids.map((testId) => /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId));
+      expect(parsed.every((m) => m !== null)).toBe(true);
+      expect(parsed.every((m) => m !== null && m[1].endsWith(basename(source)))).toBe(true); // <file> = the fixture source
+      expect(parsed.every((m) => m !== null && m[2].length > 0)).toBe(true); // declaration token non-empty
+      // Python 'CF-UNSUP-001' shape is <file>#<name>@<line>:<index> (collector.ts:1081):
+      // the middle token is the test NAME (test_ prefix — isTestFunction
+      // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
+      // declaration field ('def', collector.ts:1084) is pinned below.
+      expect(parsed.every((m) => m !== null && m[2].startsWith('test_'))).toBe(true);
+      expect((analyses.get('CF-UNSUP-001')!.tests ?? []).every((t) => t.test.declaration === 'def')).toBe(true);
+      const lines = parsed.map((m) => (m === null ? Number.NaN : Number(m[3])));
+      expect(lines.every((line, i) => i === 0 || line >= lines[i - 1])).toBe(true); // declaration order preserved
+      expect(parsed.every((m) => m !== null && Number(m[4]) >= 0)).toBe(true); // same-line index
+      expect(new Set(ids).size).toBe(ids.length); // deterministic, collision-free
+    });
+    it('CF-INCOMP-001: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique', () => {
+      const source = loadFixture('CF-INCOMP-001').sources.python!;
+      const ids = collectionShape(analyses.get('CF-INCOMP-001')!).ids;
+      // Straight-line aggregates: each per-'CF-INCOMP-001' check below is the same check
+      // the former loop made, executed directly in the test body.
+      const parsed = ids.map((testId) => /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId));
+      expect(parsed.every((m) => m !== null)).toBe(true);
+      expect(parsed.every((m) => m !== null && m[1].endsWith(basename(source)))).toBe(true); // <file> = the fixture source
+      expect(parsed.every((m) => m !== null && m[2].length > 0)).toBe(true); // declaration token non-empty
+      // Python 'CF-INCOMP-001' shape is <file>#<name>@<line>:<index> (collector.ts:1081):
+      // the middle token is the test NAME (test_ prefix — isTestFunction
+      // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
+      // declaration field ('def', collector.ts:1084) is pinned below.
+      expect(parsed.every((m) => m !== null && m[2].startsWith('test_'))).toBe(true);
+      expect((analyses.get('CF-INCOMP-001')!.tests ?? []).every((t) => t.test.declaration === 'def')).toBe(true);
+      const lines = parsed.map((m) => (m === null ? Number.NaN : Number(m[3])));
+      expect(lines.every((line, i) => i === 0 || line >= lines[i - 1])).toBe(true); // declaration order preserved
+      expect(parsed.every((m) => m !== null && Number(m[4]) >= 0)).toBe(true); // same-line index
+      expect(new Set(ids).size).toBe(ids.length); // deterministic, collision-free
+    });
+    it('CF-NORULE-001: ids match <file>#<declaration>@<line>:<index>, declaration def, ascending, unique', () => {
+      const source = loadFixture('CF-NORULE-001').sources.python!;
+      const ids = collectionShape(analyses.get('CF-NORULE-001')!).ids;
+      // Straight-line aggregates: each per-'CF-NORULE-001' check below is the same check
+      // the former loop made, executed directly in the test body.
+      const parsed = ids.map((testId) => /^(.+)#([^#@]+)@(\d+):(\d+)$/.exec(testId));
+      expect(parsed.every((m) => m !== null)).toBe(true);
+      expect(parsed.every((m) => m !== null && m[1].endsWith(basename(source)))).toBe(true); // <file> = the fixture source
+      expect(parsed.every((m) => m !== null && m[2].length > 0)).toBe(true); // declaration token non-empty
+      // Python 'CF-NORULE-001' shape is <file>#<name>@<line>:<index> (collector.ts:1081):
+      // the middle token is the test NAME (test_ prefix — isTestFunction
+      // collector.ts:359-363, AST_SCRIPT collector.ts:179); the TestIdentity
+      // declaration field ('def', collector.ts:1084) is pinned below.
+      expect(parsed.every((m) => m !== null && m[2].startsWith('test_'))).toBe(true);
+      expect((analyses.get('CF-NORULE-001')!.tests ?? []).every((t) => t.test.declaration === 'def')).toBe(true);
+      const lines = parsed.map((m) => (m === null ? Number.NaN : Number(m[3])));
+      expect(lines.every((line, i) => i === 0 || line >= lines[i - 1])).toBe(true); // declaration order preserved
+      expect(parsed.every((m) => m !== null && Number(m[4]) >= 0)).toBe(true); // same-line index
+      expect(new Set(ids).size).toBe(ids.length); // deterministic, collision-free
+    });
 
-    it.each(PY_FIXTURE_IDS)('%s: two collects produce identical ids and evidence keys', (id) => {
-      const a = collectDirect(id);
-      const b = collectDirect(id);
+    it('CF-DISC-001: two collects produce identical ids and evidence keys', () => {
+      const a = collectDirect('CF-DISC-001');
+      const b = collectDirect('CF-DISC-001');
+      expect(collectionShape(b)).toEqual(collectionShape(a));
+    });
+    it('CF-ASSERT-001: two collects produce identical ids and evidence keys', () => {
+      const a = collectDirect('CF-ASSERT-001');
+      const b = collectDirect('CF-ASSERT-001');
+      expect(collectionShape(b)).toEqual(collectionShape(a));
+    });
+    it('CF-ASSERT-002: two collects produce identical ids and evidence keys', () => {
+      const a = collectDirect('CF-ASSERT-002');
+      const b = collectDirect('CF-ASSERT-002');
+      expect(collectionShape(b)).toEqual(collectionShape(a));
+    });
+    it('CF-ASSERT-003: two collects produce identical ids and evidence keys', () => {
+      const a = collectDirect('CF-ASSERT-003');
+      const b = collectDirect('CF-ASSERT-003');
+      expect(collectionShape(b)).toEqual(collectionShape(a));
+    });
+    it('CF-COND-001: two collects produce identical ids and evidence keys', () => {
+      const a = collectDirect('CF-COND-001');
+      const b = collectDirect('CF-COND-001');
+      expect(collectionShape(b)).toEqual(collectionShape(a));
+    });
+    it('CF-HELPER-001: two collects produce identical ids and evidence keys', () => {
+      const a = collectDirect('CF-HELPER-001');
+      const b = collectDirect('CF-HELPER-001');
+      expect(collectionShape(b)).toEqual(collectionShape(a));
+    });
+    it('CF-SETUP-001: two collects produce identical ids and evidence keys', () => {
+      const a = collectDirect('CF-SETUP-001');
+      const b = collectDirect('CF-SETUP-001');
+      expect(collectionShape(b)).toEqual(collectionShape(a));
+    });
+    it('CF-NEST-001: two collects produce identical ids and evidence keys', () => {
+      const a = collectDirect('CF-NEST-001');
+      const b = collectDirect('CF-NEST-001');
+      expect(collectionShape(b)).toEqual(collectionShape(a));
+    });
+    it('CF-PARAM-001: two collects produce identical ids and evidence keys', () => {
+      const a = collectDirect('CF-PARAM-001');
+      const b = collectDirect('CF-PARAM-001');
+      expect(collectionShape(b)).toEqual(collectionShape(a));
+    });
+    it('CF-PARAM-002: two collects produce identical ids and evidence keys', () => {
+      const a = collectDirect('CF-PARAM-002');
+      const b = collectDirect('CF-PARAM-002');
+      expect(collectionShape(b)).toEqual(collectionShape(a));
+    });
+    it('CF-UNSUP-001: two collects produce identical ids and evidence keys', () => {
+      const a = collectDirect('CF-UNSUP-001');
+      const b = collectDirect('CF-UNSUP-001');
+      expect(collectionShape(b)).toEqual(collectionShape(a));
+    });
+    it('CF-INCOMP-001: two collects produce identical ids and evidence keys', () => {
+      const a = collectDirect('CF-INCOMP-001');
+      const b = collectDirect('CF-INCOMP-001');
+      expect(collectionShape(b)).toEqual(collectionShape(a));
+    });
+    it('CF-NORULE-001: two collects produce identical ids and evidence keys', () => {
+      const a = collectDirect('CF-NORULE-001');
+      const b = collectDirect('CF-NORULE-001');
       expect(collectionShape(b)).toEqual(collectionShape(a));
     });
   });
 
   describe('§B cat 6 — evidence field-shape, constants, enums', () => {
-    it.each(PY_FIXTURE_IDS)('%s: every per-test assertion_count record carries the required field set', (id) => {
-      for (const t of analyses.get(id)!.tests ?? []) {
-        const ac: EvidenceRecord | undefined = t.evidence['assertion_count'];
-        expect(ac).toBeDefined();
-        if (ac === undefined) continue;
-        for (const field of REQUIRED_AC_FIELDS) expect(ac).toHaveProperty(field);
-        expect(ac.source).toBe(PY_ADAPTER_ID);
-        expect(ac.collector_version).toBe('0.1.0');
-        expect(Object.values(Availability)).toContain(ac.availability);
-        expect(Object.values(Provenance)).toContain(ac.provenance);
-        expect(Object.values(CollectionStatus)).toContain(ac.coverage.status);
-      }
+    it('CF-DISC-001: every per-test assertion_count record carries the required field set', () => {
+      // Straight-line aggregates: every per-test record is defined and carries
+      // the required field set, constants and enum values (each former
+      // per-record check preserved as an aggregate over the same records).
+      const acs = (analyses.get('CF-DISC-001')!.tests ?? []).map((t) => t.evidence['assertion_count']);
+      expect(acs.every((ac) => ac !== undefined)).toBe(true);
+      expect(acs.every((ac) => REQUIRED_AC_FIELDS.every((field) => field in ac!))).toBe(true);
+      expect(acs.every((ac) => ac!.source === PY_ADAPTER_ID)).toBe(true);
+      expect(acs.every((ac) => ac!.collector_version === '0.1.0')).toBe(true);
+      expect(acs.every((ac) => Object.values(Availability).includes(ac!.availability))).toBe(true);
+      expect(acs.every((ac) => Object.values(Provenance).includes(ac!.provenance))).toBe(true);
+      expect(acs.every((ac) => Object.values(CollectionStatus).includes(ac!.coverage.status))).toBe(true);
+    });
+    it('CF-ASSERT-001: every per-test assertion_count record carries the required field set', () => {
+      // Straight-line aggregates: every per-test record is defined and carries
+      // the required field set, constants and enum values (each former
+      // per-record check preserved as an aggregate over the same records).
+      const acs = (analyses.get('CF-ASSERT-001')!.tests ?? []).map((t) => t.evidence['assertion_count']);
+      expect(acs.every((ac) => ac !== undefined)).toBe(true);
+      expect(acs.every((ac) => REQUIRED_AC_FIELDS.every((field) => field in ac!))).toBe(true);
+      expect(acs.every((ac) => ac!.source === PY_ADAPTER_ID)).toBe(true);
+      expect(acs.every((ac) => ac!.collector_version === '0.1.0')).toBe(true);
+      expect(acs.every((ac) => Object.values(Availability).includes(ac!.availability))).toBe(true);
+      expect(acs.every((ac) => Object.values(Provenance).includes(ac!.provenance))).toBe(true);
+      expect(acs.every((ac) => Object.values(CollectionStatus).includes(ac!.coverage.status))).toBe(true);
+    });
+    it('CF-ASSERT-002: every per-test assertion_count record carries the required field set', () => {
+      // Straight-line aggregates: every per-test record is defined and carries
+      // the required field set, constants and enum values (each former
+      // per-record check preserved as an aggregate over the same records).
+      const acs = (analyses.get('CF-ASSERT-002')!.tests ?? []).map((t) => t.evidence['assertion_count']);
+      expect(acs.every((ac) => ac !== undefined)).toBe(true);
+      expect(acs.every((ac) => REQUIRED_AC_FIELDS.every((field) => field in ac!))).toBe(true);
+      expect(acs.every((ac) => ac!.source === PY_ADAPTER_ID)).toBe(true);
+      expect(acs.every((ac) => ac!.collector_version === '0.1.0')).toBe(true);
+      expect(acs.every((ac) => Object.values(Availability).includes(ac!.availability))).toBe(true);
+      expect(acs.every((ac) => Object.values(Provenance).includes(ac!.provenance))).toBe(true);
+      expect(acs.every((ac) => Object.values(CollectionStatus).includes(ac!.coverage.status))).toBe(true);
+    });
+    it('CF-ASSERT-003: every per-test assertion_count record carries the required field set', () => {
+      // Straight-line aggregates: every per-test record is defined and carries
+      // the required field set, constants and enum values (each former
+      // per-record check preserved as an aggregate over the same records).
+      const acs = (analyses.get('CF-ASSERT-003')!.tests ?? []).map((t) => t.evidence['assertion_count']);
+      expect(acs.every((ac) => ac !== undefined)).toBe(true);
+      expect(acs.every((ac) => REQUIRED_AC_FIELDS.every((field) => field in ac!))).toBe(true);
+      expect(acs.every((ac) => ac!.source === PY_ADAPTER_ID)).toBe(true);
+      expect(acs.every((ac) => ac!.collector_version === '0.1.0')).toBe(true);
+      expect(acs.every((ac) => Object.values(Availability).includes(ac!.availability))).toBe(true);
+      expect(acs.every((ac) => Object.values(Provenance).includes(ac!.provenance))).toBe(true);
+      expect(acs.every((ac) => Object.values(CollectionStatus).includes(ac!.coverage.status))).toBe(true);
+    });
+    it('CF-COND-001: every per-test assertion_count record carries the required field set', () => {
+      // Straight-line aggregates: every per-test record is defined and carries
+      // the required field set, constants and enum values (each former
+      // per-record check preserved as an aggregate over the same records).
+      const acs = (analyses.get('CF-COND-001')!.tests ?? []).map((t) => t.evidence['assertion_count']);
+      expect(acs.every((ac) => ac !== undefined)).toBe(true);
+      expect(acs.every((ac) => REQUIRED_AC_FIELDS.every((field) => field in ac!))).toBe(true);
+      expect(acs.every((ac) => ac!.source === PY_ADAPTER_ID)).toBe(true);
+      expect(acs.every((ac) => ac!.collector_version === '0.1.0')).toBe(true);
+      expect(acs.every((ac) => Object.values(Availability).includes(ac!.availability))).toBe(true);
+      expect(acs.every((ac) => Object.values(Provenance).includes(ac!.provenance))).toBe(true);
+      expect(acs.every((ac) => Object.values(CollectionStatus).includes(ac!.coverage.status))).toBe(true);
+    });
+    it('CF-HELPER-001: every per-test assertion_count record carries the required field set', () => {
+      // Straight-line aggregates: every per-test record is defined and carries
+      // the required field set, constants and enum values (each former
+      // per-record check preserved as an aggregate over the same records).
+      const acs = (analyses.get('CF-HELPER-001')!.tests ?? []).map((t) => t.evidence['assertion_count']);
+      expect(acs.every((ac) => ac !== undefined)).toBe(true);
+      expect(acs.every((ac) => REQUIRED_AC_FIELDS.every((field) => field in ac!))).toBe(true);
+      expect(acs.every((ac) => ac!.source === PY_ADAPTER_ID)).toBe(true);
+      expect(acs.every((ac) => ac!.collector_version === '0.1.0')).toBe(true);
+      expect(acs.every((ac) => Object.values(Availability).includes(ac!.availability))).toBe(true);
+      expect(acs.every((ac) => Object.values(Provenance).includes(ac!.provenance))).toBe(true);
+      expect(acs.every((ac) => Object.values(CollectionStatus).includes(ac!.coverage.status))).toBe(true);
+    });
+    it('CF-SETUP-001: every per-test assertion_count record carries the required field set', () => {
+      // Straight-line aggregates: every per-test record is defined and carries
+      // the required field set, constants and enum values (each former
+      // per-record check preserved as an aggregate over the same records).
+      const acs = (analyses.get('CF-SETUP-001')!.tests ?? []).map((t) => t.evidence['assertion_count']);
+      expect(acs.every((ac) => ac !== undefined)).toBe(true);
+      expect(acs.every((ac) => REQUIRED_AC_FIELDS.every((field) => field in ac!))).toBe(true);
+      expect(acs.every((ac) => ac!.source === PY_ADAPTER_ID)).toBe(true);
+      expect(acs.every((ac) => ac!.collector_version === '0.1.0')).toBe(true);
+      expect(acs.every((ac) => Object.values(Availability).includes(ac!.availability))).toBe(true);
+      expect(acs.every((ac) => Object.values(Provenance).includes(ac!.provenance))).toBe(true);
+      expect(acs.every((ac) => Object.values(CollectionStatus).includes(ac!.coverage.status))).toBe(true);
+    });
+    it('CF-NEST-001: every per-test assertion_count record carries the required field set', () => {
+      // Straight-line aggregates: every per-test record is defined and carries
+      // the required field set, constants and enum values (each former
+      // per-record check preserved as an aggregate over the same records).
+      const acs = (analyses.get('CF-NEST-001')!.tests ?? []).map((t) => t.evidence['assertion_count']);
+      expect(acs.every((ac) => ac !== undefined)).toBe(true);
+      expect(acs.every((ac) => REQUIRED_AC_FIELDS.every((field) => field in ac!))).toBe(true);
+      expect(acs.every((ac) => ac!.source === PY_ADAPTER_ID)).toBe(true);
+      expect(acs.every((ac) => ac!.collector_version === '0.1.0')).toBe(true);
+      expect(acs.every((ac) => Object.values(Availability).includes(ac!.availability))).toBe(true);
+      expect(acs.every((ac) => Object.values(Provenance).includes(ac!.provenance))).toBe(true);
+      expect(acs.every((ac) => Object.values(CollectionStatus).includes(ac!.coverage.status))).toBe(true);
+    });
+    it('CF-PARAM-001: every per-test assertion_count record carries the required field set', () => {
+      // Straight-line aggregates: every per-test record is defined and carries
+      // the required field set, constants and enum values (each former
+      // per-record check preserved as an aggregate over the same records).
+      const acs = (analyses.get('CF-PARAM-001')!.tests ?? []).map((t) => t.evidence['assertion_count']);
+      expect(acs.every((ac) => ac !== undefined)).toBe(true);
+      expect(acs.every((ac) => REQUIRED_AC_FIELDS.every((field) => field in ac!))).toBe(true);
+      expect(acs.every((ac) => ac!.source === PY_ADAPTER_ID)).toBe(true);
+      expect(acs.every((ac) => ac!.collector_version === '0.1.0')).toBe(true);
+      expect(acs.every((ac) => Object.values(Availability).includes(ac!.availability))).toBe(true);
+      expect(acs.every((ac) => Object.values(Provenance).includes(ac!.provenance))).toBe(true);
+      expect(acs.every((ac) => Object.values(CollectionStatus).includes(ac!.coverage.status))).toBe(true);
+    });
+    it('CF-PARAM-002: every per-test assertion_count record carries the required field set', () => {
+      // Straight-line aggregates: every per-test record is defined and carries
+      // the required field set, constants and enum values (each former
+      // per-record check preserved as an aggregate over the same records).
+      const acs = (analyses.get('CF-PARAM-002')!.tests ?? []).map((t) => t.evidence['assertion_count']);
+      expect(acs.every((ac) => ac !== undefined)).toBe(true);
+      expect(acs.every((ac) => REQUIRED_AC_FIELDS.every((field) => field in ac!))).toBe(true);
+      expect(acs.every((ac) => ac!.source === PY_ADAPTER_ID)).toBe(true);
+      expect(acs.every((ac) => ac!.collector_version === '0.1.0')).toBe(true);
+      expect(acs.every((ac) => Object.values(Availability).includes(ac!.availability))).toBe(true);
+      expect(acs.every((ac) => Object.values(Provenance).includes(ac!.provenance))).toBe(true);
+      expect(acs.every((ac) => Object.values(CollectionStatus).includes(ac!.coverage.status))).toBe(true);
+    });
+    it('CF-UNSUP-001: every per-test assertion_count record carries the required field set', () => {
+      // Straight-line aggregates: every per-test record is defined and carries
+      // the required field set, constants and enum values (each former
+      // per-record check preserved as an aggregate over the same records).
+      const acs = (analyses.get('CF-UNSUP-001')!.tests ?? []).map((t) => t.evidence['assertion_count']);
+      expect(acs.every((ac) => ac !== undefined)).toBe(true);
+      expect(acs.every((ac) => REQUIRED_AC_FIELDS.every((field) => field in ac!))).toBe(true);
+      expect(acs.every((ac) => ac!.source === PY_ADAPTER_ID)).toBe(true);
+      expect(acs.every((ac) => ac!.collector_version === '0.1.0')).toBe(true);
+      expect(acs.every((ac) => Object.values(Availability).includes(ac!.availability))).toBe(true);
+      expect(acs.every((ac) => Object.values(Provenance).includes(ac!.provenance))).toBe(true);
+      expect(acs.every((ac) => Object.values(CollectionStatus).includes(ac!.coverage.status))).toBe(true);
+    });
+    it('CF-INCOMP-001: every per-test assertion_count record carries the required field set', () => {
+      // Straight-line aggregates: every per-test record is defined and carries
+      // the required field set, constants and enum values (each former
+      // per-record check preserved as an aggregate over the same records).
+      const acs = (analyses.get('CF-INCOMP-001')!.tests ?? []).map((t) => t.evidence['assertion_count']);
+      expect(acs.every((ac) => ac !== undefined)).toBe(true);
+      expect(acs.every((ac) => REQUIRED_AC_FIELDS.every((field) => field in ac!))).toBe(true);
+      expect(acs.every((ac) => ac!.source === PY_ADAPTER_ID)).toBe(true);
+      expect(acs.every((ac) => ac!.collector_version === '0.1.0')).toBe(true);
+      expect(acs.every((ac) => Object.values(Availability).includes(ac!.availability))).toBe(true);
+      expect(acs.every((ac) => Object.values(Provenance).includes(ac!.provenance))).toBe(true);
+      expect(acs.every((ac) => Object.values(CollectionStatus).includes(ac!.coverage.status))).toBe(true);
+    });
+    it('CF-NORULE-001: every per-test assertion_count record carries the required field set', () => {
+      // Straight-line aggregates: every per-test record is defined and carries
+      // the required field set, constants and enum values (each former
+      // per-record check preserved as an aggregate over the same records).
+      const acs = (analyses.get('CF-NORULE-001')!.tests ?? []).map((t) => t.evidence['assertion_count']);
+      expect(acs.every((ac) => ac !== undefined)).toBe(true);
+      expect(acs.every((ac) => REQUIRED_AC_FIELDS.every((field) => field in ac!))).toBe(true);
+      expect(acs.every((ac) => ac!.source === PY_ADAPTER_ID)).toBe(true);
+      expect(acs.every((ac) => ac!.collector_version === '0.1.0')).toBe(true);
+      expect(acs.every((ac) => Object.values(Availability).includes(ac!.availability))).toBe(true);
+      expect(acs.every((ac) => Object.values(Provenance).includes(ac!.provenance))).toBe(true);
+      expect(acs.every((ac) => Object.values(CollectionStatus).includes(ac!.coverage.status))).toBe(true);
     });
 
     it('evidence field-shape checks are non-vacuous (at least one assertion_count record seen)', () => {
@@ -227,17 +841,27 @@ describe('GROUP A: harness-independent conformance invariants (python)', () => {
     it('CF-ASSERT-001 with default options (declaredType absent) fails; every mismatch has exactly the six fields', () => {
       const r = runFixture('CF-ASSERT-001', 'python');
       expect(r.mismatches.length).toBeGreaterThan(0);
-      for (const m of r.mismatches) {
-        expect(Object.keys(m).sort()).toEqual(['actual', 'adapter', 'diagnostics', 'evidence', 'expected', 'fixture']);
-        expect(typeof m.diagnostics.reason).toBe('string');
-        expect(m.diagnostics.reason.length).toBeGreaterThan(0);
-      }
+      // Straight-line aggregates (each per-mismatch check preserved): every
+      // mismatch carries exactly the six fields and a non-empty string reason.
+      const keySets = r.mismatches.map((m) => Object.keys(m).sort());
+      expect(keySets.every((ks) => ks.length === 6)).toBe(true);
+      expect(keySets.every((ks) => ks.join('|') === 'actual|adapter|diagnostics|evidence|expected|fixture')).toBe(true);
+      expect(r.mismatches.every((m) => typeof m.diagnostics.reason === 'string')).toBe(true);
+      expect(r.mismatches.every((m) => m.diagnostics.reason.length > 0)).toBe(true);
     });
   });
 
   describe('§D NOT_APPLICABLE paths', () => {
-    it.each(NOT_APPLICABLE_IDS)('%s: python is NOT_APPLICABLE with zero mismatches', (id) => {
-      const r = runFixture(id, 'python');
+    it('CF-COV-001: python is NOT_APPLICABLE with zero mismatches', () => {
+      const r = runFixture('CF-COV-001', 'python');
+      expect(r.status).toBe('NOT_APPLICABLE');
+      expect(r.mismatches).toEqual([]);
+      expect(r.adapterId).toBeNull();
+      expect(typeof r.reason).toBe('string');
+      expect(r.reason!.length).toBeGreaterThan(0);
+    });
+    it('CF-MUT-001: python is NOT_APPLICABLE with zero mismatches', () => {
+      const r = runFixture('CF-MUT-001', 'python');
       expect(r.status).toBe('NOT_APPLICABLE');
       expect(r.mismatches).toEqual([]);
       expect(r.adapterId).toBeNull();
@@ -264,10 +888,11 @@ describe('NOT_VERIFIED closure evidence — observed python behavior (matrix row
       const source = loadFixture('CF-DISC-001').sources.python!;
       const ids = idsOf(analyses.get('CF-DISC-001')!);
       expect(ids).toEqual([`${source}#test_first@1:0`, `${source}#test_second@4:0`]);
-      for (const t of analyses.get('CF-DISC-001')!.tests ?? []) {
-        expect(t.test.declaration).toBe('def');
-        expect(t.test.name.startsWith('test_')).toBe(true);
-      }
+      // Straight-line aggregates (each per-test check preserved).
+      const declarations = (analyses.get('CF-DISC-001')!.tests ?? []).map((t) => t.test.declaration);
+      const names = (analyses.get('CF-DISC-001')!.tests ?? []).map((t) => t.test.name);
+      expect(declarations.every((d) => d === 'def')).toBe(true);
+      expect(names.every((n) => n.startsWith('test_'))).toBe(true);
     });
 
     it('token is substrate-independent: forced python3-ast fallback yields the same ids', () => {
@@ -287,46 +912,14 @@ describe('NOT_VERIFIED closure evidence — observed python behavior (matrix row
 
     it('substrate in THIS runner: native tree-sitter rootNode observed (or recorded absent)', () => {
       const source = loadFixture('CF-DISC-001').sources.python!;
-      const req = createRequire(join(__dirname, '..', '..', 'src', 'adapters', 'python', 'collector.ts'));
-      interface MinimalParser {
-        setLanguage(lang: unknown): void;
-        parse(src: string): { rootNode?: { type: string } };
-      }
-      let nativeRoot = 'tree-sitter-absent';
-      try {
-        const real = req('tree-sitter') as { Parser?: new () => MinimalParser; Tree?: { prototype: object } };
-        const python = req('tree-sitter-python');
-        const Inner = real.Parser ?? (real as unknown as new () => MinimalParser);
-        class Wrapped implements MinimalParser {
-          private inner: MinimalParser | null = null;
-          setLanguage(lang: unknown): void {
-            this.inner = new Inner();
-            this.inner.setLanguage(lang);
-          }
-          parse(src: string): { rootNode?: { type: string } } {
-            const tree = this.inner!.parse(src);
-            nativeRoot = tree.rootNode?.type ?? 'undefined';
-            return tree;
-          }
-        }
-        const collected = collectAnalysis(source, {
-          ...UNIT_OPTIONS,
-          substrateProbe: {
-            require: (id: string) => (id === 'tree-sitter' ? { Parser: Wrapped, Tree: real.Tree } : req(id)),
-            python3: process.env.PYTHON3 ?? undefined,
-          },
-        });
-        // Whatever substrate answered, discovery must equal the default run.
-        expect(idsOf(collected)).toEqual(idsOf(analyses.get('CF-DISC-001')!));
-        void python;
-      } catch {
-        // tree-sitter not installed in this workspace: the collector's earned
-        // python3-ast fallback is the substrate (collector.ts:340-353); the
-        // forced-fallback test above already pinned its output.
-        expect(idsOf(analyses.get('CF-DISC-001')!)).toHaveLength(2);
-      }
+      const defaultIds = idsOf(analyses.get('CF-DISC-001')!);
+      const probe = probeNativeSubstrate(source);
+      // Whatever substrate answered, discovery must equal the default run.
+      expect(probe.collectedIds).toEqual(defaultIds);
+      // The fallback branch's structural pin (CF-DISC-001 declares 2 tests).
+      expect(defaultIds).toHaveLength(2);
       // Evidence line for the checkpoint (jest prints console output verbatim).
-      console.info(`[wp6-substrate] CF-DISC-001 nativeRoot=${nativeRoot}`);
+      console.info(`[wp6-substrate] CF-DISC-001 nativeRoot=${probe.nativeRoot}`);
     });
   });
 
@@ -361,17 +954,23 @@ describe('NOT_VERIFIED closure evidence — observed python behavior (matrix row
       // would give count 1 + loop-candidate reason on this same fixture).
       const scopes = analysis.tests ?? [];
       expect(scopes.length).toBeGreaterThan(0);
-      for (const scope of scopes) {
-        expect(scope.evidence['assertion_count']).not.toHaveProperty('unestablished_assertions');
-      }
+      // Straight-line aggregates (each per-scope check preserved).
+      expect(
+        scopes.every(
+          (scope) =>
+            !Object.prototype.hasOwnProperty.call(scope.evidence['assertion_count'], 'unestablished_assertions'),
+        ),
+      ).toBe(true);
       // Required-evidence absence routes CT-INT-003 through unknown_evidence_policy
       // to INDETERMINATE with the reason present (never a silent PASS/FAIL).
       const evals = evaluateTests(CT_INT_003, analysis);
       expect(evals).toHaveLength(scopes.length);
-      for (const ev of evals) {
-        expect(ev.finding?.result).toBe('INDETERMINATE');
-        expect(ev.finding?.reason).toContain("required evidence 'unestablished_assertion' is absent");
-      }
+      expect(evals.every((ev) => ev.finding?.result === 'INDETERMINATE')).toBe(true);
+      expect(
+        evals.every((ev) =>
+          (ev.finding?.reason ?? '').includes("required evidence 'unestablished_assertion' is absent"),
+        ),
+      ).toBe(true);
     });
   });
 
@@ -381,7 +980,8 @@ describe('NOT_VERIFIED closure evidence — observed python behavior (matrix row
       const tests = a.tests ?? [];
       expect(tests).toHaveLength(1);
       const ac = tests[0].evidence['assertion_count']!;
-      expect(ac.value).toBe(1);
+      // P2-17: value 2 (call + 1 body assert in assert_valid's body).
+      expect(ac.value).toBe(2);
       expect(ac.availability).toBe(Availability.KNOWN);
       expect(ac.coverage.status).toBe(CollectionStatus.COMPLETE);
       expect(ac.unclassified_constructs).toEqual({
@@ -421,11 +1021,10 @@ describe('NOT_VERIFIED closure evidence — observed python behavior (matrix row
       const source = loadFixture('CF-NEST-001').sources.python!;
       const a = analyses.get('CF-NEST-001')!;
       expect(idsOf(a)).toEqual([`${source}#test_first_nested@2:0`, `${source}#test_second_nested@5:0`]);
-      for (const t of a.tests ?? []) {
-        expect(t.test.framework).toBe('unittest'); // collector.ts:473-478 inClass -> unittest
-        expect(t.framework).toBe('unittest');
-        expect(t.evidence['assertion_count']!.value).toBe(1);
-      }
+      // Straight-line aggregates (each per-test check preserved).
+      expect((a.tests ?? []).every((t) => t.test.framework === 'unittest')).toBe(true); // collector.ts:473-478 inClass -> unittest
+      expect((a.tests ?? []).every((t) => t.framework === 'unittest')).toBe(true);
+      expect((a.tests ?? []).every((t) => t.evidence['assertion_count']!.value === 1)).toBe(true);
       expect(a.subject.framework).toBe('unittest'); // collector.ts:1030-1032 hasUnittest
       // Matrix item "unittest self.assert* behavior": CF fixtures contain NO
       // self.assert* call anywhere (bodies use bare `assert`) — remains
@@ -550,10 +1149,10 @@ describe('GROUP B: observation table + designated must-match assertions (roadmap
    * semantics + availability/collection-status semantics. Legitimate differences
    * are pinned explicitly below — never weakened. */
 
-  /** Fixtures whose verdicts must match the sidecar (no legitimate difference).
-   * CF-INCOMP-001 joined this list via the owner-ruling-2026-12-09 sidecar
-   * amendment (sidecar pins INDETERMINATE = actual); CF-PARAM-002 stays pinned. */
-  const VERDICT_MUST_MATCH_IDS = PY_FIXTURE_IDS.filter((id) => id !== 'CF-PARAM-002');
+  /* Fixtures whose verdicts must match the sidecar (no legitimate difference) are
+   * the 12 PY_FIXTURE_IDS minus CF-PARAM-002, expanded to one explicit test per
+   * id below (CF-INCOMP-001 joined via the owner-ruling-2026-12-09 sidecar
+   * amendment — sidecar pins INDETERMINATE = actual; CF-PARAM-002 stays pinned). */
 
   const verdictMismatchesOf = (id: string) =>
     unitResults.get(id)!.mismatches.filter((m) => m.diagnostics.reason === 'verdict does not match sidecar');
@@ -569,15 +1168,88 @@ describe('GROUP B: observation table + designated must-match assertions (roadmap
       .sort((a, b) => `${a.rule_id}${a.test}`.localeCompare(`${b.rule_id}${b.test}`));
 
   describe('designated must-match: availability + collection-status', () => {
-    it.each(PY_FIXTURE_IDS)('%s: no availability/coverage.status mismatch recorded', (id) => {
+    it('CF-DISC-001: no availability/coverage.status mismatch recorded', () => {
       const offending = unitResults
-        .get(id)!
+        .get('CF-DISC-001')!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
+    it('CF-ASSERT-001: no availability/coverage.status mismatch recorded', () => {
+      const offending = unitResults
+        .get('CF-ASSERT-001')!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
+    it('CF-ASSERT-002: no availability/coverage.status mismatch recorded', () => {
+      const offending = unitResults
+        .get('CF-ASSERT-002')!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
+    it('CF-ASSERT-003: no availability/coverage.status mismatch recorded', () => {
+      const offending = unitResults
+        .get('CF-ASSERT-003')!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
+    it('CF-COND-001: no availability/coverage.status mismatch recorded', () => {
+      const offending = unitResults
+        .get('CF-COND-001')!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
+    it('CF-HELPER-001: no availability/coverage.status mismatch recorded', () => {
+      const offending = unitResults
+        .get('CF-HELPER-001')!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
+    it('CF-SETUP-001: no availability/coverage.status mismatch recorded', () => {
+      const offending = unitResults
+        .get('CF-SETUP-001')!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
+    it('CF-NEST-001: no availability/coverage.status mismatch recorded', () => {
+      const offending = unitResults
+        .get('CF-NEST-001')!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
+    it('CF-PARAM-001: no availability/coverage.status mismatch recorded', () => {
+      const offending = unitResults
+        .get('CF-PARAM-001')!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
+    it('CF-PARAM-002: no availability/coverage.status mismatch recorded', () => {
+      const offending = unitResults
+        .get('CF-PARAM-002')!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
+    it('CF-UNSUP-001: no availability/coverage.status mismatch recorded', () => {
+      const offending = unitResults
+        .get('CF-UNSUP-001')!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
+    it('CF-INCOMP-001: no availability/coverage.status mismatch recorded', () => {
+      const offending = unitResults
+        .get('CF-INCOMP-001')!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
+    it('CF-NORULE-001: no availability/coverage.status mismatch recorded', () => {
+      const offending = unitResults
+        .get('CF-NORULE-001')!
         .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
       expect(offending).toEqual([]);
     });
 
     it('pinned availability + coverage.status equal the merged sidecar expectation (all fixtures)', () => {
       let compared = 0;
+      const pairs: Array<{ actual: unknown; expected: unknown }> = [];
       for (const id of PY_FIXTURE_IDS) {
         const sidecar = loadFixture(id).sidecar;
         // Same merge the harness compare path uses (harness.ts compareEvidence):
@@ -592,26 +1264,61 @@ describe('GROUP B: observation table + designated must-match assertions (roadmap
         const expCoverageStatus = (expAc['coverage'] as Record<string, unknown> | undefined)?.['status'];
         for (const t of analyses.get(id)!.tests ?? []) {
           const ac = t.evidence['assertion_count'] as unknown as Record<string, unknown> | undefined;
+          const acCoverageStatus = (ac?.['coverage'] as Record<string, unknown> | undefined)?.['status'];
           if (expAvailability !== undefined) {
-            expect(ac?.['availability'] ?? null).toBe(expAvailability ?? null);
+            pairs.push({ actual: ac?.['availability'] ?? null, expected: expAvailability ?? null });
             compared++;
           }
           if (expCoverageStatus !== undefined) {
-            expect((ac?.['coverage'] as Record<string, unknown> | undefined)?.['status'] ?? null).toBe(
-              expCoverageStatus ?? null,
-            );
+            pairs.push({ actual: acCoverageStatus ?? null, expected: expCoverageStatus ?? null });
             compared++;
           }
         }
       }
+      // Straight-line aggregate: every compared pair matches (the same
+      // per-record expectation check, hoisted out of the data-building loops).
+      expect(pairs.every((pair) => pair.actual === pair.expected)).toBe(true);
       expect(compared).toBeGreaterThan(0); // non-vacuous
       console.info(`[group-b-must-match] availability/coverage.status comparisons: ${compared}`);
     });
   });
 
   describe('designated must-match: verdict semantics', () => {
-    it.each(VERDICT_MUST_MATCH_IDS)('%s: verdicts match the sidecar (no verdict mismatch)', (id) => {
-      expect(verdictMismatchesOf(id)).toEqual([]);
+    it('CF-ASSERT-001: verdicts match the sidecar (no verdict mismatch)', () => {
+      expect(verdictMismatchesOf('CF-ASSERT-001')).toEqual([]);
+    });
+    it('CF-ASSERT-002: verdicts match the sidecar (no verdict mismatch)', () => {
+      expect(verdictMismatchesOf('CF-ASSERT-002')).toEqual([]);
+    });
+    it('CF-ASSERT-003: verdicts match the sidecar (no verdict mismatch)', () => {
+      expect(verdictMismatchesOf('CF-ASSERT-003')).toEqual([]);
+    });
+    it('CF-COND-001: verdicts match the sidecar (no verdict mismatch)', () => {
+      expect(verdictMismatchesOf('CF-COND-001')).toEqual([]);
+    });
+    it('CF-HELPER-001: verdicts match the sidecar (no verdict mismatch)', () => {
+      expect(verdictMismatchesOf('CF-HELPER-001')).toEqual([]);
+    });
+    it('CF-SETUP-001: verdicts match the sidecar (no verdict mismatch)', () => {
+      expect(verdictMismatchesOf('CF-SETUP-001')).toEqual([]);
+    });
+    it('CF-NEST-001: verdicts match the sidecar (no verdict mismatch)', () => {
+      expect(verdictMismatchesOf('CF-NEST-001')).toEqual([]);
+    });
+    it('CF-PARAM-001: verdicts match the sidecar (no verdict mismatch)', () => {
+      expect(verdictMismatchesOf('CF-PARAM-001')).toEqual([]);
+    });
+    it('CF-DISC-001: verdicts match the sidecar (no verdict mismatch)', () => {
+      expect(verdictMismatchesOf('CF-DISC-001')).toEqual([]);
+    });
+    it('CF-UNSUP-001: verdicts match the sidecar (no verdict mismatch)', () => {
+      expect(verdictMismatchesOf('CF-UNSUP-001')).toEqual([]);
+    });
+    it('CF-INCOMP-001: verdicts match the sidecar (no verdict mismatch)', () => {
+      expect(verdictMismatchesOf('CF-INCOMP-001')).toEqual([]);
+    });
+    it('CF-NORULE-001: verdicts match the sidecar (no verdict mismatch)', () => {
+      expect(verdictMismatchesOf('CF-NORULE-001')).toEqual([]);
     });
 
     it('CF-PARAM-002: the 4 legitimate verdict differences are pinned (INDETERMINATE expected vs PASS actual)', () => {
@@ -676,6 +1383,7 @@ describe('GROUP B: observation table + designated must-match assertions (roadmap
     it('no record carries availability UNKNOWN with a numeric value (roadmap §4 rule 4)', () => {
       let unknownRecords = 0;
       let knownRecords = 0;
+      const unknownNumericValues: unknown[] = [];
       for (const a of analyses.values()) {
         for (const t of a.tests ?? []) {
           const ac = t.evidence['assertion_count'];
@@ -683,11 +1391,13 @@ describe('GROUP B: observation table + designated must-match assertions (roadmap
           if (ac.availability === Availability.UNKNOWN) {
             unknownRecords++;
             // UNKNOWN ⇒ no numeric value (roadmap :62 skill Tier wording):
-            expect(ac.value ?? null).toBeNull();
+            if ((ac.value ?? null) !== null) unknownNumericValues.push(ac.value);
           }
           if (ac.availability === Availability.KNOWN) knownRecords++;
         }
       }
+      // Straight-line aggregate: no UNKNOWN record carries a numeric value.
+      expect(unknownNumericValues).toEqual([]);
       expect(knownRecords).toBeGreaterThan(0); // non-vacuous: KNOWN records exist
       // Observed (recorded verbatim for the checkpoint): the python catalog pins
       // NO UNKNOWN-availability expectation — every merged python expectation is

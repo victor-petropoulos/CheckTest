@@ -129,6 +129,10 @@ const CASES = [
   // DETECTED as framework 'bun' (never relabelled jest/vitest) and analyzed to
   // SUCCESS/PASS with real verdicts, not UNSUPPORTED. Mirrors case-24-vitest.
   'case-60-bun-standard',
+  // P1-18 (§18) — a LOCAL `const vi = ...` binding is not the Vitest global:
+  // the `vi.*` member-call signal is suppressed, so the file is UNSUPPORTED
+  // instead of being mislabelled vitest. case-28 is the globals-only control.
+  'case-61-local-vi',
 ] as const;
 
 interface ExpectedSidecar {
@@ -252,8 +256,8 @@ function manifestExists(path: string): boolean {
 }
 
 describe('CT-INT-001 fixtures (plan §4)', () => {
-  it('declares exactly the planned cases (41 original + 6 Phase 1d adversarial + 3 matcher-expansion + 2 it.each-literal/dynamic + 1 supertest-local-var + 1 cjs-extension + 2 supertest binding-resolution (TRUE + NEAR-MISS) + 1 bun-standard = 57), each with a sidecar', () => {
-    expect(CASES).toHaveLength(57);
+  it('declares exactly the planned cases (41 original + 6 Phase 1d adversarial + 3 matcher-expansion + 2 it.each-literal/dynamic + 1 supertest-local-var + 1 cjs-extension + 2 supertest binding-resolution (TRUE + NEAR-MISS) + 1 bun-standard + 1 local-vi = 58), each with a sidecar', () => {
+    expect(CASES).toHaveLength(58);
     for (const caseName of CASES) {
       expect(load(caseName).expected.case).toBe(caseName);
     }

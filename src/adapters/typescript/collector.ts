@@ -57,6 +57,7 @@ import {
   ANALYZER_ID,
   ANALYSIS_SCOPE,
   COLLECTOR_VERSION,
+  CUSTOM_HELPER_NAME_PATTERNS,
   EVIDENCE_ASSERTION_COUNT,
   EVIDENCE_UNESTABLISHED_ASSERTION,
   SUPPORTED_ASSERTION_FORMS,
@@ -79,6 +80,7 @@ import {
   looksLikeCustomHelper,
   rootIdentifier,
   shortText,
+  UNKNOWN_FRAMEWORK,
   UNSUPPORTED_ASSERTION_NAMESPACES,
 } from './support';
 import { classifyFormStrength } from './regex-assertion-count';
@@ -189,8 +191,17 @@ function parseSourceFile(filePath: string, sourceText: string): ts.SourceFile {
  *
  * @param filePath path to the test file to analyze
  * @param declaredType caller-declared test type; never inferred (A3, SPEC:450-458)
+ * @param frameworkOverride §10 declared per-file framework (P2-12): when set,
+ *   this DECLARED identity supplies the framework ahead of detection — no
+ *   heuristic, no runtime execution, off by default. An override value outside
+ *   SUPPORTED_FRAMEWORKS fails closed through the existing `unsupported()`
+ *   path below, never a guess.
  */
-export function collectAnalysis(filePath: string, declaredType: TestType = TestType.UNKNOWN): AnalysisOutput {
+export function collectAnalysis(
+  filePath: string,
+  declaredType: TestType = TestType.UNKNOWN,
+  frameworkOverride?: string,
+): AnalysisOutput {
   let sourceText: string;
   try {
     sourceText = readFileSync(filePath, 'utf8');
@@ -206,7 +217,9 @@ export function collectAnalysis(filePath: string, declaredType: TestType = TestT
   }
 
   const detection = detectFrameworkDetail(sourceFile);
-  const framework = detection.framework;
+  // §10 declared override beats detection (unknown/jest/mixed alike); with no
+  // override this is byte-identical to detection-only behavior.
+  const framework = frameworkOverride ?? detection.framework;
   if (!SUPPORTED_FRAMEWORKS.includes(framework)) {
     return unsupported(filePath, declaredType, framework);
   }
@@ -216,7 +229,15 @@ export function collectAnalysis(filePath: string, declaredType: TestType = TestT
     collectTestAliases(sourceFile),
     collectTestShadows(sourceFile),
   );
-  return supported(filePath, declaredType, framework, perDeclaration, detection.derived);
+  // A DECLARED framework is not derived: the derived-framework note and the
+  // PARTIAL framework_detection capability only apply to detection output.
+  return supported(
+    filePath,
+    declaredType,
+    framework,
+    perDeclaration,
+    frameworkOverride === undefined && detection.derived,
+  );
 }
 
 /* ------------------------------------------------------------------ *
@@ -312,8 +333,20 @@ function failed(
   };
 }
 
+/**
+ * P1-42 — machine-parseable owner-action marker appended to the
+ * framework-unknown UNSUPPORTED reason (docs/limitations.md §42). Grammar:
+ * `; owner_action=<snake_case token>` at the end of the reason text. The hint
+ * starts after the verbatim supported-framework list so substring checks that
+ * stop before the bracket stay green. Mixed-framework files keep the bare
+ * reason: §42's owner action is framework-unknown specific.
+ */
+const OWNER_ACTION_DECLARE_FRAMEWORK = '; owner_action=declare_supported_framework';
+
 function unsupported(filePath: string, declaredType: TestType, framework: string): AnalysisOutput {
-  const reason = `framework '${framework}' is outside the supported framework list [${SUPPORTED_FRAMEWORKS.join(', ')}]`;
+  const reason =
+    `framework '${framework}' is outside the supported framework list [${SUPPORTED_FRAMEWORKS.join(', ')}]` +
+    (framework === UNKNOWN_FRAMEWORK ? OWNER_ACTION_DECLARE_FRAMEWORK : '');
   const record = makeEvidenceRecord({
     type: EVIDENCE_ASSERTION_COUNT,
     value: undefined,
@@ -1457,6 +1490,23 @@ function describeAssertion(
       form: null,
       established: false,
       reason: `'${namespace}' is not a supported assertion form`,
+      syntax: shortText(sourceFile, node),
+      line,
+    };
+  }
+
+  // P1-7 (docs/limitations.md §7) — customAssert.equal(x, y): a member call
+  // rooted at an ASSERTION-LIKE identifier that is not one of the recognized
+  // namespaces is an unknown assertion namespace. It is recorded as an
+  // unclassified construct (same form:null path as the branches above) instead
+  // of being silently dropped. The vocabulary is the existing
+  // CUSTOM_HELPER_NAME_PATTERNS list, applied to the namespace root, so no
+  // second allowlist is introduced.
+  if (namespace !== null && CUSTOM_HELPER_NAME_PATTERNS.some((pattern) => pattern.test(namespace))) {
+    return {
+      form: null,
+      established: false,
+      reason: `assertion namespace '${namespace}' is not one of the recognized assertion namespaces`,
       syntax: shortText(sourceFile, node),
       line,
     };

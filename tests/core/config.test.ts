@@ -39,6 +39,19 @@ describe('config parsing', () => {
     expect(() => parseConfig(JSON.stringify({ foo: {} }), KNOWN_RULE_IDS)).toThrow(UsageError);
   });
 
+  // §10 declared per-file framework override (P2-12): the top-level key sits
+  // next to `rules`/`sourceRevision` and is shape-validated the same way.
+  it('parses a top-level frameworkOverride string', () => {
+    const cfg = parseConfig(JSON.stringify({ frameworkOverride: 'vitest' }), KNOWN_RULE_IDS);
+    expect(cfg.frameworkOverride).toBe('vitest');
+  });
+
+  it('rejects a non-string frameworkOverride', () => {
+    expect(() => parseConfig(JSON.stringify({ frameworkOverride: 42 }), KNOWN_RULE_IDS)).toThrow(
+      "invalid --config: 'frameworkOverride' must be a string",
+    );
+  });
+
   it('rejects an unknown rule id', () => {
     expect(() => parseConfig(JSON.stringify({ rules: { 'CT-NOPE-001': {} } }), KNOWN_RULE_IDS)).toThrow(UsageError);
   });
@@ -218,29 +231,42 @@ describe('local-decision threshold rejection (Phase 9 SP-B)', () => {
     return p;
   }
 
-  function expectUsageError(run: () => unknown, message: RegExp): void {
-    expect(run).toThrow(UsageError);
-    expect(run).toThrow(message);
-  }
+  it('loadConfig rejects thresholds for CT-MUT-001 through the public entry', () => {
+    const tmpConfigPath = writeCfg('local-decision-CT-MUT-001.json', {
+      rules: { 'CT-MUT-001': { thresholds: { passAtLeast: 2 } } },
+    });
+    expect(() => loadConfig(tmpConfigPath, KNOWN_RULE_IDS, LOCAL_DECISION_RULE_IDS)).toThrow(UsageError);
+    expect(() => loadConfig(tmpConfigPath, KNOWN_RULE_IDS, LOCAL_DECISION_RULE_IDS)).toThrow(
+      /^invalid --config: 'thresholds' is not configurable for local-decision rule 'CT-MUT-001'$/,
+    );
+  });
 
-  it('loadConfig rejects thresholds for CT-MUT-001/CT-INT-003/CT-INT-004 through the public entry', () => {
-    for (const ruleId of LOCAL_DECISION_RULE_IDS) {
-      const tmpConfigPath = writeCfg(`local-decision-${ruleId}.json`, {
-        rules: { [ruleId]: { thresholds: { passAtLeast: 2 } } },
-      });
-      expectUsageError(
-        () => loadConfig(tmpConfigPath, KNOWN_RULE_IDS, LOCAL_DECISION_RULE_IDS),
-        new RegExp(`^invalid --config: 'thresholds' is not configurable for local-decision rule '${ruleId}'$`),
-      );
-    }
+  it('loadConfig rejects thresholds for CT-INT-003 through the public entry', () => {
+    const tmpConfigPath = writeCfg('local-decision-CT-INT-003.json', {
+      rules: { 'CT-INT-003': { thresholds: { passAtLeast: 2 } } },
+    });
+    expect(() => loadConfig(tmpConfigPath, KNOWN_RULE_IDS, LOCAL_DECISION_RULE_IDS)).toThrow(UsageError);
+    expect(() => loadConfig(tmpConfigPath, KNOWN_RULE_IDS, LOCAL_DECISION_RULE_IDS)).toThrow(
+      /^invalid --config: 'thresholds' is not configurable for local-decision rule 'CT-INT-003'$/,
+    );
+  });
+
+  it('loadConfig rejects thresholds for CT-INT-004 through the public entry', () => {
+    const tmpConfigPath = writeCfg('local-decision-CT-INT-004.json', {
+      rules: { 'CT-INT-004': { thresholds: { passAtLeast: 2 } } },
+    });
+    expect(() => loadConfig(tmpConfigPath, KNOWN_RULE_IDS, LOCAL_DECISION_RULE_IDS)).toThrow(UsageError);
+    expect(() => loadConfig(tmpConfigPath, KNOWN_RULE_IDS, LOCAL_DECISION_RULE_IDS)).toThrow(
+      /^invalid --config: 'thresholds' is not configurable for local-decision rule 'CT-INT-004'$/,
+    );
   });
 
   it('loadConfig rejects thresholds for CT-COV-001 via the fourth inert-threshold argument', () => {
     const tmpConfigPath = writeCfg('inert-thresholds.json', {
       rules: { 'CT-COV-001': { thresholds: { passAtLeast: 0.9 } } },
     });
-    expectUsageError(
-      () => loadConfig(tmpConfigPath, KNOWN_RULE_IDS, [], THRESHOLDS_INERT_RULE_IDS),
+    expect(() => loadConfig(tmpConfigPath, KNOWN_RULE_IDS, [], THRESHOLDS_INERT_RULE_IDS)).toThrow(UsageError);
+    expect(() => loadConfig(tmpConfigPath, KNOWN_RULE_IDS, [], THRESHOLDS_INERT_RULE_IDS)).toThrow(
       /^invalid --config: thresholds are not configurable for rule 'CT-COV-001': its thresholds are inert$/,
     );
   });

@@ -28,18 +28,19 @@ const NO_NATIVE: SubstrateProbe = {
    call' (C11-pinned string). RED today: value 0, no unclassified_constructs. */
 
 describe('C11: GAP-PY-1 custom assertion-helper detection', () => {
-  it('helper-call: assertion_count.value 1, KNOWN, verbatim reason present (RED today)', () => {
+  it('helper-call: assertion_count.value 2 (call + 1 body assert), KNOWN, verbatim reason present', () => {
     const output = collectAnalysis(join(FIXTURES, 'pytest_helper.py'));
     const scopes = output.tests ?? [];
 
     expect(scopes).toHaveLength(1);
     const ac = scopes[0].evidence['assertion_count']!;
 
-    expect(ac.value).toBe(1);
+    expect(ac.value).toBe(2);
     expect(ac.availability).toBe('KNOWN');
     expect(ac.unclassified_constructs).toBeDefined();
     expect(ac.unclassified_constructs!.count).toBe(1);
     expect(ac.unclassified_constructs!.reasons).toContain('custom assertion helper call');
+    expect(ac.evidenceStrength).toBe('SYNTAX_OBSERVED');
   });
 
   it('substrate parity: native vs python3-ast fallback emit identical evidence (RED today on reason)', () => {
@@ -141,5 +142,63 @@ describe('C12: GAP-PY-5 local-name denylist guard', () => {
     expect(ac.availability).toBe('KNOWN');
     const reasons = [...(ac.unclassified_constructs?.reasons ?? []), ...(ac.unestablished_assertions?.reasons ?? [])];
     expect(reasons).not.toContain('unresolved call');
+  });
+});
+
+/* ── P2-17: in-file helper body resolution ──────────────────────────────── */
+/* Same-file helper bodies now contribute their direct assert nodes when a
+   counted (same-file helper) call appears in a test body. Body asserts are
+   SYNTAX_OBSERVED only (never EXECUTION_ESTABLISHED). Cross-file/imported
+   helpers stay uncounted; unresolved simple-name calls stay uncounted with
+   the unresolved-call signal (GAP-PY-5 above). */
+describe('P2-17: in-file helper body resolution', () => {
+  it('pytest_helper.py: value 2 (call + 1 body assert), KNOWN, reason verbatim, SYNTAX_OBSERVED', () => {
+    const output = collectAnalysis(join(FIXTURES, 'pytest_helper.py'));
+    const scopes = output.tests ?? [];
+
+    expect(scopes).toHaveLength(1);
+    const ac = scopes[0].evidence['assertion_count']!;
+
+    expect(ac.value).toBe(2);
+    expect(ac.availability).toBe('KNOWN');
+    expect(ac.unclassified_constructs).toBeDefined();
+    expect(ac.unclassified_constructs!.count).toBe(1);
+    expect(ac.unclassified_constructs!.reasons).toContain('custom assertion helper call');
+    expect(ac.evidenceStrength).toBe('SYNTAX_OBSERVED');
+  });
+
+  it('pytest_helper_body.py: helper-only value 3 (1 call + 2 body asserts); own-assert test value 4', () => {
+    const output = collectAnalysis(join(FIXTURES, 'pytest_helper_body.py'));
+    const scopes = output.tests ?? [];
+
+    expect(scopes).toHaveLength(2);
+    expect(scopes[0].evidence['assertion_count']!.value).toBe(3);
+    expect(scopes[1].evidence['assertion_count']!.value).toBe(4);
+    for (const scope of scopes) {
+      const ac = scope.evidence['assertion_count']!;
+      expect(ac.unclassified_constructs).toBeDefined();
+      expect(ac.unclassified_constructs!.count).toBe(1);
+      expect(ac.unclassified_constructs!.reasons).toContain('custom assertion helper call');
+      expect(ac.evidenceStrength).toBe('SYNTAX_OBSERVED');
+    }
+  });
+
+  it('pytest_cross_file.py: imported (cross-file) helper call stays uncounted (value 0, no signals)', () => {
+    const output = collectAnalysis(join(FIXTURES, 'pytest_cross_file.py'));
+    const scopes = output.tests ?? [];
+
+    expect(scopes).toHaveLength(1);
+    const ac = scopes[0].evidence['assertion_count']!;
+    expect(ac.value).toBe(0);
+    expect(ac.unclassified_constructs).toBeUndefined();
+    expect(ac.unestablished_assertions).toBeUndefined();
+  });
+
+  it('substrate parity for pytest_helper_body.py (native vs python3-ast fallback)', () => {
+    const native = collectAnalysis(join(FIXTURES, 'pytest_helper_body.py'));
+    const fallback = collectAnalysis(join(FIXTURES, 'pytest_helper_body.py'), {
+      substrateProbe: NO_NATIVE,
+    });
+    expect(JSON.stringify(fallback.tests)).toBe(JSON.stringify(native.tests));
   });
 });

@@ -200,7 +200,10 @@ const BARE_GLOBAL_NAMES: readonly string[] = ['it', 'test', 'describe', 'expect'
  *     Jest; `vitest` and `vitest/*` mean Vitest; `bun:test` means Bun; every
  *     other specifier is ignored;
  *   - a member call `vi.<name>(...)` whose receiver is the BARE identifier `vi`
- *     is also a Vitest runtime signal (Option A, 2026-11-02);
+ *     is also a Vitest runtime signal (Option A, 2026-11-02), UNLESS `vi` is
+ *     locally bound in the same file (declaration, parameter, function
+ *     declaration, or import) — a local binding shadows the Vitest global, so
+ *     the call is not runtime evidence (P1-18, docs/limitations.md §18);
  *   - two different frameworks in one file report MIXED_FRAMEWORK rather than
  *     first-wins.
  *
@@ -224,6 +227,8 @@ export function detectFrameworkDetail(sourceFile: ts.SourceFile): FrameworkDetec
   const importedNames = new Set<string>();
   let bareDeclaration = false;
   let bareExpect = false;
+  let globalViCall = false;
+  let localViBinding = false;
 
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -240,7 +245,10 @@ export function detectFrameworkDetail(sourceFile: ts.SourceFile): FrameworkDetec
       }
     }
     if (isGlobalViMemberCall(node)) {
-      detected.add('vitest');
+      globalViCall = true;
+    }
+    if (isLocalViBinding(node)) {
+      localViBinding = true;
     }
     if (isBareTestDeclarationCall(node)) {
       bareDeclaration = true;
@@ -252,6 +260,15 @@ export function detectFrameworkDetail(sourceFile: ts.SourceFile): FrameworkDetec
   };
 
   visit(sourceFile);
+
+  // P1-18 — the `vi.*` signal counts only while `vi` is the global. A local
+  // binding (declaration, parameter, function declaration) or an import binds
+  // `vi` in the file, so the member call is a local call, not runtime evidence.
+  // An imported `vi` from 'vitest'/'vitest/*' still detects vitest through the
+  // import rule above; only the member-call fallback is suppressed.
+  if (globalViCall && !localViBinding && !importedNames.has('vi')) {
+    detected.add('vitest');
+  }
 
   if (detected.size === 0) {
     const hasImportedBinding = BARE_GLOBAL_NAMES.some((name) => importedNames.has(name));
@@ -332,7 +349,8 @@ function isBareExpectCall(node: ts.Node): boolean {
  * the Vitest global exposed by `globals: true`. `obj.vi.fn()` (a property) and
  * `myvi.fn()` (a different identifier) do not match; a nested `vi.fn()` inside
  * a chain (`vi.fn().mockReturnValue(x)`) matches here because the visitor
- * descends into every node.
+ * descends into every node. This predicate is purely shape-based; the caller
+ * applies the P1-18 local-binding guard before treating a match as a signal.
  */
 function isGlobalViMemberCall(node: ts.Node): boolean {
   return (
@@ -341,6 +359,29 @@ function isGlobalViMemberCall(node: ts.Node): boolean {
     ts.isIdentifier(node.expression.expression) &&
     node.expression.expression.text === 'vi'
   );
+}
+
+/**
+ * P1-18 — true when `node` DECLARES a local binding named `vi`, which shadows
+ * the Vitest global for the whole file:
+ *
+ *   const|let|var vi = ...   (VariableDeclaration — also the `for ... of` and
+ *                             `catch (vi)` forms, which reuse it)
+ *   const { vi } = x         (BindingElement — destructured or param pattern)
+ *   (vi) => ...  /  f(vi)    (Parameter)
+ *   function vi() {}         (FunctionDeclaration)
+ *
+ * Whole-file, not per-scope — the same simplification `collectTestShadows`
+ * documents: a local `vi` anywhere suppresses the `vi.*` signal for the file,
+ * because a genuine Vitest global is never locally re-bound in one file. This
+ * is deliberately NOT a scope analysis; class/enum declarations of `vi` stay
+ * unsupported rather than widening it (P1-18, docs/limitations.md §18).
+ */
+function isLocalViBinding(node: ts.Node): boolean {
+  if (ts.isVariableDeclaration(node) || ts.isBindingElement(node) || ts.isParameter(node)) {
+    return ts.isIdentifier(node.name) && node.name.text === 'vi';
+  }
+  return ts.isFunctionDeclaration(node) && node.name?.text === 'vi';
 }
 
 /**
@@ -969,34 +1010,89 @@ export function declarationGapReason(site: DeclarationSite): string {
 }
 
 /**
- * T9 (7-researcher-notes (a)) — a STATICALLY COUNTABLE `each` table: an
+ * T9 (7-researcher-notes (a)) + §6 — a STATICALLY COUNTABLE `each` table: an
  * ArrayExpression whose elements are, recursively, primitive literals
- * (string/number/boolean/null) or nested arrays of them. Returns the row count,
- * or null when the table is anything else — an identifier, call, spread,
+ * (string/number/boolean/null), a negative numeric literal, a parenthesized
+ * form of those, a spread of a literal array, or a nested array of them.
+ * Returns the row count, or null when the table is anything else — a call,
  * template literal or computed member is not enumerable without executing the
  * file, so it must keep the unsupported-form gap (docs/limitations.md §6).
  *
- * Parentheses and negative numeric literals are deliberately NOT peeled: the
- * recognition stays narrow and syntactic, so an unusual table reads as UNKNOWN
- * rather than being counted off a form this model never verified.
+ * §6 identifier resolution: an identifier table binds ONLY to a same-file,
+ * order-guarded VariableDeclaration whose initializer is a literal array
+ * (findEnclosingInitializer — declarations textually before the use, nearest
+ * enclosing statement list). `makeRows()` / templates / env-derived or any
+ * non-literal initializer resolve to null here, so they keep the gap and are
+ * never assigned a fabricated count.
  */
 export function literalTableRows(table: ts.Expression | undefined): number | null {
-  if (table === undefined || !ts.isArrayLiteralExpression(table)) {
-    return null;
+  if (table === undefined) return null;
+  let expr = unwrapParens(table);
+  if (ts.isIdentifier(expr)) {
+    const initializer = findEnclosingInitializer(expr);
+    if (initializer === null) return null;
+    expr = unwrapParens(initializer);
   }
-  return table.elements.every(isLiteralTableCell) ? table.elements.length : null;
+  if (!ts.isArrayLiteralExpression(expr)) return null;
+  return literalArrayLength(expr);
 }
 
+/** §6 — peel enclosing parentheses one level at a time. */
+function unwrapParens(expression: ts.Expression): ts.Expression {
+  let current = expression;
+  while (ts.isParenthesizedExpression(current)) {
+    current = current.expression;
+  }
+  return current;
+}
+
+/**
+ * §6 — row count of an array literal whose elements are all statically
+ * literal; null as soon as one element is not (never a partial count).
+ */
+function literalArrayLength(array: ts.ArrayLiteralExpression): number | null {
+  let count = 0;
+  for (const element of array.elements) {
+    if (ts.isSpreadElement(element)) {
+      const spreadRows = spreadLiteralRows(element);
+      if (spreadRows === null) return null;
+      count += spreadRows;
+    } else if (isLiteralTableCell(element)) {
+      count += 1;
+    } else {
+      return null;
+    }
+  }
+  return count;
+}
+
+/** §6 — a spread contributes rows only when its operand is a literal array (directly or via an in-file const). */
+function spreadLiteralRows(spread: ts.SpreadElement): number | null {
+  let operand = unwrapParens(spread.expression);
+  if (ts.isIdentifier(operand)) {
+    const initializer = findEnclosingInitializer(operand);
+    if (initializer === null) return null;
+    operand = unwrapParens(initializer);
+  }
+  return ts.isArrayLiteralExpression(operand) ? literalArrayLength(operand) : null;
+}
+
+/** §6 — one table cell: a primitive literal (optionally parenthesized or negative), or a nested literal array. */
 function isLiteralTableCell(element: ts.Expression): boolean {
-  if (ts.isArrayLiteralExpression(element)) {
-    return element.elements.every(isLiteralTableCell);
+  const cell = unwrapParens(element);
+  if (ts.isPrefixUnaryExpression(cell)) {
+    // Negative numeric literal (`-2`); any other unary operator stays non-literal.
+    return cell.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(cell.operand);
+  }
+  if (ts.isArrayLiteralExpression(cell)) {
+    return literalArrayLength(cell) !== null;
   }
   return (
-    ts.isStringLiteral(element) ||
-    ts.isNumericLiteral(element) ||
-    element.kind === ts.SyntaxKind.TrueKeyword ||
-    element.kind === ts.SyntaxKind.FalseKeyword ||
-    element.kind === ts.SyntaxKind.NullKeyword
+    ts.isStringLiteral(cell) ||
+    ts.isNumericLiteral(cell) ||
+    cell.kind === ts.SyntaxKind.TrueKeyword ||
+    cell.kind === ts.SyntaxKind.FalseKeyword ||
+    cell.kind === ts.SyntaxKind.NullKeyword
   );
 }
 

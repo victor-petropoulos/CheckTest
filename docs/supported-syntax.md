@@ -69,7 +69,7 @@ The following 44 assertion form IDs are recognized. The first 42 map to a Jest/V
 | `supertest-expect-status`            | `.expect(status)` on an HTTP chain                                         | `request(app).get('/').expect(201)`                                 |
 | `supertest-expect-body`              | `.expect(status, body, …)` on an HTTP chain                                | `request(app).get('/').expect(201, 'Created')`                      |
 
-**Source:** `src/adapters/typescript/capabilities.ts:25-56` (`SUPPORTED_ASSERTION_FORMS` — the 30 form IDs), `src/adapters/typescript/support.ts:46-68` (`ASSERTION_FORM_BY_MATCHER`), `src/adapters/typescript/support.ts:77-84` (`ASSERTION_NEGATED_FORM_BY_MATCHER` — the 6 sync `not.<matcher>` forms), `src/adapters/typescript/support.ts:375` (`SUPERTEST_HTTP_METHODS`), `src/adapters/typescript/support.ts:442-461` (`isSupertestChain`), `src/adapters/typescript/support.ts:463-466` (classifyForm supertest branch), `src/adapters/typescript/support.ts:457-494` (`classifyForm`). The 2 supertest forms (`supertest-expect-status`, `supertest-expect-body`) are recognized on non-expect-rooted chains — see [Supertest HTTP Assertion Chains](#supertest-http-assertion-chains).
+**Source:** `src/adapters/typescript/capabilities.ts` (`SUPPORTED_ASSERTION_FORMS` — 44 entries: 42 Jest/Vitest matcher form IDs + the 2 supertest-expect-* forms), `src/adapters/typescript/support.ts:46-68` (`ASSERTION_FORM_BY_MATCHER`), `src/adapters/typescript/support.ts:77-84` (`ASSERTION_NEGATED_FORM_BY_MATCHER` — the 6 sync `not.<matcher>` forms), `src/adapters/typescript/support.ts:375` (`SUPERTEST_HTTP_METHODS`), `src/adapters/typescript/support.ts:442-461` (`isSupertestChain`), `src/adapters/typescript/support.ts:463-466` (classifyForm supertest branch), `src/adapters/typescript/support.ts:457-494` (`classifyForm`). The 2 supertest forms (`supertest-expect-status`, `supertest-expect-body`) are recognized on non-expect-rooted chains — see [Supertest HTTP Assertion Chains](#supertest-http-assertion-chains).
 
 ### Recognized Shapes
 
@@ -171,15 +171,16 @@ it('asserts in a loop', () => {
 
 This is the definition of _straight-line_ used by the flow analysis in `scanTestBody`. It is a **syntactic shape test, not a dataflow analysis** — no branch conditions, loop trip counts or exception paths are evaluated.
 
-An assertion is straight-line when **all five** rules hold:
+An assertion is straight-line when **all six** rules hold:
 
-| #   | Rule                                                                                                                                                                                                      |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | It is a top-level statement of the test body (or the entire body of a concise arrow, `() => expect(x).toBe(1)`).                                                                                          |
-| 2   | No top-level `return` or `throw` precedes it in that block. The first such statement ends the straight-line region; everything after it is unreachable.                                                   |
-| 3   | It is **not** nested inside a block or control-flow construct — `if`/`else`, `for`/`for-in`/`for-of`, `while`, `do`, `try`/`catch`/`finally`, `switch`, or a labeled statement. These may or may not run. |
-| 4   | It is not inside a function nested in the body (arrow function, function expression, or function declaration). That is a callback.                                                                        |
-| 5   | Its enclosing declaration is a bare `it(name, fn)` / `test(name, fn)` — a modifier form (`each`, `skip`, `only`, …) changes how often the body runs in ways milestone-1 does not model.                   |
+| #   | Rule                                                                                                                                                                                                                                                                        |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | It is a top-level statement of the test body (or the entire body of a concise arrow, `() => expect(x).toBe(1)`).                                                                                                                                                            |
+| 2   | No top-level `return` or `throw` precedes it in that block. The first such statement ends the straight-line region; everything after it is unreachable.                                                                                                                     |
+| 3   | It is **not** nested inside a block or control-flow construct — `if`/`else`, `for`/`for-in`/`for-of`, `while`, `do`, `try`/`catch`/`finally`, `switch`, or a labeled statement. These may or may not run.                                                                   |
+| 4   | It is not inside a function nested in the body (arrow function, function expression, or function declaration). That is a callback.                                                                                                                                          |
+| 5   | Its enclosing declaration is a bare `it(name, fn)` / `test(name, fn)` — a modifier form (`each`, `skip`, `only`, …) changes how often the body runs in ways milestone-1 does not model.                                                                                     |
+| 6   | Declaration boundary: a finding belongs to **at most one** declaration. An `it` nested inside a test body has its own site and its own record, so scanning it for the outer declaration would count its assertions for the wrong test (the Rule 6 guard in `scanTestBody`). |
 
 Failing a rule does **not** make the assertion unrecognized. It is still classified and reported; it only loses `established`, so it is excluded from the count and the availability becomes `UNKNOWN`. Presence alone never proves execution.
 
@@ -187,7 +188,7 @@ Failing a rule does **not** make the assertion unrecognized. It is still classif
 
 The outermost reason wins when several apply — an assertion after a `return` that also sits in a callback reports the `return`.
 
-**Source:** `src/adapters/typescript/collector.ts:464-491` (the five rules, written in full above `scanTestBody`), `src/adapters/typescript/collector.ts:542-555` (`isControlFlow` — the construct list behind rule 3).
+**Source:** `src/adapters/typescript/collector.ts` (`scanTestBody` — the six rules, written in full above the function; the Rule 6 declaration-boundary guard), `src/adapters/typescript/collector.ts` (`isControlFlow` — the construct list behind rule 3).
 
 ---
 
@@ -197,37 +198,37 @@ Every `it` / `test` call site in the file is located and reported. A declaration
 
 **Fully supported — the only form that can establish assertions:**
 
-| Form                                                 | Example                                                                                             |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Bare declaration with an inline body                 | `it('name', () => { … })`, `test('name', function () { … })`                                        |
-| `each` over a **statically countable literal table** | `it.each([[1, 2], [3, 4]])('adds', (a, b) => { ... })`, `test.each([1, 2])('n %i', (n) => { ... })` |
+| Form                                                 | Example                                                                                                                                           |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bare declaration with an inline body                 | `it('name', () => { … })`, `test('name', function () { … })`                                                                                      |
+| `each` over a **statically countable literal table** | `it.each([[1, 2], [3, 4]])('adds', (a, b) => { ... })`, `it.each(([1, -2]))('n %i', (n) => { ... })`, `test.each([1, 2])('n %i', (n) => { ... })` |
 
 **Detected, but not fully supported (declared unsupported):**
 
-| Form                            | Example                                                                         | Why not supported                                                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `each` over a non-literal table | `test.each(rows)('adds', (a, b) => { ... })`, `it.each(makeRows())('n %i', fn)` | the table is an identifier, call, spread, template or computed member — the row count is not statically enumerable  |
-| `each` (tagged template)        | ``test.each`row ${n}`('adds', (n) => { ... })``                                 | rows come from template interpolations, so the count is not statically enumerable either                            |
-| `skip`                          | `it.skip('name', () => { … })`                                                  | the body does not execute at all                                                                                    |
-| `only`                          | `it.only('name', () => { … })`                                                  | changes the executed test set; milestone-1 reports conservatively rather than modelling the filter                  |
-| `todo`                          | `it.todo('name')`                                                               | declaration only — no executable body, contributes no assertions                                                    |
-| `failing`                       | `it.failing('name', () => { … })`                                               | the body is expected to throw; its assertions do not run                                                            |
-| `concurrent`                    | `it.concurrent('name', () => { … })`                                            | concurrent execution order is not modelled                                                                          |
-| Chained modifiers               | `test.concurrent.only('name', () => { … })`, `it.skip.each(t)('name', fn)`      | the whole chain is recognized and reported as one declaration, modifier recorded as `concurrent.only` / `skip.each` |
-| `skipIf` / `runIf`              | `it.skipIf(cond)('name', () => { … })`                                          | the condition is a runtime value                                                                                    |
-| Any other modifier              | `it.whatever('name', () => { … })`                                              | unrecognized modifier on a recognized root — reported, never dropped                                                |
-| Non-inline body                 | `it('name', helperFn)`                                                          | the body is an identifier the collector cannot resolve or scan                                                      |
+| Form                            | Example                                                                            | Why not supported                                                                                                                                                |
+| ------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `each` over a non-literal table | `test.each(makeRows())('adds', (a, b) => { ... })`, `it.each(envRows)('n %i', fn)` | the table is a call, template or computed member, or an identifier whose in-file initializer is not a literal array — the row count is not statically enumerable |
+| `each` (tagged template)        | ``test.each`row ${n}`('adds', (n) => { ... })``                                    | rows come from template interpolations, so the count is not statically enumerable either                                                                         |
+| `skip`                          | `it.skip('name', () => { … })`                                                     | the body does not execute at all                                                                                                                                 |
+| `only`                          | `it.only('name', () => { … })`                                                     | changes the executed test set; milestone-1 reports conservatively rather than modelling the filter                                                               |
+| `todo`                          | `it.todo('name')`                                                                  | declaration only — no executable body, contributes no assertions                                                                                                 |
+| `failing`                       | `it.failing('name', () => { … })`                                                  | the body is expected to throw; its assertions do not run                                                                                                         |
+| `concurrent`                    | `it.concurrent('name', () => { … })`                                               | concurrent execution order is not modelled                                                                                                                       |
+| Chained modifiers               | `test.concurrent.only('name', () => { … })`, `it.skip.each(t)('name', fn)`         | the whole chain is recognized and reported as one declaration, modifier recorded as `concurrent.only` / `skip.each`                                              |
+| `skipIf` / `runIf`              | `it.skipIf(cond)('name', () => { … })`                                             | the condition is a runtime value                                                                                                                                 |
+| Any other modifier              | `it.whatever('name', () => { … })`                                                 | unrecognized modifier on a recognized root — reported, never dropped                                                                                             |
+| Non-inline body                 | `it('name', helperFn)`                                                             | the body is an identifier the collector cannot resolve or scan                                                                                                   |
 
 ### `it.each` / `test.each` over a literal table — counted as xN
 
-An `each` table is **statically countable** when the table argument is an `ArrayExpression` whose elements are, recursively, primitive literals (string / number / boolean / null) or nested arrays of them — no spread, identifiers, calls, template literals or computed members (`literalTableRows`, `src/adapters/typescript/support.ts:821-839`). For such a declaration the gap closes: the ONE shared callback runs once per row, so the declaration's established count is multiplied by the row count (`rows x straight-line assertion count`) and the record reports `availability: KNOWN` with `coverage.status: COMPLETE`. One `TestScopeResult` per declaration site is kept — the value is an aggregate `xN`, not one record per row, so the test id shape (`<file>#<declaration>@<line>:<index>`) is unchanged.
+An `each` table is **statically countable** when the table argument is an `ArrayExpression` whose elements are, recursively, primitive literals (string / number / boolean / null), negative numeric literals, parenthesized forms of those, a spread of a literal array, or nested arrays of them — no calls, template literals or computed members (`literalTableRows`, `isLiteralTableCell`, `src/adapters/typescript/support.ts`). An identifier table also counts when it resolves to a **same-file, order-guarded `const` whose initializer is a literal array** (`findEnclosingInitializer`, `src/adapters/typescript/support.ts`) — e.g. `const rows = [[1, 2]]; it.each(rows)(...)`. For such a declaration the gap closes: the ONE shared callback runs once per row, so the declaration's established count is multiplied by the row count (`rows x straight-line assertion count`) and the record reports `availability: KNOWN` with `coverage.status: COMPLETE`. One `TestScopeResult` per declaration site is kept — the value is an aggregate `xN`, not one record per row, so the test id shape (`<file>#<declaration>@<line>:<index>`) is unchanged.
 
 Two limits keep the model honest:
 
-- An **empty** literal table is not counted (jest rejects it and it runs nothing), and parentheses or negative numeric literals are not peeled: such a table keeps the `unsupported-form` gap rather than being counted off a form the model did not verify.
+- An **empty** literal table is not counted (jest rejects it and it runs nothing), and an identifier whose initializer is not a literal array (a call, template, env-derived value, or a declaration after the use site) keeps the `unsupported-form` gap rather than being counted off a form the model did not verify.
 - A non-straight-line callback (nested block, callback, statement after `return`) still loses `established` per assertion exactly as a bare `it` does, so a partial body reports a partial count with `availability: UNKNOWN` — never a fabricated `rows x 0`.
 
-Everything else — `it.runIf`, `it.skipIf`, `it.only`, `it.concurrent`, `it.failing`, chained modifiers, the tagged-template form, and any table that is not a literal array — is **unchanged**: recognized, reported, `unsupported-form` gap → `availability: UNKNOWN` → the rule's `unknown_evidence_policy` (INDETERMINATE by default).
+Everything else — `it.runIf`, `it.skipIf`, `it.only`, `it.concurrent`, `it.failing`, chained modifiers, the tagged-template form, and any table that does not resolve to a literal array — is **unchanged**: recognized, reported, `unsupported-form` gap → `availability: UNKNOWN` → the rule's `unknown_evidence_policy` (INDETERMINATE by default).
 
 **Detection is by root, not by an enumerated modifier list.** Any call whose callee peels down to the identifier `it` or `test` — through `.modifier`, `f(...)` chaining or a tagged template — is a declaration. That is why an _unrecognized_ modifier (`it.whatever`) is still reported instead of vanishing.
 
@@ -245,7 +246,7 @@ Calls rooted at anything else (`describe`, `beforeEach`, a local helper) are **n
 
 The rows are single-cause shorthands: a declaration-only form is not a capability gap (`support.ts:779` `isCapabilityGap`), so a file whose ONLY gaps are declaration-only aggregates as `COMPLETE`/`KNOWN` above — but one declaration-only form mixed with any capability gap makes the aggregate `PARTIAL`/`UNKNOWN` (the fold-in is at `collector.ts:323-329`).
 
-**Source:** `src/adapters/typescript/support.ts:530` (`TEST_DECLARATION_NAMES`), `:682-691` (`classifyTestDeclaration`), `:821-839` (`literalTableRows`), `:841-851` (`eachTableArgument`), `:853-893` (`declarationSite` — gap + `rowCount`), `:779` (`isCapabilityGap`), `:793-807` (`declarationGapReason`), `src/adapters/typescript/collector.ts:556-569` (`findTestDeclarations`), `:301-389` (`supported` — status/completeness fold-in).
+**Source:** `src/adapters/typescript/support.ts:530` (`TEST_DECLARATION_NAMES`), `:682-691` (`classifyTestDeclaration`), `literalTableRows` / `isLiteralTableCell` / `literalArrayLength` / `spreadLiteralRows` / `findEnclosingInitializer` (`src/adapters/typescript/support.ts`), `:841-851` (`eachTableArgument`), `:853-893` (`declarationSite` — gap + `rowCount`), `:779` (`isCapabilityGap`), `:793-807` (`declarationGapReason`), `src/adapters/typescript/collector.ts:556-569` (`findTestDeclarations`), `:301-389` (`supported` — status/completeness fold-in).
 
 ---
 
@@ -255,7 +256,7 @@ The product analyzes **only the body of `it` / `test` calls** in the single file
 
 - Cross-file helper resolution: **out of scope**. A call like `expectValidUser(id)` is recorded as an unsupported form with reason `custom assertion helper is out of the declared test-body scope` — never silently dropped. The same holds for a test body passed as an identifier (`it('x', helper)`).
 - Runtime execution: **out of scope**. The test file is never executed (`runtime_execution` capability is `UNAVAILABLE`).
-- Table-driven tests (`test.each` / `it.each`): a **literal** table with an inline body is counted `rows x assertions`; a non-literal table and the tagged-template form are **detected and reported** as declarations without analyzing their bodies. `.skip` / `.only` bodies are never analyzed — see [Test Declarations](#test-declarations-f).
+- Table-driven tests (`test.each` / `it.each`): a **statically countable** table (literal array, or an identifier bound to an in-file literal-array `const`) with an inline body is counted `rows x assertions`; any other table and the tagged-template form are **detected and reported** as declarations without analyzing their bodies. `.skip` / `.only` bodies are never analyzed — see [Test Declarations](#test-declarations-f).
 
 **Source:** `src/adapters/typescript/support.ts:16` (`ANALYSIS_SCOPE = 'test-body'`), `src/adapters/typescript/collector.ts:227` (`custom_helper_resolution: UNAVAILABLE`), `src/adapters/typescript/support.ts:67` (`CUSTOM_HELPER_NAME_PATTERNS`), `src/adapters/typescript/support.ts:853-893` (`declarationSite` — the non-inline body gap).
 
@@ -318,7 +319,7 @@ These are the verbatim elements of `SUPPORTED_ASSERTION_FORMS` in `src/adapters/
 
 Proven by `tests/adapters/python/parametrize-expansion.test.ts` ("Non-literal values (Name/comprehension)", "MIXED [1, some_name, 3]", "indirect=True literal") and `tests/adapters/python/parametrize-classification.test.ts` (all `C5 §2` branch rows); fixtures `tests/adapters/python/fixtures/pytest_non_literal_param.py`, `pytest_indirect.py`, `pytest_mixed.py` exist on disk. `indirect=False` is treated as not-indirect and still expands — `tests/adapters/python/parametrize-classification.test.ts` ("C5 §2 indirect=False does not trigger INDIRECT").
 
-**Custom assertion helper calls (+1, `SYNTAX_OBSERVED`).** A same-file custom assertion helper call in a test body (e.g. `assert_valid(True)` in `tests/adapters/python/fixtures/pytest_helper.py`) is counted `+1` (`assertion_count.value: 1`), `availability: KNOWN`, strength `SYNTAX_OBSERVED` (Evidence Strength, D10), classified with verbatim reason `'custom assertion helper call'` — `tests/adapters/python/helper-detection.test.ts` ("GAP-PY-1 custom assertion-helper detection"). Name mentions in string literals / docstrings are NOT calls and stay uncounted — `tests/adapters/python/helper-detection.test.ts` ("GAP-PY-1 false-positive guard", fixture `pytest_fp_guard.py`). Cross-file helper resolution is **not supported** (`custom_helper_resolution: UNAVAILABLE`, `src/adapters/python/collector.ts`); a helper defined elsewhere (`check_result(1)` in `pytest_unresolved_call.py`, no conftest) is never resolved — see unresolved calls below.
+**Custom assertion helper calls (+1, `SYNTAX_OBSERVED`).** A same-file custom assertion helper call in a test body (e.g. `assert_valid(True)` in `tests/adapters/python/fixtures/pytest_helper.py`) is counted `+1` for the call, plus each direct assert in the same-file helper's body counts `+1` (`SYNTAX_OBSERVED` only, never `EXECUTION_ESTABLISHED`) — `pytest_helper.py` yields `value: 2` for a test whose only call is `assert_valid(True)` and whose helper body has one assert — `availability: KNOWN`, strength `SYNTAX_OBSERVED` (Evidence Strength, D10), classified with verbatim reason `'custom assertion helper call'` — `tests/adapters/python/helper-detection.test.ts` ("GAP-PY-1 custom assertion-helper detection"). Name mentions in string literals / docstrings are NOT calls and stay uncounted — `tests/adapters/python/helper-detection.test.ts` ("GAP-PY-1 false-positive guard", fixture `pytest_fp_guard.py`). Cross-file helper resolution is **not supported** (`custom_helper_resolution: UNAVAILABLE`, `src/adapters/python/collector.ts`); a helper defined elsewhere (`check_result(1)` in `pytest_unresolved_call.py`, no conftest) is never resolved — see unresolved calls below.
 
 **Unresolved simple-name calls, no fabricated assertions.** An unresolved simple-name call (`check_result(1)`) yields `assertion_count.value: 0`, no `parametrize_*` keys, and a present signal (`unestablished_assertions` / `unclassified_constructs`) with count 1 and reason `'unresolved call'` — never fabricated assertion evidence — `tests/adapters/python/helper-detection.test.ts` ("GAP-PY-5 unresolved-call mismatch", fixture `pytest_unresolved_call.py`). Builtins, defined names, and local bindings (assignment, `for`, `with-as`, `except-as`, nested def, local import, walrus) are excluded from the unresolved-call signal — `tests/adapters/python/helper-detection.test.ts` ("GAP-PY-5 local-name denylist guard", fixture `pytest_local_denylist.py`).
 
@@ -344,7 +345,7 @@ Mutation is unsupported in v1: the collector emits `mutation_score` with `availa
 | Unrecognized assertion shape           | `'unsupported-form'`                    | any assert not in `SUPPORTED_ASSERTION_FORMS`                                                                                                                                                                                                                   |
 | Unparseable or missing coverage report | `'unparseable-coverage-report'`         | report path given but not parseable (`collector.ts:644-655`)                                                                                                                                                                                                    |
 
-**`@given` consumer contract.** Key on the verdict, never on `availability`: a real `@given` test now carries `value > 0` with `availability: KNOWN` and `coverage: PARTIAL`, yet CT-INT-001 stays INDETERMINATE (PARTIAL → completeness guard). `property_based: true` is detection-affirmative only — its absence is NEVER negative evidence about a test's nature. The key is JSON-only and present-only (never `false`), appended after `unclassified_constructs` (`src/reporters/json.ts:119`); `REPORT_SCHEMA_VERSION` stays `'0.5'` and SARIF is unchanged.
+**`@given` consumer contract.** Key on the verdict, never on `availability`: a real `@given` test now carries `value > 0` with `availability: KNOWN` and `coverage: PARTIAL`, yet CT-INT-001 stays INDETERMINATE (PARTIAL → completeness guard). `property_based: true` is detection-affirmative only — its absence is NEVER negative evidence about a test's nature. The key is JSON-only and present-only (never `false`), appended after `unclassified_constructs` (`src/reporters/json.ts:119`); `REPORT_SCHEMA_VERSION` stays `'0.6'` and SARIF is unchanged.
 
 **Source:** `src/adapters/python/support.ts:49` (`UNSUPPORTED_FORM_GAP = 'unsupported-form'`), `:55` (`UNPARSEABLE_REPORT_GAP = 'unparseable-coverage-report'`), `:52` (`NO_MUTATION_REPORT = 'no mutation report supplied'`).
 ---
@@ -480,6 +481,8 @@ Every evidence record carries a `provenance` value (`src/core/evidence.ts:14-18`
 
 This is documentation of reachability, not a test guarantee: `DIRECT` and `DERIVED` are observed in the AST collector, and `EXTERNAL` is now observed reachable via the coverage provider (file-level + per-declaration by line-range overlap) and the mutation provider (file-level only). The coverage provider now populates `location` on per-declaration records; the mutation provider does not. Mutation has no per-declaration attribution.
 
+Provenance note: the `DERIVED` producer (`regexAssertionCount`, the regex stub) is a test-only fixture input — imported only by the fixture tests, never by a `src/` module — so it does not produce authoritative evidence for a run (see [Limitations §8](./limitations.md#8-regex-stub-is-a-stub-fixture-13)).
+
 ---
 
 ## Evidence Strength (D10)
@@ -492,7 +495,7 @@ Classification by `classifyFormStrength` (`src/adapters/typescript/regex-asserti
 
 | Construct                                                           | Strength                |
 | ------------------------------------------------------------------- | ----------------------- |
-| Straight-line module-level assertion (all 5 straight-line rules)    | `EXECUTION_ESTABLISHED` |
+| Straight-line module-level assertion (all 6 straight-line rules)    | `EXECUTION_ESTABLISHED` |
 | Assertion nested in helper/branch/callback, or modifier declaration | `SYNTAX_OBSERVED`       |
 | Unclassifiable matcher / gapped declaration with no classified form | `UNSUPPORTED`           |
 

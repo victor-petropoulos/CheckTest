@@ -17,6 +17,7 @@ module.exports = {
     '/node_modules/',
     '/dist/', // tsc emits compiled copies to dist; don't run them twice
     '<rootDir>/.stryker-tmp/', // Stryker sandboxes contain full copies of the suite; never run them
+    '<rootDir>/.checktest-sandbox/', // mutation-sandbox working area holds full source copies; never collect tests from it
     // Task 5 fixtures are INPUTS to collectAnalysis, not jest suites. They are
     // named *.test.ts on purpose (plan task-5 file list + task-10 CLI paths),
     // so the directory is excluded from collection rather than renamed.

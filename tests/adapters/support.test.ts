@@ -184,6 +184,43 @@ describe('detectFramework', () => {
   });
 });
 
+// P1-18 (§18): a LOCAL binding of `vi` shadows the Vitest global, so a
+// `vi.<name>(...)` call on it is not runtime evidence — matching the existing
+// imported-binding suppression. Recognition only: no verdict policy changes.
+describe('detectFramework — local `vi` binding is not a vitest signal (P1-18)', () => {
+  it.each([
+    ['const vi = { fn: () => 1 };\nvi.fn();'],
+    ['let vi: { fn(): number };\nvi = { fn: () => 1 };\nvi.fn();'],
+    ['var vi = { fn: () => 1 };\nvi.fn();'],
+    ['function setup(vi: { fn(): number }) { vi.fn(); }'],
+    ['const fn = (vi: { fn(): number }) => vi.fn();'],
+    ['function vi() {}\nvi.fn();'],
+    ['const { vi } = helpers;\nvi.fn();'],
+    ["import { vi } from './local-vi';\nvi.fn();"],
+    // No binding at all but also no vitest evidence — `vi();` was already
+    // unknown (non-member call) and stays unknown with a local binding too.
+    ['const vi = { fn: () => 1 };\nvi();'],
+  ])('treats a local vi binding as non-signal: %s', (source) => {
+    expect(detectFramework(parse(source))).toBe('unknown');
+  });
+
+  it.each([
+    ['vi.fn();'],
+    ["const m = vi.fn();\nvi.mock('./mod');"],
+    ["import type { Mock } from 'vitest';\nvi.fn();"],
+    // Importing `vi` from vitest still detects vitest through the IMPORT rule;
+    // the P1-18 guard only removes the member-call fallback.
+    ["import { vi } from 'vitest';\nvi.fn();"],
+  ])('still detects a real global vi signal: %s', (source) => {
+    expect(detectFramework(parse(source))).toBe('vitest');
+  });
+
+  it('does not turn a bare-global file with a local `vi` into mixed', () => {
+    const source = "const vi = { fn: () => 1 };\nit('x', () => { expect(vi.fn()).toBe(1); });";
+    expect(detectFrameworkDetail(parse(source))).toEqual({ framework: 'jest', derived: true });
+  });
+});
+
 // P1.3 — bare-global test-declaration detection. When no runtime framework
 // import or `vi.*` signal is present, a file that declares a bare `it`/`test`
 // site AND calls bare `expect(...)` is DETECTED as jest, but only as a DERIVED

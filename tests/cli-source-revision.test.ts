@@ -6,6 +6,12 @@
  * revision. Absent the flag, keep_guard stands: revision-less reports stay
  * INDETERMINATE (UNAVAILABLE freshness path).
  *
+ * §14 keep_guard policy pin (owner ruling 2026-12-13): both keep_guard arms are
+ * pinned here as POLICY, not just as behavior — (a) revision-less →
+ * UNKNOWN/UNAVAILABLE with reason, (b) mismatch → UNAVAILABLE with mismatch
+ * reason; neither arm may ever read as a fabricated zero. Auto-revision was
+ * considered and rejected; widening this policy needs an ADR.
+ *
  * These tests are written against the NOT-YET-IMPLEMENTED flag: they MUST fail
  * before task 5 lands the plumbing. Zero src/ edits in this task.
  */
@@ -90,7 +96,7 @@ describe('source-revision flag (TDD RED)', () => {
     expect(json.testResults[0].ruleResults[0].result).toBe('PASS');
   });
 
-  it('B. (guard) absent --source-revision stays INDETERMINATE (keep_guard)', () => {
+  it('B. (§14 keep_guard policy pin) absent --source-revision stays UNKNOWN/INDETERMINATE with reason, never zero', () => {
     const body = JSON.stringify({ covered: { 'to.ts': [0, 1, 0] } });
     const code = run([
       ...COMMON,
@@ -104,15 +110,20 @@ describe('source-revision flag (TDD RED)', () => {
     const json = reportJson();
     const subj = json.evidence.line_coverage;
     expect(subj.availability).toBe('UNKNOWN');
+    expect(subj.coverage.status).toBe('UNAVAILABLE');
     expect(subj.source_revision).toBe('unknown');
+    // keep_guard arm (a): reason present, never a fabricated zero.
+    expect(String(subj.reason)).toContain('report revision unknown');
+    expect(subj.value).toBeNull();
     const decl = json.testResults[0].evidence.line_coverage;
     expect(decl.availability).toBe('UNKNOWN');
+    expect(decl.value).toBeNull();
     // I0 (Q3 parity): advisory per-declaration record stays location-less (ADR-039:22).
     expect(decl.location).toBeUndefined();
     expect(json.testResults[0].ruleResults[0].result).toBe('INDETERMINATE');
   });
 
-  it('C. --source-revision declared but mismatches analyzed rev -> UNAVAILABLE mismatch', () => {
+  it('C. (§14 keep_guard policy pin) declared revision mismatch -> UNAVAILABLE mismatch with reason, never zero', () => {
     const body = JSON.stringify({ covered: { 'to.ts': [0, 1, 0] } });
     const declared = 'rev-declared-mismatch';
     const code = run([
@@ -129,10 +140,13 @@ describe('source-revision flag (TDD RED)', () => {
     const json = reportJson();
     const subj = json.evidence.line_coverage;
     expect(subj.availability).toBe('UNKNOWN');
+    expect(subj.coverage.status).toBe('UNAVAILABLE');
     expect(subj.source_revision).toBe(declared);
+    // keep_guard arm (b): mismatch reason present, never a fabricated zero.
     expect(String(subj.reason)).toContain('mismatch');
     expect(String(subj.reason)).toContain(declared);
     expect(String(subj.reason)).toContain(REV);
+    expect(subj.value).toBeNull();
     const decl = json.testResults[0].evidence.line_coverage;
     expect(decl.availability).toBe('UNKNOWN');
     expect(decl.value).toBeNull();

@@ -81,7 +81,7 @@
     "python": {
       "perTest": {
         "assertion_count": {
-          "value": 1,
+          "value": 2,
           "availability": "KNOWN",
           "coverage": {
             "status": "COMPLETE"

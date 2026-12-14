@@ -31,6 +31,14 @@ export interface CheckTestConfig {
   /** Declared revision the coverage report was produced against (input
    * selection, NOT evidence semantics — §21 of the spec). */
   sourceRevision?: string;
+  /**
+   * §10 declared per-file framework override (P2-12): a DECLARED framework
+   * identity, supplied without a heuristic. Shape-validated here (string,
+   * like `sourceRevision`); the supported-framework vocabulary is adapter-owned
+   * and fail-closed at the collector, not in core (ADR-033 ruling #11).
+   * The explicit `--framework` CLI flag beats this key.
+   */
+  frameworkOverride?: string;
 }
 
 const RULE_OVERRIDE_KEYS = ['enabled', 'thresholds', 'severity', 'execution_proof'] as const;
@@ -55,6 +63,9 @@ export function parseConfig(
   if (parsed.sourceRevision !== undefined) {
     config.sourceRevision = parsed.sourceRevision as string;
   }
+  if (parsed.frameworkOverride !== undefined) {
+    config.frameworkOverride = parsed.frameworkOverride as string;
+  }
   return config;
 }
 
@@ -69,12 +80,15 @@ function parseJsonTopLevel(raw: string): Record<string, unknown> {
     throw new UsageError('invalid --config: top level must be a JSON object');
   }
   for (const key of Object.keys(parsed)) {
-    if (key !== 'rules' && key !== 'sourceRevision') {
+    if (key !== 'rules' && key !== 'sourceRevision' && key !== 'frameworkOverride') {
       throw new UsageError(`invalid --config: unknown top-level key '${key}'`);
     }
   }
   if (parsed.sourceRevision !== undefined && typeof parsed.sourceRevision !== 'string') {
     throw new UsageError(`invalid --config: 'sourceRevision' must be a string`);
+  }
+  if (parsed.frameworkOverride !== undefined && typeof parsed.frameworkOverride !== 'string') {
+    throw new UsageError(`invalid --config: 'frameworkOverride' must be a string`);
   }
   return parsed;
 }

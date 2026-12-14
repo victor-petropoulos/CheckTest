@@ -56,6 +56,8 @@ export interface SandboxInitResult {
     /** The exact line required (always reported, printed verbatim when foreign). */
     requiredLine: string;
   };
+  /** Verified guard read back from the written config (always inPlace:false). */
+  guard: { inPlace: false };
   /** Blessed Stryker invocation for the produced config. */
   strykerCommand: string;
 }
@@ -97,6 +99,26 @@ export function isOwnRepo(root: string): boolean {
 }
 
 /**
+ * §37 guardrail: verify a generated Stryker config keeps `inPlace: false` —
+ * the property that makes Stryker mutate its sandbox copy, never the tracked
+ * tree. Throws when the guard is absent or violated; returns the verified
+ * guard so the caller can print it (`runMutationSandbox`).
+ */
+export function verifyStrykerConfigGuard(configJson: string): { inPlace: false } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(configJson);
+  } catch {
+    throw new Error('checktest: mutation-sandbox guard failed: generated config is not valid JSON');
+  }
+  const inPlace = (parsed as { inPlace?: unknown }).inPlace;
+  if (inPlace !== false) {
+    throw new Error(`checktest: mutation-sandbox guard failed: inPlace must be false, got ${JSON.stringify(inPlace)}`);
+  }
+  return { inPlace };
+}
+
+/**
  * Prepare the mutation sandbox in `options.dir`.
  *
  * Order: resolve the root → create the sandbox dir → write the config → settle
@@ -122,6 +144,9 @@ export function initMutationSandbox(options: SandboxInitOptions = {}): SandboxIn
   const configPath = join(dir, STRYKER_CONFIG_PATH);
   mkdirSync(dirname(configPath), { recursive: true });
   writeFileSync(configPath, buildStrykerConfig(), 'utf8');
+  // §37 guardrail: read the written config back and enforce inPlace:false —
+  // the guard is derived from disk, so what the caller prints is verifiable.
+  const guard = verifyStrykerConfigGuard(readFileSync(configPath, 'utf8'));
 
   const gitignorePath = join(dir, '.gitignore');
   let action: GitignoreAction;
@@ -138,7 +163,10 @@ export function initMutationSandbox(options: SandboxInitOptions = {}): SandboxIn
     sandboxDir,
     configPath,
     gitignore: { path: gitignorePath, action, requiredLine: SANDBOX_GITIGNORE_LINE },
-    strykerCommand: `npx stryker run --configFile ${STRYKER_CONFIG_PATH}`,
+    guard,
+    // Config path is POSITIONAL: stryker 10.1.1 rejects the --configFile long
+    // flag (`error: unknown option '--configFile'` — README + limitations.md §41).
+    strykerCommand: `npx stryker run ${STRYKER_CONFIG_PATH}`,
   };
 }
 

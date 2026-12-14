@@ -9,6 +9,9 @@
  * Secondary: c8-style JSON `{ files: { path: { coveredLines: number[] } } }`.
  * Tertiary: raw vitest/v8 `coverage-final.json` — a flat Istanbul map
  * `{ "/abs/file.js": { statementMap, s, ... } }` ("shape A"), parsed natively.
+ * Quaternary: lcov text (`.lcov` suffix or `SF:`-bearing text), mirroring the
+ * Python adapter's detection; detection runs only after JSON.parse fails, so
+ * every JSON shape keeps precedence.
  * Anything else (or a missing/unreadable/malformed report) degrades to
  * explicit UNKNOWN records with a reason — never a fabricated zero, never a
  * crash.
@@ -369,6 +372,53 @@ function parseVitestShapeA(
   return records;
 }
 
+/**
+ * lcov text report — mirrors the Python adapter's detection and DA extraction
+ * (`parseCoverageReport` in src/adapters/python/collector.ts): records split on
+ * `end_of_record`, the record's `SF:` path keys the file, and `DA:<line>,<hits>`
+ * entries with hits > 0 are the covered line numbers. Fail closed (F3): a
+ * record whose line data is missing or malformed is UNKNOWN / UNAVAILABLE with
+ * an explicit reason — never a fabricated zero, never a silently shrunken line
+ * set (a `DA:` line that is not `<int>,<int>` fails the whole record rather
+ * than being skipped). Valid records reuse the Istanbul record semantics
+ * verbatim (freshness handling included), like the shape-A parser.
+ */
+function parseLcov(
+  text: string,
+  provider: string,
+  version: string,
+  revision: string,
+  mismatch: boolean,
+  analyzed: string | undefined,
+): Map<string, EvidenceRecord> {
+  const records = new Map<string, EvidenceRecord>();
+  for (const chunk of text.split('end_of_record')) {
+    const sf = chunk.match(/^SF:(.+)$/m)?.[1];
+    if (sf === undefined) continue;
+    const file = sf.trim();
+    const daLines = chunk.split(/\r?\n/).filter((line) => line.startsWith('DA:'));
+    const covered = new Set<number>();
+    let malformed = false;
+    for (const line of daLines) {
+      const m = line.match(/^DA:(\d+),(\d+)$/);
+      if (m === null) {
+        malformed = true;
+        break;
+      }
+      if (Number(m[2]) > 0) covered.add(Number(m[1]));
+    }
+    if (malformed || daLines.length === 0) {
+      const detail = malformed ? 'malformed lcov DA: line' : 'lcov record carries no DA: line data';
+      const reason = mismatch ? `${freshnessReason(revision, analyzed)}; ${detail}` : detail;
+      records.set(file, makeMalformedRecord(provider, version, revision, reason));
+      continue;
+    }
+    const lines = Array.from(covered).sort((a, b) => a - b);
+    records.set(file, makeIstanbulRecord(provider, version, revision, lines, mismatch, analyzed));
+  }
+  return records;
+}
+
 export function parseCoverageReport(path: string, opts?: CoverageReportOptions): CoverageReportResult {
   const providerOverride = pick(opts, 'provider');
   const version = pick(opts, 'provider_version', 'providerVersion') ?? '1.0.0';
@@ -395,6 +445,25 @@ export function parseCoverageReport(path: string, opts?: CoverageReportOptions):
   try {
     json = JSON.parse(raw);
   } catch (error) {
+    // lcov is line-oriented text, never JSON: mirror the Python adapter's
+    // detection (`reportPath.endsWith('.lcov') || text.includes('SF:')`), but
+    // only AFTER JSON.parse fails, so every existing JSON shape keeps its
+    // precedence (new-shape detection is last, additive).
+    if (path.endsWith('.lcov') || raw.includes('SF:')) {
+      const provider = providerOverride ?? 'lcov';
+      const records = parseLcov(raw, provider, version, revision, mismatch, analyzed);
+      const result: CoverageReportResult = {
+        records,
+        provider,
+        provider_version: version,
+        source_revision: revision,
+      };
+      if (records.size === 0) {
+        result.reason = 'malformed lcov report: no SF: source file records found';
+      }
+      if (mismatch) result.mismatch = true;
+      return result;
+    }
     return {
       records: new Map(),
       provider: providerBase,

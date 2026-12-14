@@ -61,7 +61,7 @@ import { CT_FRESH_001 } from './rules/ct-fresh-001';
 import { allRules, getRule, localDecisionRuleIds, registerRule, thresholdsInertRuleIds } from './rules/registry';
 import { runMutationSandbox, MUTATION_SANDBOX_USAGE } from './sandbox/cli';
 import { buildProvenanceManifest, writeProvenanceManifest, type DecidedBy } from './provenance';
-import { readLogStatus, resolveLogRoot, writeRunLog } from './runlog';
+import { readLogStatus, resolveLogRoot, writeRunLog, type RunLogLimits } from './runlog';
 
 // Single source of truth: package.json. Resolved relative to this module so it
 // works under ts-jest (src/), compiled output (dist/src/), and global install.
@@ -92,6 +92,7 @@ const USAGE = [
   '  --type <TYPE>   declared test type: ' + Object.values(TestType).join(' | '),
   '                  (default UNKNOWN; never inferred from the file)',
   '  --adapter <id>  adapter to dispatch with (default: resolved via flag > manifest > extension, ADR-034)',
+  '  --framework <name>  declared framework for the analyzed file, beating detection (§10; default: detected; unknown values fail closed as UNSUPPORTED)',
   '  --rule <id>     rule to evaluate (repeatable; default ' +
     CT_INT_001.id +
     '); DRAFT rules are opt-in via --rule; DEPRECATED rules run by default',
@@ -108,6 +109,8 @@ const USAGE = [
   '  --jest-source-revision <rev>  declared revision the Jest report was produced against (valid git rev or unknown; advisory only)',
   '  --provenance <path>       write a provenance manifest JSON sidecar to <path> (single path, not repeatable)',
   '  --no-log                  do not write .checktest/ run logs or update .gitignore (default: logging on)',
+  '  --log-max <bytes>         cap one run log file; an oversized report is logged as a small stub (default: no cap)',
+  '  --log-retention <N>       keep at most N run logs, pruning the oldest after a write (default: unlimited)',
   '  --config <path>           explicit config file (checktest.config.json); no implicit discovery',
   '',
   'Writes the report (JSON by default, SARIF 2.1.0 with --format sarif) to',
@@ -197,8 +200,17 @@ export interface Options {
    * `--provenance`, which stays independent.
    */
   noLog?: boolean;
+  /** `--log-max`: cap one run log's size in bytes (§46); omitted = no cap. */
+  logMax?: number;
+  /** `--log-retention`: keep at most N run logs (§46); omitted = unlimited. */
+  logRetention?: number;
   /** Explicit adapter id (--adapter); beats manifest/extension layers (ADR-034). */
   adapter?: string;
+  /**
+   * Declared framework (--framework); beats the config `frameworkOverride` key
+   * and per-file detection (§10 declared override, P2-12).
+   */
+  framework?: string;
   config?: CheckTestConfig;
   /** Path passed to --config; kept so provenance can record the source. */
   configPath?: string;
@@ -267,6 +279,17 @@ function parseDeclaredRevision(flag: string, value: string): string {
     throw new UsageError(`invalid ${flag} '${value}'; expected a git revision (SHA or tag) or 'unknown'`);
   }
   return value;
+}
+
+/**
+ * Validate a positive-integer value shared by --log-max and --log-retention.
+ * Interpolating the flag name keeps each error message byte-identical.
+ */
+function parsePositiveInt(flag: string, value: string): number {
+  if (!/^\d+$/.test(value) || Number(value) <= 0) {
+    throw new UsageError(`invalid ${flag} '${value}'; expected a positive integer`);
+  }
+  return Number(value);
 }
 
 /**
@@ -373,11 +396,24 @@ function parseArgs(argv: readonly string[]): Options {
         // registry keeps the single truth about what counts as matchable.
         options.adapter = value;
         break;
+      case '--framework':
+        // No value validation here either: the adapter keeps the single truth
+        // about supported frameworks (same posture as --adapter above), and an
+        // unknown declared value fails closed at the collector's existing
+        // unsupported-framework path (§10 declared override, P2-12).
+        options.framework = value;
+        break;
       case '--provenance':
         if (value === '') {
           throw new UsageError('missing value for --provenance');
         }
         options.provenancePath = value;
+        break;
+      case '--log-max':
+        options.logMax = parsePositiveInt(flag, value);
+        break;
+      case '--log-retention':
+        options.logRetention = parsePositiveInt(flag, value);
         break;
       default:
         throw new UsageError(`unknown argument '${flag}'`);
@@ -1099,17 +1135,22 @@ export function main(argv: readonly string[]): number {
         // stdout (Amendment A: byte-identity is asserted by test, not assumed).
         const envelopeJson = JSON.stringify(envelope, null, 2);
         if (options.noLog !== true) {
-          const logWarning = writeRunLog(resolveLogRoot(), envelopeJson, {
-            test: options.test,
-            rules: options.rules,
-            exitCode: 2,
-            analysisStatus: envelope.analysisStatus,
-            evaluationStatus: envelope.evaluationStatus,
-            completeness: envelope.completeness,
-            adapter: null,
-            reasonCode: envelope.reasonCode,
-            summary: envelope.summary,
-          });
+          const logWarning = writeRunLog(
+            resolveLogRoot(),
+            envelopeJson,
+            {
+              test: options.test,
+              rules: options.rules,
+              exitCode: 2,
+              analysisStatus: envelope.analysisStatus,
+              evaluationStatus: envelope.evaluationStatus,
+              completeness: envelope.completeness,
+              adapter: null,
+              reasonCode: envelope.reasonCode,
+              summary: envelope.summary,
+            },
+            logLimits(options),
+          );
           if (logWarning !== undefined) process.stderr.write(`${logWarning}\n`);
         }
         process.stdout.write(`${envelopeJson}\n`);
@@ -1431,8 +1472,13 @@ function collectAnalysisWithEvidence(
   // coverage report the option stays unset (inert).
   const analyzedRevision =
     options.coverageReport !== undefined ? (options.sourceRevision ?? options.config?.sourceRevision) : undefined;
+  // §10 declared framework override (P2-12): the explicit --framework flag
+  // beats the config key (mirrors --source-revision vs sourceRevision above);
+  // unset on both sides threads nothing and behavior stays byte-identical.
+  const frameworkOverride = options.framework ?? options.config?.frameworkOverride;
   let analysis = adapter.collectAnalysis(options.test, {
     declaredType: options.type,
+    ...(frameworkOverride !== undefined ? { frameworkOverride } : {}),
     ...(options.coverageReport !== undefined ? { coverageReport: options.coverageReport } : {}),
     ...(options.coverageMap !== undefined ? { coverageMap: options.coverageMap } : {}),
     ...(options.perTestRun !== undefined ? { perTestRun: options.perTestRun } : {}),
@@ -1538,16 +1584,26 @@ function writeVerdictRunLog(
       failed: number;
     };
   };
-  return writeRunLog(resolveLogRoot(), logReport, {
-    test: options.test,
-    rules: options.rules,
-    exitCode,
-    analysisStatus: parsed.analysisStatus,
-    evaluationStatus: parsed.evaluationStatus,
-    completeness: parsed.completeness,
-    adapter: parsed.adapter ?? null,
-    summary: parsed.summary,
-  });
+  return writeRunLog(
+    resolveLogRoot(),
+    logReport,
+    {
+      test: options.test,
+      rules: options.rules,
+      exitCode,
+      analysisStatus: parsed.analysisStatus,
+      evaluationStatus: parsed.evaluationStatus,
+      completeness: parsed.completeness,
+      adapter: parsed.adapter ?? null,
+      summary: parsed.summary,
+    },
+    logLimits(options),
+  );
+}
+
+/** `--log-max` / `--log-retention` as a runlog limits object; both omitted = unlimited. */
+function logLimits(options: Options): RunLogLimits {
+  return { maxBytes: options.logMax, retention: options.logRetention };
 }
 
 export function runAnalysis(options: Options): { report: string; exitCode: number; warning?: string } {

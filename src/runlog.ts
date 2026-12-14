@@ -16,7 +16,7 @@
  * on any read error so `doctor` never fails on an unreadable log dir.
  */
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { randomBytes } from 'crypto';
 
@@ -59,6 +59,18 @@ export interface RunLogIndexFields {
 export interface RunLogIndexInput extends RunLogIndexFields {
   ts: string;
   reportPath: string;
+}
+
+/**
+ * Optional run-log size/retention limits (§46 `--log-max` / `--log-retention`).
+ * Both default to `undefined` = today's unlimited, no-rotation behavior, so a
+ * three-argument `writeRunLog` call stays byte-identical to the pre-flag code.
+ */
+export interface RunLogLimits {
+  /** Cap one run log's size in bytes; an oversized report is logged as a small JSON stub. */
+  maxBytes?: number;
+  /** Keep at most this many run logs; older run files and index lines are pruned. */
+  retention?: number;
 }
 
 /** `.checktest` status for `doctor` (T8). */
@@ -120,18 +132,40 @@ export function buildIndexLine(input: RunLogIndexInput): string {
  * Never throws: returns `undefined` on success, or a `checktest: warning: ...`
  * string (for the caller to print on stderr) on any I/O failure. `indexLine` is
  * the caller's index INPUT fields; `ts` and `reportPath` are injected here.
+ * `limits` (§46 flags) is applied after the write; an omitted `limits` object
+ * reproduces the pre-flag unlimited behavior byte-for-byte.
  */
-export function writeRunLog(root: string, reportJson: string, indexLine: RunLogIndexFields): string | undefined {
+export function writeRunLog(
+  root: string,
+  reportJson: string,
+  indexLine: RunLogIndexFields,
+  limits: RunLogLimits = {},
+): string | undefined {
+  const checktestDir = join(root, '.checktest');
   try {
     const now = new Date();
     const name = buildRunFileName(now);
-    const checktestDir = join(root, '.checktest');
     mkdirSync(join(checktestDir, 'runs'), { recursive: true });
-    writeFileSync(join(checktestDir, 'runs', name), reportJson, 'utf8');
+    const sizeBytes = Buffer.byteLength(reportJson, 'utf8');
+    // `--log-max`: an oversized report is logged as a small valid-JSON stub so
+    // every `runs/*.json` stays parseable and the cap holds. The report printed
+    // on stdout and the index line are untouched.
+    const body =
+      limits.maxBytes !== undefined && sizeBytes > limits.maxBytes
+        ? JSON.stringify({ logTruncated: true, maxBytes: limits.maxBytes, sizeBytes })
+        : reportJson;
+    writeFileSync(join(checktestDir, 'runs', name), body, 'utf8');
     const line = buildIndexLine({ ...indexLine, ts: now.toISOString(), reportPath: `.checktest/runs/${name}` });
     appendFileSync(join(checktestDir, 'index.jsonl'), `${line}\n`, 'utf8');
   } catch (error) {
     return `checktest: warning: could not write run log: ${(error as Error).message}`;
+  }
+  if (limits.retention !== undefined) {
+    try {
+      pruneRunLogs(checktestDir, limits.retention);
+    } catch (error) {
+      return `checktest: warning: could not prune run logs: ${(error as Error).message}`;
+    }
   }
   try {
     appendGitignoreEntry(join(root, '.gitignore'), GITIGNORE_LINE, GITIGNORE_MARKER);
@@ -139,6 +173,44 @@ export function writeRunLog(root: string, reportJson: string, indexLine: RunLogI
     return `checktest: warning: could not update .gitignore: ${(error as Error).message}`;
   }
   return undefined;
+}
+
+/**
+ * `--log-retention`: keep the newest `retention` index lines and delete the run
+ * files they pointed at. `index.jsonl` line order IS write order, so pruning by
+ * it is deterministic (filenames tie within one millisecond) and a surviving
+ * pointer never outlives its report. Callers treat any throw as a warning
+ * (best-effort invariant).
+ */
+function pruneRunLogs(checktestDir: string, retention: number): void {
+  const indexPath = join(checktestDir, 'index.jsonl');
+  if (!existsSync(indexPath)) return;
+  const lines = readFileSync(indexPath, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim().length > 0);
+  if (lines.length <= retention) return;
+  const pruned = lines.slice(0, lines.length - retention);
+  // Rewrite the index FIRST: its line order is the write order (filenames are
+  // not a total order within one millisecond), so this keeps pointer and file
+  // pruning on the same, deterministic "oldest" definition.
+  writeFileSync(indexPath, `${lines.slice(lines.length - retention).join('\n')}\n`, 'utf8');
+  const runsDir = join(checktestDir, 'runs');
+  for (const line of pruned) {
+    let name: string | undefined;
+    try {
+      const parsed = JSON.parse(line) as { reportPath?: unknown };
+      if (typeof parsed.reportPath === 'string') name = parsed.reportPath.split('/').pop();
+    } catch {
+      // A corrupt pointer line names no file; the index rewrite still applied.
+    }
+    if (name !== undefined && name !== '') {
+      try {
+        unlinkSync(join(runsDir, name));
+      } catch {
+        // Best-effort: an already-absent file is not an error.
+      }
+    }
+  }
 }
 
 /**

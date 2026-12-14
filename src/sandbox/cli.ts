@@ -96,6 +96,7 @@ export function runMutationSandbox(args: readonly string[]): number {
               action: result.gitignore.action,
               requiredLine: result.gitignore.requiredLine,
             },
+            guard: result.guard,
             strykerCommand: result.strykerCommand,
           },
           null,
@@ -108,6 +109,9 @@ export function runMutationSandbox(args: readonly string[]): number {
       lines.push(`Directory: ${result.dir}`);
       lines.push(`Sandbox:   ${result.sandboxDir}`);
       lines.push(`Config:    ${result.configPath}`);
+      lines.push(
+        `Guard:     inPlace=${String(result.guard.inPlace)} (verified from the written config; Stryker mutates the copy, never the tracked tree)`,
+      );
       lines.push(`Gitignore: ${result.gitignore.path} (${result.gitignore.action})`);
       if (result.gitignore.action === 'foreign-print') {
         lines.push('Required .gitignore line (add it yourself):');

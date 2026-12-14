@@ -123,6 +123,17 @@ export interface AdapterOptions {
    * python-local intersection; plan-D task 7 follow-up hoists it here).
    */
   readonly analyzedRevision?: string;
+
+  /**
+   * §10 declared per-file framework override (P2-12): a DECLARED framework
+   * identity supplied by the caller (`--framework` flag / `frameworkOverride`
+   * config key), beating per-file detection — no heuristic, no runtime
+   * execution, off by default. Adapters that do not consume it ignore this
+   * field; the TypeScript collector applies it ahead of `detectFrameworkDetail`
+   * and fail-closes through its existing unsupported-framework path when the
+   * declared value is outside the adapter's allowlist.
+   */
+  readonly frameworkOverride?: string;
 }
 
 /**

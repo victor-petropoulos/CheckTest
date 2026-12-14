@@ -314,6 +314,68 @@ describe('makeEvidenceRecord — provenance discrimination', () => {
   });
 });
 
+describe('§13 provenance reachability (record → published report)', () => {
+  // §13: provenance (WHERE the value came from) must survive the full path from
+  // the single construction seam into the published evidence record — not merely
+  // exist as an enum member. Catches a dropped `provenance` in either link.
+  const publish = (rec: EvidenceRecord): Record<string, unknown> => {
+    const output: AnalysisOutput = {
+      subject: { id: 's', name: 'sample', file: 'sample.test.ts', language: 'typescript' },
+      analysis: {
+        status: AnalysisStatus.SUCCESS,
+        completeness: Completeness.COMPLETE,
+        scope: 'test-body',
+        test_type: { value: TestType.UNIT, source: ClassificationSource.EXPLICIT },
+      },
+      evidence: { assertion_count: rec },
+      capabilities: { assertion_count: CapabilityStatus.AVAILABLE },
+    };
+    const json = JSON.parse(
+      toJson(output, {
+        status: EvaluationStatus.FAILED,
+        finding: { rule_id: 'r', result: 'INDETERMINATE' as never, reason: 'x', evidence: [], ruleStatus: 'active' },
+      }),
+    ) as { evidence: { assertion_count: Record<string, unknown> } };
+    return json.evidence.assertion_count;
+  };
+
+  const base = {
+    type: 'assertion_count',
+    value: 1,
+    availability: Availability.KNOWN,
+    source: 'typescript-jest-adapter',
+    collector_version: '0.1.0',
+    coverage: coverage(CollectionStatus.COMPLETE),
+  };
+
+  it('each Provenance value set at the factory reaches the published evidence record', () => {
+    expect(publish(makeEvidenceRecord({ ...base, provenance: Provenance.DIRECT })).provenance).toBe(Provenance.DIRECT);
+    expect(publish(makeEvidenceRecord({ ...base, provenance: Provenance.DERIVED })).provenance).toBe(
+      Provenance.DERIVED,
+    );
+    const published = publish(
+      makeEvidenceRecord({
+        ...base,
+        provenance: Provenance.EXTERNAL,
+        provider: 'coverage-tool',
+        provider_version: '1.2.3',
+        source_revision: 'abc123',
+      }),
+    );
+    expect(published.provenance).toBe(Provenance.EXTERNAL);
+    expect(published.provider).toBe('coverage-tool');
+    expect(published.provider_version).toBe('1.2.3');
+    expect(published.source_revision).toBe('abc123');
+  });
+
+  it('provider identity stays off the published record unless provenance is EXTERNAL (§13)', () => {
+    const published = publish(makeEvidenceRecord({ ...base, provenance: Provenance.DIRECT }));
+    expect('provider' in published).toBe(false);
+    expect('provider_version' in published).toBe(false);
+    expect('source_revision' in published).toBe(false);
+  });
+});
+
 describe('per-declaration additive evidence fields (Phase 3 Unit A)', () => {
   it('unestablished_assertions is absent by default (never {0,[]})', () => {
     expect(record().unestablished_assertions).toBeUndefined();

@@ -69,5 +69,6 @@ export const typescriptAdapter: Adapter = {
    */
   providerHints: ['istanbul', 'c8', 'stryker'],
   /** Delegates to the unchanged collector; the type stays caller-declared. */
-  collectAnalysis: (filePath, options) => collectAnalysis(filePath, options?.declaredType ?? TestType.UNKNOWN),
+  collectAnalysis: (filePath, options) =>
+    collectAnalysis(filePath, options?.declaredType ?? TestType.UNKNOWN, options?.frameworkOverride),
 };

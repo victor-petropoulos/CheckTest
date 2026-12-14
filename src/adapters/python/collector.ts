@@ -347,14 +347,30 @@ const AST_SCRIPT = [
   '        if body_has_direct_assert(child):',
   '            return True',
   '    return False',
+  'def count_body_asserts(fn):',
+  '    total = 0',
+  '    body = getattr(fn, "body", None)',
+  '    if not body:',
+  '        return 0',
+  '    stack = list(body)',
+  '    while stack:',
+  '        n = stack.pop()',
+  '        if isinstance(n, ast.Constant):',
+  '            continue',
+  '        if is_direct_assertion_node(n):',
+  '            total += 1',
+  '        stack.extend(ast.iter_child_nodes(n))',
+  '    return total',
   'def collect_file_defs(tree):',
   '    helper_names = set()',
   '    defined_names = set()',
+  '    helper_body_asserts = {}',
   '    def walk(n):',
   '        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):',
   '            defined_names.add(n.name)',
   '            if body_has_direct_assert(n):',
   '                helper_names.add(n.name)',
+  '                helper_body_asserts[n.name] = count_body_asserts(n)',
   '            for a in n.args.args + n.args.kwonlyargs + n.args.posonlyargs:',
   '                defined_names.add(a.arg)',
   '            if n.args.vararg: defined_names.add(n.args.vararg.arg)',
@@ -369,7 +385,7 @@ const AST_SCRIPT = [
   '        for child in ast.iter_child_nodes(n):',
   '            walk(child)',
   '    walk(tree)',
-  '    return {"helperNames": helper_names, "definedNames": defined_names}',
+  '    return {"helperNames": helper_names, "definedNames": defined_names, "helperBodyAsserts": helper_body_asserts}',
   'def has_self_assert(fn):',
   '    # shortcut: node-walk body; skip strings/nested defs so snippet literals do not false-positive',
   '    def walk(node):',
@@ -449,6 +465,10 @@ const AST_SCRIPT = [
   '        if kind is not None:',
   '            out["total"] += 1',
   '            out["strength"].append("SYNTAX_OBSERVED" if nested else kind)',
+  '            if ctx is not None and isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ctx["helperNames"]:',
+  '                body = ctx["helperBodyAsserts"].get(node.func.id, 0)',
+  '                out["total"] += body',
+  '                out["strength"].extend(["SYNTAX_OBSERVED"] * body)',
   '        for child in ast.iter_child_nodes(node):',
   '            walk(child, nested or isinstance(child, HELPERS) or isinstance(child, BRANCHES))',
   '    walk(fn, False)',
@@ -1376,6 +1396,8 @@ function unestablishedReason(category: UnestablishedCategory): string {
 interface FileCallContext {
   helperNames: ReadonlySet<string>;
   definedNames: ReadonlySet<string>;
+  /** P2-17: same-file helper name -> its direct assert nodes (body resolution). */
+  helperBodyAsserts: ReadonlyMap<string, readonly StNode[]>;
 }
 
 function isDirectAssertionNode(n: StNode): boolean {
@@ -1415,16 +1437,36 @@ function collectBoundImportNames(node: StNode, out: Set<string>): void {
   }
 }
 
+function collectDirectAssertNodes(node: StNode): StNode[] {
+  // P2-17: direct assert-form nodes in a helper's body subtree (string nodes
+  // skipped; traversal mirrors bodyHasDirectAssert).
+  const out: StNode[] = [];
+  const visit = (n: StNode): void => {
+    if (n.type === 'string' || n.type === 'concatenated_string') return;
+    if (isDirectAssertionNode(n)) out.push(n);
+    for (let i = 0; i < n.childCount; i += 1) {
+      const child = n.child(i);
+      if (child !== null) visit(child);
+    }
+  };
+  visit(node);
+  return out;
+}
+
 function collectFileDefs(root: StNode): FileCallContext {
   const helperNames = new Set<string>();
   const definedNames = new Set<string>();
+  const helperBodyAsserts = new Map<string, StNode[]>();
   const visit = (n: StNode): void => {
     if (n.type === 'function_definition') {
       const nameNode = n.childForFieldName('name');
       if (nameNode !== null) {
         definedNames.add(nameNode.text);
         const body = n.childForFieldName('body') ?? n;
-        if (bodyHasDirectAssert(body)) helperNames.add(nameNode.text);
+        if (bodyHasDirectAssert(body)) {
+          helperNames.add(nameNode.text);
+          helperBodyAsserts.set(nameNode.text, collectDirectAssertNodes(body));
+        }
       }
       for (const p of extractParamNames(n)) definedNames.add(p);
     } else if (n.type === 'class_definition') {
@@ -1440,7 +1482,7 @@ function collectFileDefs(root: StNode): FileCallContext {
     }
   };
   visit(root);
-  return { helperNames, definedNames };
+  return { helperNames, definedNames, helperBodyAsserts };
 }
 
 function collectPatternIdentifiers(node: StNode, out: Set<string>): void {
@@ -1589,6 +1631,21 @@ function countAsserts(node: StNode, ctx?: FileCallContext): AssertCount {
       total += 1;
       const nested = reason !== undefined;
       strength.push(nested ? EvidenceStrength.SYNTAX_OBSERVED : classified.kind);
+      if (classified.helper && ctx !== undefined) {
+        // P2-17: the counted same-file helper call resolves the helper's
+        // body — its direct assert nodes count (SYNTAX_OBSERVED only,
+        // never EXECUTION_ESTABLISHED).
+        const fn = n.childForFieldName('function');
+        if (fn !== null && fn.type === 'identifier') {
+          const bodyAsserts = ctx.helperBodyAsserts.get(fn.text);
+          if (bodyAsserts !== undefined) {
+            for (const _b of bodyAsserts) {
+              total += 1;
+              strength.push(EvidenceStrength.SYNTAX_OBSERVED);
+            }
+          }
+        }
+      }
       if (classified.direct && nested) {
         unestablishedCount += 1;
         if (!unestablishedCategories.includes(reason!)) {

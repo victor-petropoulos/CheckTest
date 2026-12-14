@@ -5,8 +5,13 @@ import { join } from 'path';
 import { AnalysisStatus, AnalysisOutput, CapabilityStatus, Completeness, TestType } from '../../src/core/analysis';
 import { Availability, CollectionStatus, EvidenceRecord, EvidenceStrength, Provenance } from '../../src/core/evidence';
 import { collectAnalysis } from '../../src/adapters/typescript/collector';
-import { EVIDENCE_ASSERTION_COUNT } from '../../src/adapters/typescript/support';
-import { regexAssertionCount } from '../../src/adapters/typescript/regex-assertion-count';
+import { EVIDENCE_ASSERTION_COUNT, SUPPORTED_FRAMEWORKS } from '../../src/adapters/typescript/support';
+import { regexAssertionCount as regexCount } from '../../src/adapters/typescript/regex-assertion-count';
+import { evaluateTests } from '../../src/core/evaluation';
+import type { RuleMetadata } from '../../src/core/rule';
+import { RuleResult } from '../../src/core/result';
+import { CT_INT_001 } from '../../src/rules/ct-int-001';
+import { CT_INT_004 } from '../../src/rules/ct-int-004';
 
 /** Fixtures live outside the repo so a malformed one never reaches `tsc`. */
 const tempDirs: string[] = [];
@@ -25,7 +30,7 @@ afterAll(() => {
   }
 });
 
-function assertionCount(output: AnalysisOutput): EvidenceRecord {
+function recordOf(output: AnalysisOutput): EvidenceRecord {
   return output.evidence[EVIDENCE_ASSERTION_COUNT];
 }
 
@@ -45,7 +50,7 @@ describe('collectAnalysis — supported framework', () => {
       writeFixture(`${JEST_IMPORT}it('works', () => { expect(1).toBe(1); });\n`),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     expect(output.analysis.status).toBe(AnalysisStatus.SUCCESS);
     expect(output.analysis.completeness).toBe(Completeness.COMPLETE);
@@ -75,10 +80,10 @@ describe('collectAnalysis — supported framework', () => {
       ),
       TestType.UNIT,
     );
-    expect(assertionCount(output).value).toBe(4);
-    expect(assertionCount(output).availability).toBe(Availability.KNOWN);
+    expect(recordOf(output).value).toBe(4);
+    expect(recordOf(output).availability).toBe(Availability.KNOWN);
     // D10 — a mixed-form body is still straight-line.
-    expect(assertionCount(output).evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+    expect(recordOf(output).evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
   });
 
   it('counts an awaited rejects.toThrow as established', () => {
@@ -88,25 +93,25 @@ describe('collectAnalysis — supported framework', () => {
       ),
       TestType.UNIT,
     );
-    expect(assertionCount(output).value).toBe(1);
-    expect(assertionCount(output).availability).toBe(Availability.KNOWN);
+    expect(recordOf(output).value).toBe(1);
+    expect(recordOf(output).availability).toBe(Availability.KNOWN);
   });
 
   it('reports a completed empty scan as 0 / KNOWN (zero is a finding, not a gap)', () => {
     const output = collectAnalysis(writeFixture(`${JEST_IMPORT}it('empty', () => {});\n`), TestType.UNIT);
     expect(output.analysis.completeness).toBe(Completeness.COMPLETE);
-    expect(assertionCount(output).value).toBe(0);
-    expect(assertionCount(output).availability).toBe(Availability.KNOWN);
-    expect(assertionCount(output).reason).toBeUndefined();
+    expect(recordOf(output).value).toBe(0);
+    expect(recordOf(output).availability).toBe(Availability.KNOWN);
+    expect(recordOf(output).reason).toBeUndefined();
     // D10 — nothing unestablished sits under value 0, so the scan's own
     // definiteness is the strength (per-declaration record likewise below).
-    expect(assertionCount(output).evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+    expect(recordOf(output).evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
   });
 
   it('does not count expect() written in a comment', () => {
     const output = collectAnalysis(writeFixture(COMMENT_SOURCE), TestType.UNIT);
-    expect(assertionCount(output).value).toBe(1);
-    expect(assertionCount(output).availability).toBe(Availability.KNOWN);
+    expect(recordOf(output).value).toBe(1);
+    expect(recordOf(output).availability).toBe(Availability.KNOWN);
   });
 
   it('never records a classification source other than explicit/default', () => {
@@ -134,9 +139,9 @@ describe('collectAnalysis — unsupported framework', () => {
     expect(output.analysis.status).toBe(AnalysisStatus.SUCCESS);
     expect(output.analysis.completeness).toBe(Completeness.COMPLETE);
     expect(output.subject.framework).toBe('vitest');
-    expect(assertionCount(output).availability).toBe(Availability.KNOWN);
-    expect(assertionCount(output).value).toBe(1);
-    expect(assertionCount(output).evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+    expect(recordOf(output).availability).toBe(Availability.KNOWN);
+    expect(recordOf(output).value).toBe(1);
+    expect(recordOf(output).evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
   });
   it('derives jest from a bare-global declaration plus a bare expect() call (P1.3)', () => {
     const output = collectAnalysis(writeFixture('it("x", () => { expect(1).toBe(1); });\n'), TestType.UNIT);
@@ -145,8 +150,8 @@ describe('collectAnalysis — unsupported framework', () => {
     // The framework is DERIVED, not observed: the capability says so, and the
     // evidence reason names the inference (docs/limitations.md §4).
     expect(output.capabilities.framework_detection).toBe(CapabilityStatus.PARTIAL);
-    expect(assertionCount(output).reason).toContain('derived from bare-global');
-    expect(assertionCount(output).evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+    expect(recordOf(output).reason).toContain('derived from bare-global');
+    expect(recordOf(output).evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
   });
 
   it('derives mocha from a bare declaration without a bare expect() call (SP2)', () => {
@@ -170,11 +175,106 @@ describe('collectAnalysis — unsupported framework', () => {
     // 'mixed' is published on the subject so the report names WHY the file is
     // unsupported, instead of silently picking one framework's semantics.
     expect(output.subject.framework).toBe('mixed');
-    expect(assertionCount(output).availability).toBe(Availability.UNKNOWN);
-    expect(assertionCount(output).value).toBeUndefined();
-    expect(assertionCount(output).reason).toContain("framework 'mixed' is outside the supported framework list");
+    expect(recordOf(output).availability).toBe(Availability.UNKNOWN);
+    expect(recordOf(output).value).toBeUndefined();
+    expect(recordOf(output).reason).toContain("framework 'mixed' is outside the supported framework list");
     // D10 — nothing was parsed, so no form was classified.
-    expect(assertionCount(output).evidenceStrength).toBe(EvidenceStrength.UNSUPPORTED);
+    expect(recordOf(output).evidenceStrength).toBe(EvidenceStrength.UNSUPPORTED);
+  });
+
+  it('appends a machine-parseable owner-action marker to the unknown-framework reason (P1-42)', () => {
+    const output = collectAnalysis(writeFixture('export const helper = () => 1;\n'), TestType.UNIT);
+    expect(output.analysis.status).toBe(AnalysisStatus.UNSUPPORTED);
+    expect(output.subject.framework).toBe('unknown');
+    const reason = recordOf(output).reason as string;
+    // The verbatim supported-framework list still comes first (the §31/§42
+    // golden substring pins stop before the bracket and must stay green).
+    const prefix = `framework 'unknown' is outside the supported framework list [${SUPPORTED_FRAMEWORKS.join(', ')}]`;
+    expect(reason.startsWith(prefix)).toBe(true);
+    // …and the reason ENDS with the documented token: `; owner_action=<token>`.
+    expect(reason).toMatch(/; owner_action=[a-z0-9_]+$/);
+    expect(reason.slice(prefix.length)).toBe('; owner_action=declare_supported_framework');
+  });
+
+  it('omits the owner-action marker outside the framework-unknown case (P1-42)', () => {
+    // 'mixed' has its own owner action and is not §42's framework-unknown case.
+    const mixed = collectAnalysis(
+      writeFixture(
+        "import { expect, it } from '@jest/globals';\nimport { vi } from 'vitest';\nit('x', () => { expect(1).toBe(1); vi.fn(); });\n",
+      ),
+      TestType.UNIT,
+    );
+    expect(recordOf(mixed).reason ?? '').not.toContain('owner_action=');
+    // A supported framework never carries the UNSUPPORTED marker.
+    const supported = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('x', () => { expect(1).toBe(1); });\n`),
+      TestType.UNIT,
+    );
+    expect(recordOf(supported).reason ?? '').not.toContain('owner_action=');
+  });
+});
+
+/**
+ * §10 declared per-file framework override (P2-12): the override is a DECLARED
+ * identity input — no heuristic, no runtime execution. It beats detection
+ * (unknown/jest/mixed) and, when absent, every case below stays byte-identical
+ * to today's detection-only behavior.
+ */
+describe('collectAnalysis — declared per-file framework override (§10, P2-12)', () => {
+  it('reports a declared override on a file detection calls unknown', () => {
+    const output = collectAnalysis(writeFixture('export const helper = () => 1;\n'), TestType.UNIT, 'vitest');
+    expect(output.subject.framework).toBe('vitest');
+    expect(output.analysis.status).toBe(AnalysisStatus.SUCCESS);
+    expect(output.tests).toBeDefined();
+    expect(recordOf(output).reason ?? '').not.toContain('outside the supported framework list');
+  });
+
+  it('reports a declared override instead of a positively detected framework', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('x', () => { expect(1).toBe(1); });\n`),
+      TestType.UNIT,
+      'vitest',
+    );
+    expect(output.subject.framework).toBe('vitest');
+    expect(output.analysis.status).toBe(AnalysisStatus.SUCCESS);
+    expect(output.tests).toHaveLength(1);
+    // A declared identity is not derived: no derived-framework note and no
+    // PARTIAL framework_detection capability.
+    expect(recordOf(output).reason ?? '').not.toContain('derived from bare-global');
+    expect(output.capabilities.framework_detection).toBeUndefined();
+  });
+
+  it('a declared override wins over MIXED detection (documented interaction)', () => {
+    const source =
+      "import { expect, it } from '@jest/globals';\nimport { vi } from 'vitest';\n" +
+      "it('x', () => { expect(1).toBe(1); vi.fn(); });\n";
+    const withOverride = collectAnalysis(writeFixture(source), TestType.UNIT, 'vitest');
+    // With a declared override the override wins — mixed detection is bypassed
+    // and the file is analyzed as the declared framework.
+    expect(withOverride.subject.framework).toBe('vitest');
+    expect(withOverride.analysis.status).toBe(AnalysisStatus.SUCCESS);
+    expect(withOverride.tests).toHaveLength(1);
+    expect(recordOf(withOverride).reason ?? '').not.toContain('mixed');
+    // Without an override the SAME source stays MIXED -> UNSUPPORTED with no
+    // per-test records (unchanged default; negative control).
+    const withoutOverride = collectAnalysis(writeFixture(source), TestType.UNIT);
+    expect(withoutOverride.subject.framework).toBe('mixed');
+    expect(withoutOverride.analysis.status).toBe(AnalysisStatus.UNSUPPORTED);
+    expect(withoutOverride.tests).toBeUndefined();
+  });
+
+  it('fails closed when the declared framework is outside the supported list', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('x', () => { expect(1).toBe(1); });\n`),
+      TestType.UNIT,
+      'playwright',
+    );
+    expect(output.subject.framework).toBe('playwright');
+    expect(output.analysis.status).toBe(AnalysisStatus.UNSUPPORTED);
+    expect(output.tests).toBeUndefined();
+    expect(recordOf(output).reason).toContain(
+      `framework 'playwright' is outside the supported framework list [${SUPPORTED_FRAMEWORKS.join(', ')}]`,
+    );
   });
 });
 
@@ -187,18 +287,18 @@ describe('collectAnalysis — collector failure', () => {
     expect(output.analysis.status).toBe(AnalysisStatus.FAILED);
     // A failed scan is never COMPLETE (SPEC:425).
     expect(output.analysis.completeness).toBe(Completeness.INCOMPLETE);
-    expect(assertionCount(output).availability).toBe(Availability.UNKNOWN);
-    expect(assertionCount(output).value).toBeUndefined();
-    expect(assertionCount(output).reason).toContain('parse diagnostics');
-    expect(assertionCount(output).reason).toMatch(/TS\d+/);
-    expect(assertionCount(output).evidenceStrength).toBe(EvidenceStrength.UNSUPPORTED);
+    expect(recordOf(output).availability).toBe(Availability.UNKNOWN);
+    expect(recordOf(output).value).toBeUndefined();
+    expect(recordOf(output).reason).toContain('parse diagnostics');
+    expect(recordOf(output).reason).toMatch(/TS\d+/);
+    expect(recordOf(output).evidenceStrength).toBe(EvidenceStrength.UNSUPPORTED);
   });
 
   it('reports FAILED when the file cannot be read', () => {
     const output = collectAnalysis(join(tmpdir(), 'checktest-does-not-exist-12345.ts'), TestType.UNIT);
     expect(output.analysis.status).toBe(AnalysisStatus.FAILED);
-    expect(assertionCount(output).reason).toContain('unable to read test file');
-    expect(assertionCount(output).evidenceStrength).toBe(EvidenceStrength.UNSUPPORTED);
+    expect(recordOf(output).reason).toContain('unable to read test file');
+    expect(recordOf(output).evidenceStrength).toBe(EvidenceStrength.UNSUPPORTED);
   });
 });
 
@@ -208,7 +308,7 @@ describe('collectAnalysis — unclassifiable constructs', () => {
       writeFixture(`${JEST_IMPORT}it('computed', () => { const m = 'toBe'; expect(1)[m](); });\n`),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
     expect(record.availability).toBe(Availability.UNKNOWN);
@@ -223,7 +323,7 @@ describe('collectAnalysis — unclassifiable constructs', () => {
       writeFixture(`${JEST_IMPORT}it('chai', () => { assert.equal(1, 1); });\n`),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     expect(output.analysis.completeness).toBe(Completeness.INCOMPLETE);
     expect(record.availability).toBe(Availability.UNKNOWN);
@@ -238,7 +338,7 @@ describe('collectAnalysis — unclassifiable constructs', () => {
       ),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     expect(output.analysis.completeness).toBe(Completeness.INCOMPLETE);
     expect(record.availability).toBe(Availability.UNKNOWN);
@@ -252,9 +352,9 @@ describe('collectAnalysis — unclassifiable constructs', () => {
       writeFixture(`${JEST_IMPORT}it('nope', () => { expect(1).toBeOneOf([1,2]); });\n`),
       TestType.UNIT,
     );
-    expect(assertionCount(output).availability).toBe(Availability.UNKNOWN);
-    expect(assertionCount(output).reason).toContain('not one of the supported assertion forms');
-    expect(assertionCount(output).evidenceStrength).toBe(EvidenceStrength.UNSUPPORTED);
+    expect(recordOf(output).availability).toBe(Availability.UNKNOWN);
+    expect(recordOf(output).reason).toContain('not one of the supported assertion forms');
+    expect(recordOf(output).evidenceStrength).toBe(EvidenceStrength.UNSUPPORTED);
   });
 });
 
@@ -264,7 +364,7 @@ describe('collectAnalysis — executability (A7)', () => {
       writeFixture(`${JEST_IMPORT}it('after return', () => { return; expect(1).toBe(1); });\n`),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     expect(record.availability).toBe(Availability.UNKNOWN);
     expect(record.value).toBe(0);
@@ -282,9 +382,9 @@ describe('collectAnalysis — executability (A7)', () => {
       ),
       TestType.UNIT,
     );
-    expect(assertionCount(output).availability).toBe(Availability.KNOWN);
-    expect(assertionCount(output).value).toBe(1);
-    expect(assertionCount(output).evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+    expect(recordOf(output).availability).toBe(Availability.KNOWN);
+    expect(recordOf(output).value).toBe(1);
+    expect(recordOf(output).evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
   });
 
   it('marks an assertion inside a callback as unestablished', () => {
@@ -294,7 +394,7 @@ describe('collectAnalysis — executability (A7)', () => {
       ),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     expect(record.availability).toBe(Availability.UNKNOWN);
     expect(record.reason).toContain('inside a callback');
@@ -313,7 +413,7 @@ describe('collectAnalysis — executability (A7)', () => {
       ),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     expect(record.value).toBe(1);
     expect(record.availability).toBe(Availability.UNKNOWN);
@@ -327,8 +427,8 @@ describe('collectAnalysis — executability (A7)', () => {
       writeFixture(`${JEST_IMPORT}expect(1).toBe(1);\nit('none', () => {});\n`),
       TestType.UNIT,
     );
-    expect(assertionCount(output).value).toBe(0);
-    expect(assertionCount(output).availability).toBe(Availability.KNOWN);
+    expect(recordOf(output).value).toBe(0);
+    expect(recordOf(output).availability).toBe(Availability.KNOWN);
   });
 
   it('marks an assertion inside a nested block as unestablished (straight-line rule 3)', () => {
@@ -338,7 +438,7 @@ describe('collectAnalysis — executability (A7)', () => {
       ),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     // Recognized but NOT established: a conditional block may or may not run.
     expect(record.value).toBe(0);
@@ -360,7 +460,7 @@ describe('collectAnalysis — test declaration gaps (F)', () => {
       ),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     // T9 — `it.each([[1, 2]])` is one countable literal row x one straight-line
     // assertion = 1 established; `it.skip`'s body still cannot be established
@@ -382,7 +482,7 @@ describe('collectAnalysis — test declaration gaps (F)', () => {
 
   it('a todo-only file is still COMPLETE: declaration-only forms cost no coverage, but are reported', () => {
     const output = collectAnalysis(writeFixture(`${JEST_IMPORT}it.todo('only a todo');\n`), TestType.UNIT);
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     // `it.todo` has NO executable body, so nothing could hide in it — the scan
     // is complete. The pending declaration is still reported, never dropped.
@@ -418,8 +518,8 @@ describe('collectAnalysis — per-test records (plan task 1)', () => {
     expect(output.tests).toHaveLength(2);
     expect(output.tests!.map((t) => t.evidence[EVIDENCE_ASSERTION_COUNT].value)).toEqual([0, 1]);
     // The file-level record keeps its exact shape: one assertion in the file.
-    expect(assertionCount(output).value).toBe(1);
-    expect(assertionCount(output).availability).toBe(Availability.KNOWN);
+    expect(recordOf(output).value).toBe(1);
+    expect(recordOf(output).availability).toBe(Availability.KNOWN);
     expect(output.analysis.completeness).toBe(Completeness.COMPLETE);
     // The empty test carries its OWN availability/coverage — not the file's.
     const empty = output.tests![0];
@@ -494,7 +594,7 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
       ),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     // T9 (7-researcher-notes (a)/(c)): 1 row x 1 straight-line assertion = 1,
     // fully established — the unsupported-form gap is closed for this shape.
@@ -510,7 +610,7 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
     expect(each!.declaration_gap).toBeNull();
   });
 
-  it('it.each over a NON-literal table keeps the unsupported-form gap (identifier, call, template)', () => {
+  it('§6: an in-file literal-array const table counts; call/template tables keep the gap', () => {
     const tick = String.fromCharCode(96);
     const output = collectAnalysis(
       writeFixture(
@@ -523,20 +623,102 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
       ),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
-    // Not statically enumerable without executing the file: no count is
-    // fabricated, so the gap, UNKNOWN availability and absent value stay.
-    expect(record.value).toBe(0);
+    // §6 DELIBERATE expectation update (plan T1, 2026-12-13): this fixture
+    // previously expected ALL THREE tables to stay a gap. `rows` is an in-file
+    // `const` whose initializer is a literal array, so its row count is
+    // statically established (same-file, order-guarded, literal-array
+    // initializer — support.ts findEnclosingInitializer) and that declaration
+    // now counts rows x assertions. The call and template tables are still not
+    // enumerable without executing the file, so NO count is fabricated for
+    // them: their gaps, UNKNOWN availability and the PARTIAL file-level
+    // coverage stay.
+    expect(record.value).toBe(1); // rows: 1 row x 1 assertion; call/template contribute nothing
     expect(record.availability).toBe(Availability.UNKNOWN);
     expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
     expect(record.reason).toContain("'it.each' is not a supported test declaration form");
-    for (const each of perTest(output).filter((t) => t.test.declaration === 'it.each')) {
-      expect(each.evidence[EVIDENCE_ASSERTION_COUNT].value).toBeUndefined();
-      expect(each.evidence[EVIDENCE_ASSERTION_COUNT].availability).toBe(Availability.UNKNOWN);
-      expect(each.declaration_gap).toContain("'it.each'");
-    }
-    expect(perTest(output).filter((t) => t.test.declaration === 'it.each')).toHaveLength(3);
+
+    const each = perTest(output).filter((t) => t.test.declaration === 'it.each');
+    expect(each).toHaveLength(3);
+    const counted = each.find((t) => t.test.name === 'ident %i');
+    expect(counted).toBeDefined();
+    expect(counted!.declaration_gap).toBeNull();
+    expect(counted!.evidence[EVIDENCE_ASSERTION_COUNT].value).toBe(1);
+    expect(counted!.evidence[EVIDENCE_ASSERTION_COUNT].availability).toBe(Availability.KNOWN);
+    expect(counted!.evidence[EVIDENCE_ASSERTION_COUNT].coverage.status).toBe(CollectionStatus.COMPLETE);
+
+    // Negative controls (never a fabricated count): a call table and a
+    // tagged-template table stay unsupported-form gaps with no value.
+    // Unrolled (straight-line rule): the two gapped sites are named, so the
+    // per-site checks run directly in the test body.
+    const gappedCall = each.find((t) => t.test.name === 'call %i');
+    const gappedTpl = each.find((t) => t.test.name === 'tpl');
+    expect(gappedCall).toBeDefined();
+    expect(gappedTpl).toBeDefined();
+    expect(gappedCall!.evidence[EVIDENCE_ASSERTION_COUNT].value).toBeUndefined();
+    expect(gappedCall!.evidence[EVIDENCE_ASSERTION_COUNT].availability).toBe(Availability.UNKNOWN);
+    expect(gappedCall!.declaration_gap).toContain("'it.each'");
+    expect(gappedTpl!.evidence[EVIDENCE_ASSERTION_COUNT].value).toBeUndefined();
+    expect(gappedTpl!.evidence[EVIDENCE_ASSERTION_COUNT].availability).toBe(Availability.UNKNOWN);
+    expect(gappedTpl!.declaration_gap).toContain("'it.each'");
+  });
+
+  it('§6: parens and negative numeric literals in the table are peeled and counted', () => {
+    const output = collectAnalysis(
+      writeFixture(
+        JEST +
+          "it.each(([[1, (-2)], [3, 4]]))('adds %i', (a: number, b: number) => {\n" +
+          '  expect(a + b).toBe(b);\n' +
+          '});\n',
+      ),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+
+    // 2 rows x 1 straight-line assertion = 2, fully established.
+    expect(record.value).toBe(2);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.coverage.status).toBe(CollectionStatus.COMPLETE);
+    const each = perTest(output).find((t) => t.test.declaration === 'it.each');
+    expect(each!.declaration_gap).toBeNull();
+    expect(each!.evidence[EVIDENCE_ASSERTION_COUNT].value).toBe(2);
+    expect(each!.evidence[EVIDENCE_ASSERTION_COUNT].availability).toBe(Availability.KNOWN);
+  });
+
+  it('§6: a literal spread of a literal array counts its rows', () => {
+    const output = collectAnalysis(
+      writeFixture(
+        JEST +
+          'const base = [[1, 2]];\n' +
+          "it.each([...base, [3, 4]])('spread %i', (a: number, b: number) => {\n" +
+          '  expect(a + b).toBe(b);\n' +
+          '});\n' +
+          "it.each([...[[5, 6]]])('direct %i', (a: number, b: number) => {\n" +
+          '  expect(a + b).toBe(b);\n' +
+          '});\n',
+      ),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+
+    // spread of an in-file literal const: 1 row, plus the trailing [3, 4] row
+    // -> declaration 1 runs 2 rows; spread of a direct literal array ->
+    // declaration 2 runs 1 row; each body has 1 assertion -> 2 + 1 = 3,
+    // KNOWN/COMPLETE.
+    expect(record.value).toBe(3);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.coverage.status).toBe(CollectionStatus.COMPLETE);
+    const each = perTest(output).filter((t) => t.test.declaration === 'it.each');
+    expect(each).toHaveLength(2);
+    const rows = each.map((site) => site.evidence[EVIDENCE_ASSERTION_COUNT].value);
+    expect(rows.sort()).toEqual([1, 2]);
+    // Unrolled (straight-line rule): `each` has exactly 2 sites (pinned above).
+    const [spreadSite, directSite] = each;
+    expect(spreadSite.declaration_gap).toBeNull();
+    expect(spreadSite.evidence[EVIDENCE_ASSERTION_COUNT].availability).toBe(Availability.KNOWN);
+    expect(directSite.declaration_gap).toBeNull();
+    expect(directSite.evidence[EVIDENCE_ASSERTION_COUNT].availability).toBe(Availability.KNOWN);
   });
 
   it('it.skip gets its own record: value absent, availability UNKNOWN, never FAIL', () => {
@@ -544,7 +726,7 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
       writeFixture(JEST + "it.skip('skipped', () => { expect(1).toBe(1); });\n"),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     expect(record.availability).toBe(Availability.UNKNOWN);
     expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
@@ -563,7 +745,7 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
       writeFixture(JEST + "it.only('focused', () => { expect(1).toBe(1); });\n"),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     expect(record.availability).toBe(Availability.UNKNOWN);
     expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
@@ -586,7 +768,7 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
       writeFixture(JEST + "(process.env.X ? it.skip : it)('maybe', () => { expect(1).toBe(1); });\n"),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
     expect(record.reason).toContain('conditional');
@@ -611,7 +793,7 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
       writeFixture(JEST + "(c ? it : helper)('x', () => { expect(1).toBe(1); });\n"),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
     expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
     expect(record.reason).toContain('conditional');
     const tests = perTest(output);
@@ -630,7 +812,7 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
       writeFixture(JEST + "(flag && it.skip)('y', () => { expect(1).toBe(1); });\n"),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
     expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
     expect(record.reason).toContain('conditional');
     const tests = perTest(output);
@@ -665,7 +847,7 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
       writeFixture(JEST + 'const t = it;\n' + "t('dynamic', () => { expect(1).toBe(1); });\n"),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
 
     expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
 
@@ -687,7 +869,7 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
       writeFixture(JEST + 'let t = it;\n' + "t('dynamic-let', () => { expect(1).toBe(1); });\n"),
       TestType.UNIT,
     );
-    const record = assertionCount(withInit);
+    const record = recordOf(withInit);
     expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
     const dynLet = perTest(withInit).find((t) => t.test.name === 'dynamic-let');
     expect(dynLet).toBeDefined();
@@ -701,7 +883,7 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
       writeFixture(JEST + 'let t;\n' + 't = it;\n' + "t('dynamic-reassign', () => { expect(1).toBe(1); });\n"),
       TestType.UNIT,
     );
-    expect(assertionCount(reassigned).coverage.status).toBe(CollectionStatus.COMPLETE);
+    expect(recordOf(reassigned).coverage.status).toBe(CollectionStatus.COMPLETE);
     expect(perTest(reassigned)).toEqual([]);
   });
 
@@ -742,8 +924,8 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
 describe('regex stub provider (M3)', () => {
   it('disagrees with the AST collector on a commented assertion', () => {
     const file = writeFixture(COMMENT_SOURCE);
-    const ast = assertionCount(collectAnalysis(file, TestType.UNIT));
-    const stub = regexAssertionCount(COMMENT_SOURCE);
+    const ast = recordOf(collectAnalysis(file, TestType.UNIT));
+    const stub = regexCount(COMMENT_SOURCE);
 
     expect(ast.value).toBe(1);
     expect(stub.value).toBe(2);
@@ -761,36 +943,134 @@ describe('regex stub provider (M3)', () => {
   it('agrees when no assertion is hidden in a comment', () => {
     const source = `${JEST_IMPORT}it('x', () => { expect(1).toBe(1); });\n`;
     const file = writeFixture(source);
-    expect(assertionCount(collectAnalysis(file, TestType.UNIT)).value).toBe(regexAssertionCount(source).value);
+    expect(recordOf(collectAnalysis(file, TestType.UNIT)).value).toBe(regexCount(source).value);
   });
 
   it('reports zero for a source with no expect call', () => {
-    expect(regexAssertionCount('const x = 1;').value).toBe(0);
+    expect(regexCount('const x = 1;').value).toBe(0);
   });
 });
 
 describe('D10 evidenceStrength — every shipped assertion form', () => {
   // One straight-line body per form, each carrying exactly one assertion.
-  const FORMS: Array<[string, string]> = [
-    ['expect-to-be', 'expect(1).toBe(1);'],
-    ['expect-to-equal', 'expect([1]).toEqual([1]);'],
-    ['expect-to-be-truthy', 'expect(1).toBeTruthy();'],
-    ['expect-to-be-falsy', 'expect(0).toBeFalsy();'],
-    ['expect-to-throw', 'expect(() => { throw new Error("x"); }).toThrow();'],
-    ['expect-rejects-to-throw', 'await expect(Promise.reject(new Error("x"))).rejects.toThrow();'],
-    ['expect-to-match-snapshot', 'expect("x").toMatchSnapshot();'],
-    ['expect-to-contain', 'expect([1]).toContain(1);'],
-    ['expect-matcher-utils', 'expect.any(String);'],
-    ['expect-to-match-object', 'expect({ a: 1 }).toMatchObject({ a: 1 });'],
-    ['expect-to-have-been-called-times', 'expect(jest.fn()).toHaveBeenCalledTimes(1);'],
-  ];
-
-  it.each(FORMS)('straight-line %s is EXECUTION_ESTABLISHED', (_form, statement) => {
+  it('straight-line expect-to-be is EXECUTION_ESTABLISHED', () => {
     const output = collectAnalysis(
-      writeFixture(`${JEST_IMPORT}it('form', async () => { ${statement} });\n`),
+      writeFixture(`${JEST_IMPORT}it('form', async () => { expect(1).toBe(1); });\n`),
       TestType.UNIT,
     );
-    const record = assertionCount(output);
+    const record = recordOf(output);
+    expect(record.value).toBe(1);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+  });
+
+  it('straight-line expect-to-equal is EXECUTION_ESTABLISHED', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('form', async () => { expect([1]).toEqual([1]); });\n`),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+    expect(record.value).toBe(1);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+  });
+
+  it('straight-line expect-to-be-truthy is EXECUTION_ESTABLISHED', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('form', async () => { expect(1).toBeTruthy(); });\n`),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+    expect(record.value).toBe(1);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+  });
+
+  it('straight-line expect-to-be-falsy is EXECUTION_ESTABLISHED', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('form', async () => { expect(0).toBeFalsy(); });\n`),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+    expect(record.value).toBe(1);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+  });
+
+  it('straight-line expect-to-throw is EXECUTION_ESTABLISHED', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('form', async () => { expect(() => { throw new Error("x"); }).toThrow(); });\n`),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+    expect(record.value).toBe(1);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+  });
+
+  it('straight-line expect-rejects-to-throw is EXECUTION_ESTABLISHED', () => {
+    const output = collectAnalysis(
+      writeFixture(
+        `${JEST_IMPORT}it('form', async () => { await expect(Promise.reject(new Error("x"))).rejects.toThrow(); });\n`,
+      ),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+    expect(record.value).toBe(1);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+  });
+
+  it('straight-line expect-to-match-snapshot is EXECUTION_ESTABLISHED', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('form', async () => { expect("x").toMatchSnapshot(); });\n`),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+    expect(record.value).toBe(1);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+  });
+
+  it('straight-line expect-to-contain is EXECUTION_ESTABLISHED', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('form', async () => { expect([1]).toContain(1); });\n`),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+    expect(record.value).toBe(1);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+  });
+
+  it('straight-line expect-matcher-utils is EXECUTION_ESTABLISHED', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('form', async () => { expect.any(String); });\n`),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+    expect(record.value).toBe(1);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+  });
+
+  it('straight-line expect-to-match-object is EXECUTION_ESTABLISHED', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('form', async () => { expect({ a: 1 }).toMatchObject({ a: 1 }); });\n`),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+    expect(record.value).toBe(1);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+  });
+
+  it('straight-line expect-to-have-been-called-times is EXECUTION_ESTABLISHED', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('form', async () => { expect(jest.fn()).toHaveBeenCalledTimes(1); });\n`),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
     expect(record.value).toBe(1);
     expect(record.availability).toBe(Availability.KNOWN);
     expect(record.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
@@ -801,7 +1081,7 @@ describe('D10 evidenceStrength — every shipped assertion form', () => {
       writeFixture(`${JEST_IMPORT}it('helper', (done) => { setTimeout(() => { expect(1).toBe(1); done(); }, 1); });\n`),
       TestType.UNIT,
     );
-    expect(assertionCount(output).evidenceStrength).toBe(EvidenceStrength.SYNTAX_OBSERVED);
+    expect(recordOf(output).evidenceStrength).toBe(EvidenceStrength.SYNTAX_OBSERVED);
   });
 
   it('an unsupported matcher form is UNSUPPORTED', () => {
@@ -809,7 +1089,7 @@ describe('D10 evidenceStrength — every shipped assertion form', () => {
       writeFixture(`${JEST_IMPORT}it('nope', () => { expect(1).toBeOneOf([1,2]); });\n`),
       TestType.UNIT,
     );
-    expect(assertionCount(output).evidenceStrength).toBe(EvidenceStrength.UNSUPPORTED);
+    expect(recordOf(output).evidenceStrength).toBe(EvidenceStrength.UNSUPPORTED);
   });
 });
 
@@ -822,20 +1102,23 @@ describe('evidence reason invariant (WP2.4 bullet 5)', () => {
       `it('callback', (done) => { setTimeout(() => { expect(1).toBe(1); done(); }, 1); })\n`;
     const output = collectAnalysis(writeFixture(source), TestType.UNIT);
 
-    const records: EvidenceRecord[] = [assertionCount(output)];
+    const records: EvidenceRecord[] = [recordOf(output)];
     for (const test of output.tests ?? []) {
       records.push(test.evidence[EVIDENCE_ASSERTION_COUNT]);
     }
 
-    let nonKnown = 0;
-    for (const record of records) {
-      if (record.availability !== Availability.KNOWN) {
-        nonKnown++;
-        expect(record.reason).toBeDefined();
-        expect(record.reason!.length).toBeGreaterThan(0);
-      }
-    }
+    // Unrolled (straight-line rule): this fixture's records are the file
+    // record (KNOWN) and the todo + callback records (UNKNOWN).
+    const todoRecord = records[2];
+    const callbackRecord = records[3];
+    expect(todoRecord.availability).toBe(Availability.UNKNOWN);
+    expect(todoRecord.reason).toBeDefined();
+    expect(todoRecord.reason!.length).toBeGreaterThan(0);
+    expect(callbackRecord.availability).toBe(Availability.UNKNOWN);
+    expect(callbackRecord.reason).toBeDefined();
+    expect(callbackRecord.reason!.length).toBeGreaterThan(0);
     // Non-vacuous: this fixture deliberately emits non-KNOWN records.
+    const nonKnown = 2;
     expect(nonKnown).toBeGreaterThan(0);
   });
 });
@@ -930,6 +1213,61 @@ describe('Phase 3 Unit A — per-declaration additive evidence', () => {
       count: 1,
       reasons: ["'assert' is not a supported assertion form"],
     });
+  });
+});
+
+/**
+ * P1-7 (docs/limitations.md §7) — an unknown assertion namespace
+ * (`customAssert.equal(x, y)`) is recorded as an unclassified construct instead
+ * of being silently dropped. The signal rides the EXISTING unclassified-construct
+ * path (form: null → coverage PARTIAL → per-declaration
+ * `unclassified_constructs` → CT-INT-004), so no second mechanism is added.
+ */
+describe('P1-7 — unknown assertion namespace is recorded, not dropped (limitations §7)', () => {
+  const collectFile = (src: string) => collectAnalysis(writeFixture(src), TestType.UNIT);
+  const declRecord = (output: AnalysisOutput): EvidenceRecord =>
+    (output.tests ?? [])[0].evidence[EVIDENCE_ASSERTION_COUNT];
+  const verdictOf = (rule: RuleMetadata, output: AnalysisOutput) => evaluateTests(rule, output)[0].finding?.result;
+
+  it('unknown-namespace-only body records an unclassified construct (count 1, exact reason)', () => {
+    const output = collectFile(`${JEST_IMPORT}it('u', () => { customAssert.equal(1, 1); });\n`);
+    const rec = declRecord(output);
+    expect(rec.unclassified_constructs).toEqual({
+      count: 1,
+      reasons: ["assertion namespace 'customAssert' is not one of the recognized assertion namespaces"],
+    });
+    // Same downstream shape as every other unclassified construct: PARTIAL
+    // coverage, UNKNOWN availability, established count still 0 (never a
+    // fabricated assertion count).
+    expect(rec.coverage.status).toBe(CollectionStatus.PARTIAL);
+    expect(rec.availability).toBe(Availability.UNKNOWN);
+    expect(rec.value).toBe(0);
+    expect(output.analysis.completeness).toBe(Completeness.INCOMPLETE);
+  });
+
+  it('unknown-namespace-only body: CT-INT-001 is INDETERMINATE, never FAIL', () => {
+    const output = collectFile(`${JEST_IMPORT}it('u', () => { customAssert.equal(1, 1); });\n`);
+    expect(verdictOf(CT_INT_001, output)).toBe(RuleResult.INDETERMINATE);
+  });
+
+  it('zero-assertion negative control: a plain empty body still FAILs CT-INT-001 (baseline unchanged)', () => {
+    const output = collectFile(`${JEST_IMPORT}it('e', () => {});\n`);
+    expect(verdictOf(CT_INT_001, output)).toBe(RuleResult.FAIL);
+  });
+
+  it('consistency: real assertion + unknown namespace behaves like real assertion + assert.equal', () => {
+    const unknown = collectFile(`${JEST_IMPORT}it('m', () => { expect(1).toBe(1); customAssert.equal(1, 1); });\n`);
+    const known = collectFile(`${JEST_IMPORT}it('m', () => { expect(1).toBe(1); assert.equal(1, 1); });\n`);
+    const unknownRec = declRecord(unknown);
+    const knownRec = declRecord(known);
+    expect(unknownRec.value).toBe(knownRec.value);
+    expect(unknownRec.availability).toBe(knownRec.availability);
+    expect(unknownRec.coverage.status).toBe(knownRec.coverage.status);
+    expect(unknownRec.unclassified_constructs?.count).toBe(knownRec.unclassified_constructs?.count);
+    expect(unknown.analysis.completeness).toBe(known.analysis.completeness);
+    expect(verdictOf(CT_INT_001, unknown)).toBe(verdictOf(CT_INT_001, known));
+    expect(verdictOf(CT_INT_004, unknown)).toBe(verdictOf(CT_INT_004, known));
+    expect(verdictOf(CT_INT_004, unknown)).toBe(RuleResult.INDETERMINATE);
   });
 });
 

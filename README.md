@@ -20,7 +20,7 @@ npm run build
 ## Usage
 
 ```
-checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--jest-report <path>] [--jest-source-revision <rev>] [--config <path>] [--no-log]
+checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--framework <name>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--jest-report <path>] [--jest-source-revision <rev>] [--config <path>] [--no-log] [--log-max <bytes>] [--log-retention <N>]
 ```
 
 Full `--help` output (verified live):
@@ -46,6 +46,8 @@ Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--format <
   --jest-source-revision <rev>  declared revision the Jest report was produced against (valid git rev or unknown; advisory only)
   --provenance <path>       write a provenance manifest JSON sidecar to <path> (single path, not repeatable)
   --no-log                  do not write .checktest/ run logs or update .gitignore (default: logging on)
+  --log-max <bytes>         cap one run log file; an oversized report is logged as a small stub (default: no cap)
+  --log-retention <N>       keep at most N run logs, pruning the oldest after a write (default: unlimited)
   --config <path>           explicit config file (checktest.config.json); no implicit discovery
 
 Writes the report (JSON by default, SARIF 2.1.0 with --format sarif) to
@@ -103,6 +105,7 @@ never runs Stryker. Exits 0 on success, 1 on usage error.
 | `--test <path>`                    | Path to the test file to analyze (required)                                                                                                                                                                                                                                                                                                              |
 | `--type <TYPE>`                    | Declared test type: `UNIT`, `COMPONENT`, `INTEGRATION`, `CONTRACT`, `E2E`, `UNKNOWN` (default `UNKNOWN`)                                                                                                                                                                                                                                                 |
 | `--adapter <id>`                   | Adapter to dispatch with (default: resolved via flag > manifest > extension, ADR-034)                                                                                                                                                                                                                                                                    |
+| `--framework <name>`               | Declared framework for the analyzed file, beats detection; unknown values fail closed as UNSUPPORTED                                                                                                                                                                                                                                                     |
 | `--rule <id>`                      | Rule ID to evaluate; repeat the flag to evaluate several rules in one run (deduped, first-occurrence order; default `CT-INT-001`)                                                                                                                                                                                                                        |
 | `--all-rules`                      | Evaluate every ACTIVE registered rule in one run (DRAFT rules stay excluded unless also named via `--rule`; sugar for repeating `--rule`)                                                                                                                                                                                                                |
 | `--format <fmt>`                   | Report format: `json` or `sarif` (default `json`)                                                                                                                                                                                                                                                                                                        |
@@ -117,6 +120,8 @@ never runs Stryker. Exits 0 on success, 1 on usage error.
 | `--jest-source-revision <rev>`     | Declared revision the Jest report was produced against (valid git rev or `unknown`; advisory only)                                                                                                                                                                                                                                                       |
 | `--provenance <path>`              | Write a provenance manifest JSON sidecar to `<path>` (single path, not repeatable)                                                                                                                                                                                                                                                                       |
 | `--no-log`                         | Opt out of run logging for this invocation: no `.checktest/runs/*.json` write, no `.checktest/index.jsonl` append, no `.gitignore` append. Logging is on by default; independent of `--provenance`.                                                                                                                                                      |
+| `--log-max <bytes>`                | Cap one run log file's size (positive integer). A report larger than the cap is logged as a small `{ logTruncated: true, maxBytes, sizeBytes }` JSON stub instead of the full body, so every `runs/*.json` stays parseable; stdout and the index line are unchanged. Default: no cap.                                                                    |
+| `--log-retention <N>`              | Keep at most `N` run logs (positive integer). After a successful write the oldest `index.jsonl` lines and the run files they point at are deleted (`index.jsonl` line order is write order). Default: unlimited (no pruning).                                                                                                                            |
 | `--config <path>`                  | Explicit config file (`checktest.config.json`); no implicit discovery                                                                                                                                                                                                                                                                                    |
 
 ### Config File
@@ -145,7 +150,7 @@ Top-level keys are `rules` and `sourceRevision` (`src/core/config.ts:23-28`); `s
 Attach an external Stryker mutation report and evaluate CT-MUT-001 against it.
 
 ```sh
-npx stryker run --reporter json
+npx stryker run --reporters json
 checktest check --test <file> --mutation-report <path> --mutation-source-revision <rev>
 ```
 
@@ -160,11 +165,33 @@ checktest check --test <file> --mutation-report <path> --mutation-source-revisio
 
 ```sh
 checktest mutation-sandbox init
-npx stryker run --configFile .checktest-sandbox/stryker.config.json
-checktest check --test <file> --mutation-report .checktest-sandbox/mutation.json --mutation-source-revision <rev>
+npx stryker run .checktest-sandbox/stryker.config.json
+checktest check --test <file> --mutation-report reports/mutation/mutation.json --mutation-source-revision <rev>
 ```
 
 CheckTest never runs Stryker; the helper only prepares the sandbox and prints the required `.gitignore` line. For a foreign repository the foreign `.gitignore` is never modified silently — add the printed `.checktest-sandbox/` line yourself. No enforcement is claimed. See [docs/limitations.md](./docs/limitations.md) §37.
+
+The config goes as a positional argument: stryker 10.1.1 rejects `--configFile` (`error: unknown option '--configFile'`), and the json report lands at Stryker's default `reports/mutation/mutation.json`.
+
+#### Opt-in run recipe (no schedule)
+
+On-demand end-to-end sequence for this repository (no workflow, schedule, or cron — CheckTest never runs Stryker itself):
+
+```sh
+checktest mutation-sandbox init
+npx stryker run .checktest-sandbox/stryker.config.json --testRunner jest --mutate "src/core/coverage-math.ts" -c 1
+REV=$(git rev-parse HEAD)
+checktest check --test tests/core/coverage-math.test.ts --type UNIT --rule CT-MUT-001 \
+  --mutation-report reports/mutation/mutation.json \
+  --coverage-map "tests/core/coverage-math.test.ts=src/core/coverage-math.ts" \
+  --mutation-source-revision "$REV"
+```
+
+- The sandbox config carries no `testRunner`/`mutate` by design (`buildStrykerConfig` in `src/sandbox/init.ts`) — both are supplied on the command line and are project-specific; substitute your own runner and mutate scope elsewhere.
+- `--type UNIT` + `--rule CT-MUT-001`: the default rule is CT-INT-001, and CT-MUT-001 applies to UNIT/COMPONENT tests only (UNKNOWN type ⇒ INDETERMINATE).
+- `--coverage-map <test>=<source>` maps the analyzed test file to the mutated source file so the file-level `mutation_score` record resolves (`applyMutationReport` in `src/providers/mutation.ts`); unmapped ⇒ UNKNOWN `no mutation data for <file>` ⇒ CT-MUT-001 INDETERMINATE.
+- `--mutation-source-revision` must be the FULL `git rev-parse HEAD` (40-hex), never an abbreviated SHA: the provider string-compares it against the analyzed revision (also full `git rev-parse HEAD`, `detectAnalyzedRevision` in `src/cli.ts`), and a short SHA passes flag validation (`isValidGitRevision` in `src/cli.ts`) but mismatches ⇒ `mutation_score` UNKNOWN with no value ⇒ CT-MUT-001 INDETERMINATE — never zero, never FAIL from a stale report.
+- The report is read-only EXTERNAL evidence; a report with a mismatched or missing revision stays UNKNOWN/INDETERMINATE (never a zero score). Full contract: [docs/limitations.md](./docs/limitations.md) §41.
 
 ### Run logs
 
@@ -172,7 +199,7 @@ Every `check` run that produces a report (the verdict path, exit 0 or 2, and the
 
 Logging is on by default. `--no-log` opts out of both the run write and the `.gitignore` append for that invocation; it does not affect `--provenance`, which stays independent — an explicit `--provenance <path>` sidecar is still written even with `--no-log`. The log root is the invocation directory; set `CHECKTEST_LOG_DIR` to an absolute path to log elsewhere (tests, CI, read-only file systems).
 
-Log writes are best-effort: a write failure emits a `checktest: warning: ...` line on stderr and leaves the run's exit code, verdict, stdout and report schema unchanged. Retention is unlimited in v1 — see [docs/limitations.md](./docs/limitations.md) §46.
+Log writes are best-effort: a write or prune failure emits a `checktest: warning: ...` line on stderr and leaves the run's exit code, verdict, stdout and report schema unchanged. Retention is unlimited by default; opt in to bounding the directory with `--log-retention <N>` (keep the newest N runs) or bound one file with `--log-max <bytes>` (oversized reports log a truncation stub). Both flags are opt-in — an invocation without them writes byte-identical logs. See [docs/limitations.md](./docs/limitations.md) §46.
 
 Inspect the effective log dir with `checktest doctor --json` (env mode): its `logDir` object reports `path`, `exists`, `runCount` (the number of `index.jsonl` lines) and `lastRunAt`, resolved against `CHECKTEST_LOG_DIR` when set.
 
