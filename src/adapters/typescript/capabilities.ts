@@ -21,7 +21,7 @@ export const SUPPORTED_FRAMEWORKS: readonly string[] = ['jest', 'vitest', 'mocha
  * A9 — the recognized assertion form IDs (KickOff:84-90; expanded to 11 in B3;
  * +17 in the dogfood-gap-closure matcher expansion, council FROZEN FORM SET
  * 2026-11-22: 11 plain + 6 negated = 28; +2 supertest HTTP forms, C2 council
- * 2026-11-22: 30 total).
+ * 2026-11-22: 44 total); +2 chai/should chain forms, P3-18 2026-12-14: 46 total).
  */
 export const SUPPORTED_ASSERTION_FORMS: readonly string[] = [
   'expect-to-be',
@@ -69,4 +69,7 @@ export const SUPPORTED_ASSERTION_FORMS: readonly string[] = [
   'expect-not-to-throw',
   'supertest-expect-status',
   'supertest-expect-body',
+  // P3-18 (owner ruling #11) — chai + should.js assertion vocabulary.
+  'chai-to-equal',
+  'should-to-equal',
 ];

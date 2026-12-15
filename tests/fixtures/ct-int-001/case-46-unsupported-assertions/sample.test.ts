@@ -1,11 +1,12 @@
 // Case 46 — unsupported assertion APIs (adversarial, Phase 1d).
 //
-// Node `assert.equal` and chai-style `expect(x).to.equal(y)` are both outside
-// the supported assertion forms. The `assert` namespace is in
-// UNSUPPORTED_ASSERTION_NAMESPACES (support.ts:57) and the chai chain fails
-// classifyForm (support.ts:364) — BOTH are recorded as unclassified constructs
-// with a reason (collector.ts:710-731). A zero here is never a measurement of
-// the declared scope: coverage PARTIAL, completeness INCOMPLETE, INDETERMINATE.
+// Node `assert.equal` stays outside the supported assertion forms (the
+// `assert` namespace is in UNSUPPORTED_ASSERTION_NAMESPACES). chai-style
+// `expect(x).to.equal(y)` IS a supported form (chai-to-equal, P3-18).
+// The assert call is recorded as an unclassified construct with a reason
+// (collector unclassified-namespace branch). The chai call counts toward
+// the assertion count; the unclassified assert keeps availability UNKNOWN,
+// coverage PARTIAL, completeness INCOMPLETE, INDETERMINATE.
 import { expect, it } from '@jest/globals';
 
 it('mixes unsupported assertion APIs', () => {

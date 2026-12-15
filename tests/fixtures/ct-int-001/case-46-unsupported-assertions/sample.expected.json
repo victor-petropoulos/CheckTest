@@ -10,7 +10,7 @@
   },
   "evidence": {
     "assertion_count": {
-      "value": 0,
+      "value": 1,
       "availability": "UNKNOWN",
       "provenance": "DIRECT",
       "source": "typescript-jest-adapter",

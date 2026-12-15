@@ -80,7 +80,9 @@
           "expect-not-to-be-null",
           "expect-not-to-throw",
           "supertest-expect-status",
-          "supertest-expect-body"
+          "supertest-expect-body",
+          "chai-to-equal",
+          "should-to-equal"
         ]
       },
       "evidenceStrength": "EXECUTION_ESTABLISHED"
@@ -185,7 +187,9 @@
               "expect-not-to-be-null",
               "expect-not-to-throw",
               "supertest-expect-status",
-              "supertest-expect-body"
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "evidenceStrength": "EXECUTION_ESTABLISHED"

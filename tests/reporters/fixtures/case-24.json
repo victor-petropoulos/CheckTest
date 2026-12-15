@@ -80,7 +80,9 @@
           "expect-not-to-be-null",
           "expect-not-to-throw",
           "supertest-expect-status",
-          "supertest-expect-body"
+          "supertest-expect-body",
+          "chai-to-equal",
+          "should-to-equal"
         ]
       },
       "location": {
@@ -148,7 +150,9 @@
           "expect-not-to-be-null",
           "expect-not-to-throw",
           "supertest-expect-status",
-          "supertest-expect-body"
+          "supertest-expect-body",
+          "chai-to-equal",
+          "should-to-equal"
         ]
       },
       "unestablished_assertions": {
@@ -261,7 +265,9 @@
               "expect-not-to-be-null",
               "expect-not-to-throw",
               "supertest-expect-status",
-              "supertest-expect-body"
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "location": {
@@ -329,7 +335,9 @@
               "expect-not-to-be-null",
               "expect-not-to-throw",
               "supertest-expect-status",
-              "supertest-expect-body"
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "unestablished_assertions": {

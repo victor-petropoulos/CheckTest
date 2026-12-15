@@ -10,12 +10,14 @@ Report/verdict semantics live in [docs/evaluation-model.md](evaluation-model.md)
 
 The collector does not perform control-flow analysis that establishes execution (reachability, branch conditions, exception paths). It only recognizes unestablished patterns per the straight-line definition (E). Loops get one narrow exception: the D1 recognizers perform static loop analysis as **candidate supply** only (§35) — they never set `established` or a verdict on their own.
 
+Since the 2026-12-08 follow-up (ADR-048 amendment; cross-reference §35), an identifier-loop (an identifier or member-expression loop) backed by a preceding straight-line strict size assertion is established via the DIRECT-tier `execution_proof` record (provenance `DIRECT`, `source_tier: 'direct-static-size'`); the honest remainder (callbacks, Python comprehensions, conditional/aliased compound callees, G2/G3 index-for and for-in member forms) stays unestablished.
+
 - Assertion after an unconditional `return`/`throw` in the same block.
 - Assertion inside a nested callback (arrow function, function expression, or function declaration nested in the test body).
 - Assertion inside a control-flow construct (`if`/`else`, loop, `try`/`catch`/`finally`, `switch`, `do`, labeled statement).
 - Assertion inside a modifier test declaration (`each`, `skip`, `only`, `todo`, `failing`, `concurrent`, `skipIf`, `runIf`, or unrecognized modifier).
 
-Conditional returns (`if (x) return;`) and early returns in nested blocks do not end the straight-line region — only a top-level unconditional `return`/`throw` does — so an assertion after such a return stays at top level and is treated as established. Assertions **inside** `try`/`catch`/`finally` blocks (and inside loops) are recognized but **not established** (nested-block reason, rule 3). Labeled breaks are not analyzed.
+Conditional returns (`if (x) return;`) and early returns in nested blocks do not end the straight-line region — only a top-level unconditional `return`/`throw` does — so an assertion after such a return stays at top level and is treated as established. Assertions **inside** `try`/`catch`/`finally` blocks are recognized but **not established** (nested-block reason, rule 3). Loop-nested assertions are recognized but **not established** (nested-block reason, rule 3), except an identifier-loop backed by a preceding straight-line strict size assertion, which is established via the DIRECT tier (cross-reference §35). Labeled breaks are not analyzed.
 
 **Source:** `src/adapters/typescript/collector.ts` (`isControlFlow`), `src/adapters/typescript/collector.ts` (`scanTestBody` — the six straight-line rules), `docs/supported-syntax.md` (Straight-Line Body section).
 
@@ -50,13 +52,14 @@ The test file is **never executed**. No dynamic analysis, no test runs, no runti
 - **Bare-global derived fallback.** When a file has **no** runtime framework import and **no** local binding of `it`/`test`/`describe`/`expect`, the collector reports `jest` for the bare-global test shape: at least one bare, **fully-supported** `it(...)`/`test(...)` call site **and** a bare `expect(...)` call. This is a **DERIVED** signal, not a runtime observation. The derivation is published honestly via `framework_detection: PARTIAL` and the inference named in the `assertion_count` reason; the `assertion_count` record's own provenance stays `DIRECT` (the `DERIVED` provenance value exists only in the test-only regex stub).
   - **Only the bare declaration form counts.** Modifier/chained declarations (`it.each(t)(...)`, `test.concurrent.only(...)`) do **not** trigger the fallback: their bodies are not scanned and are reported as unsupported-form gaps, so they must never be the reason a file is labelled `jest`.
   - **Bare globals cannot distinguish frameworks.** Jest, Mocha, Chai, Jasmine and Vitest share the same bare `describe`/`it`/`test`/`expect` globals, so a file derived as `jest` may actually run under Mocha or Chai. The label is an inference, not proof.
-  - **Assertions are counted only when the matcher matches `SUPPORTED_ASSERTION_FORMS`.** A Chai-style `expect(x).to.equal(y)` is not a supported matcher → recorded as an unclassified construct → `PARTIAL` → `INDETERMINATE`, never a fabricated zero.
+  - **Assertions are counted only when the matcher matches `SUPPORTED_ASSERTION_FORMS`.** An unmapped chai/should chain (e.g. `expect(x).to.be.true`) is not a supported matcher → recorded as an unclassified construct → `PARTIAL` → `INDETERMINATE`, never a fabricated zero. The mapped chai `expect(x).to.equal(y)` / `to.eql(y)` and should.js `.should.equal(...)` / `.should.eql(...)` forms are supported (form IDs `chai-to-equal` / `should-to-equal`).
   - **Supertest-chain files with bare declarations are mocha-derived, not UNSUPPORTED.** A file whose assertions are all supertest fluent chains (`.expect(200)`) but whose declarations are bare `describe`/`it`/`test` globals takes the mocha-class derivation and is analyzed — `case-30-bare-global-without-expect`'s golden pins `SUCCESS` / value 1 / `COMPLETE` / PASS. A file with no bare declaration shape at all still falls through to `UNKNOWN_FRAMEWORK`/`UNSUPPORTED`, so an assertion the collector cannot see is never read as a proved zero-assertion `FAIL`.
   - **An imported name suppresses the fallback.** `import { it } from 'mocha'` and `import type { it } from 'vitest'` bind the identifier locally, so neither call is a bare global — case-10 and case-26 stay `UNSUPPORTED`.
   - Still `UNKNOWN_FRAMEWORK`/`UNSUPPORTED`: a custom runner (`defineIntegrationTestSuite`), or a setup/module file with no `it`/`test` declaration (e.g. `expect.extend` only). A bare-declaration file with **no** bare `expect(` is **not** in this bucket — it takes the mocha-class derivation (§22).
   - **Corollary :** a teardown/globals file whose **only** vitest import is type-only reports `unknown` when that type-only import binds the test identifiers (`import type { it } from "vitest"`, case-26 — the binding makes `it` local). An earlier report expecting `framework: "vitest"` for such files was over-claiming. Without a bound identifier, a bare-global shape now takes the DERIVED `jest` fallback described above (e.g. a `import type { Mock } from "vitest"` file that also declares bare `it`/`expect`); it is no longer forced to `unknown`.
 - Files importing two different frameworks (e.g., Jest + Vitest) → `MIXED_FRAMEWORK` → `UNSUPPORTED` (not first-wins).
 - Mocha, Jasmine, Playwright Test, etc., imported explicitly are `UNSUPPORTED`. Vitest is supported. `bun:test` imports are accepted as Bun (`detectFrameworkDetail` `bun:test` branch in `src/adapters/typescript/support.ts`; framework `bun`, `derived: false`).
+- **Zero new mappings (P3-19 ruling #10).** The §4 proposed signal list resolves to zero new mappings: no new specifier→framework mappings and no heuristics; the allowlist (`SUPPORTED_FRAMEWORKS` in `src/adapters/typescript/capabilities.ts`) stays intact and the mixed→`MIXED_FRAMEWORK`→`UNSUPPORTED` and derived bare-global paths are unchanged (zero src change). The 7 unknown-framework files in the corpus are 5 Playwright UI specs outside the §31 declared boundary and 2 helper-only files that assert nothing by design (§31); no corpus demand for new inference.
 
 **Source:** `src/adapters/typescript/capabilities.ts` (`SUPPORTED_FRAMEWORKS`), `src/adapters/typescript/support.ts` (`detectFrameworkDetail`, `detectFramework`, `BARE_GLOBAL_NAMES`, `collectImportedNames`, `isBareTestDeclarationCall`, `isBareExpectCall`, `isTypeOnlyImport`), `src/adapters/typescript/collector.ts` (`FRAMEWORK_DERIVED_REASON`, unsupported-envelope build on non-supported frameworks), fixtures `case-10-unsupported-framework`, `case-15-mixed-framework`, `case-26-vitest-no-runtime-import`, `case-29-bare-global-jest`, `case-30-bare-global-without-expect`.
 
@@ -64,9 +67,9 @@ The test file is **never executed**. No dynamic analysis, no test runs, no runti
 
 ## 5. Computed Matchers → Partial Coverage
 
-`expect(x)[matcher]` where the matcher name is computed (variable, property access) cannot be resolved statically. The construct is recorded as an unclassified assertion → `CollectionStatus.PARTIAL` → `availability: UNKNOWN` → `INDETERMINATE`.
+`expect(x)[matcher]` where the matcher name is computed resolves only when the name is a string literal (a direct string literal, or an identifier whose nearest in-scope initializer is a string literal). String-literal-resolvable computed matchers now resolve (P3-22): `const m = 'toBe'; expect(x)[m](1)` counts, and a computed `.not[m]` with a resolvable literal maps to the negated form (via `ASSERTION_NEGATED_FORM_BY_MATCHER`). Non-literal computed (call, property access, template) stays the documented gap.
 
-**Source:** `src/adapters/typescript/collector.ts` (element access on the expect chain), `src/adapters/typescript/support.ts` (`classifyForm` — computed/element-access matchers return `null`).
+**Source:** `src/adapters/typescript/collector.ts` (element access on the expect chain), `src/adapters/typescript/support.ts` (`classifyForm` — the element-access branch consults `resolveComputedMatcherName` → `findEnclosingInitializer` (string-literal initializers only); unresolved computed matchers return null).
 
 ---
 
@@ -170,7 +173,7 @@ The **file-level aggregate** for a file whose only gaps are declaration-only doe
 
 This section previously said aliased declarations are "not detected" and can produce an unjustified FAIL. That silent drop is FIXED — conservatively, not by broadening support.
 
-Detection is by **root identifier**: a call is a fully supported test declaration only when its callee peels down to the literal identifier `it` or `test` (`src/adapters/typescript/support.ts`, `classifyTestDeclaration`). Three previously-silent construct forms are now **reported with a declaration gap** (all are unsupported-form-class gaps: no value, `availability: UNKNOWN` → INDETERMINATE via `unknown_evidence_policy` — never FAIL):
+Detection is by **root identifier**: a call is a fully supported test declaration only when its callee peels down to the literal identifier `it` or `test` (`src/adapters/typescript/support.ts`, `classifyTestDeclaration`). The construct forms are now **reported with a declaration gap** (all are unsupported-form-class gaps: no value, `availability: UNKNOWN` → INDETERMINATE via `unknown_evidence_policy` — never FAIL):
 
 ```ts
 // 1. Conditional declaration (apollo-server corpus example;
@@ -203,21 +206,40 @@ t('dynamic',  => {
 });
 //  -> gap 'aliased': the collector reports the declaration through the alias
 //     without establishing how it runs.
+// 4. Chained / reassigned aliases (P3-23). `const u = t` where `const t = it`
+//    and `let t; t = it` bind through the same verified in-file alias
+//    evidence (the alias scan covers AssignmentExpression initializers too):
+const t = it;
+const u = t;
+u('dynamic',  => {
+  expect(1).toBe(1);
+});
+let r;
+r = test;
+r('dynamic-reassign',  => {
+  expect(1).toBe(1);
+});
+//  -> gap 'aliased': same as the direct alias above.
+// 5. Member aliases (P3-23). A member access chain rooted at a test root
+//    (`const s = it.skip`) binds the alias through its root; the call
+//    `s('dynamic', fn)` is reported as an 'aliased' gap (same
+//    unsupported-form class).
+const s = it.skip;
+s('dynamic',  => {
+  expect(1).toBe(1);
+});
 ```
 
 The file-level aggregate no longer reads `COMPLETE`/`value 0`/`KNOWN` for such a file: the reported declaration is a capability gap (`isCapabilityGap`, `collector.ts`), so the file is `PARTIAL` with a reason and CT-INT-001 yields **INDETERMINATE**, not the unjustified FAIL described below.
 
 **Still NOT detected (documented boundary, unchanged):**
 
-- computed callees whose root is not statically a literal identifier — `it[prop]`, `obj[prop]`, `getFn` — and member expressions rooted at a non-`it`/`test` identifier (`const s = it.skip` then `s(...)`, `const fat = it` only matches the exact `const x = it|test` form),
-- reassignment without a declaration initializer (`let t; t = test` — the alias has no `= it|test` initializer at declaration time, so there is nothing static to verify),
-- chained aliases (`const u = t`),
-- aliased members (`const s = it.skip`),
+- computed callees whose root is not statically a literal identifier — `it[prop]`, `obj[prop]`, `getFn` — and member expressions rooted at a non-`it`/`test` identifier (`const s = obj.method` then `s(...)`; `const fat = it` only matches the exact `const x = it|test` form),
 - ternary/binary compound callees where NEITHER side resolves to a test root (e.g. `(c ? helper : other)(...)`) — silently dropped, no test-root evidence.
 
-These have no static initializer evidence rooted at `it`/`test`, so they keep the old path (unreported). That conservatism is by design: the declared floor forbids broadening syntax merely to clear INDETERMINATE results, and no new assertion form or execution model is claimed here: the 'aliased' and 'conditional' declarations carry the same `unsupported-form`-class gap evidence as `it.each`.
+Chained aliases (`const u = t`), aliased members (`const s = it.skip`) and reassignment with an initializer (`let t; t = it`) ARE detected (see the code block above); a reassignment to a non-root (`t = helper`) binds no alias.
 
-**Regression coverage:** `tests/adapters/collector.test.ts` (declaration boundary coverage describe: conditional + aliased + compound-callee tests, historically red before the fix) and `case-21-dynamic-declaration` (golden updated FAIL → INDETERMINATE, the contract correction) / `case-22-conditional-declaration` / `case-23-compound-callee` (new fixtures).
+**Regression coverage:** `tests/adapters/collector.test.ts` (declaration boundary coverage describe: conditional + aliased + compound-callee tests, historically red before the fix) and `case-21-dynamic-declaration` (golden updated FAIL → INDETERMINATE, the contract correction) / `case-22-conditional-declaration` / `case-23-compound-callee` (new fixtures); `tests/adapters/support.test.ts` pins the alias dataflow (`collectTestAliases`/`collectTestShadows`) for the P3-23 shapes (transitive, member alias, reassignment) and the computed-callee negative controls.
 
 **Source:** `src/adapters/typescript/support.ts` (`collectTestAliases`, `classifyTestDeclaration` — conditional-callee and alias-map paths, `calleeCore` paren peel; also defines `DeclarationGap` with the `'conditional'`/`'aliased'` members, `declarationSite`, `declarationGapReason`, `isCapabilityGap`), `src/adapters/typescript/collector.ts` (imports those support symbols; applies body-scan gating), `src/core/evaluation.ts` (`decide` — step 5 availability guard), `src/rules/ct-int-001.ts` (thresholds — unchanged).
 
@@ -336,8 +358,10 @@ output:
   subject-level result (no test) keeps the finding's own source location (the
   evidence record that produced the verdict has one — e.g. an assertion-bearing
   test) and gets NO `locations` key when it has none; no position is fabricated.
-  `column` is never populated by any producer, so `region.startColumn` is
-  effectively absent.
+  No producer populates `column` today (documented gap, P3-25). `physicalLocation`
+  emits `region.startColumn` only when `location.column` is defined (a real
+  span); with no column the key is absent — a column of `0` is never fabricated,
+  and no real-span column source exists yet.
 - **Coverage records lack a location in SARIF output.** The SARIF reporter
   (`src/reporters/sarif.ts`) does not serialize evidence records, so coverage
   evidence carries no `location` there. JSON output now carries `location` on
@@ -356,10 +380,13 @@ output:
   severity is recorded separately at
   `runs[0].tool.driver.rules[].properties.severity`, and the raw result at
   `results[].properties.result`.
-- **Validation is structural, not full-schema.** Tests assert the SARIF 2.1.0
-  required keys and the pinned shape (top required `version`+`runs`; result
-  required `message`; `level` in the schema enum). No external SARIF validator
-  is a dependency, so a full JSON-schema validation is not performed in-repo.
+- **Validation is full JSON-schema (ajv, SARIF 2.1.0).** The SARIF contract test
+  validates the committed goldens (`case-24`, `case-25`, `case-26`,
+  `k15-fail`) and generated logs against the vendored official SARIF 2.1.0
+  draft-07 schema (`tests/reporters/fixtures/sarif-2.1.0.schema.json`, fetched
+  from json.schemastore.org) with zero violations, using `ajv` as a
+  devDependency only — it is never a runtime import. The lighter structural
+  assertions are kept alongside as a fast sanity check.
 
 - **JSON↔SARIF field asymmetry is intentional.** JSON is the envelope format: per-test records live in `testResults[]` (`serializeFindings`/`serializeEvidence` in `src/reporters/json.ts`) with the aggregate `summary`, and every `ruleResults[]` entry carries `ruleStatus` (`serializeFinding` in `src/reporters/json.ts`); JSON has no rule descriptor. SARIF has no `testResults[]`: findings are `runs[0].results[]`, the test id rides at `results[].properties.testId` (`serializeResult` in `src/reporters/sarif.ts`), and rule lifecycle status lives on the rule descriptor at `runs[0].tool.driver.rules[].properties.status` (`src/reporters/sarif.ts`, with `deprecatedSince` there when present). Analysis/evaluation state is top-level in JSON (`src/reporters/json.ts`) but `runs[0].properties` in SARIF (`src/reporters/sarif.ts`). Both formats DO serialize `evidenceStrength` today: JSON on evidence records and on findings, SARIF on result properties (§24.4).
 
@@ -380,14 +407,17 @@ SUBSET; the goldens are the full-file regression layer that a schema change
 can no longer slip past. `dist/` is gitignored, so the suite builds the CLI in
 `beforeAll`.
 
-- **Multi-rule runs are first-rule-only in SARIF.** Repeating `--rule` makes the JSON
-  report gain an additive `rules` array (one `{ rule, ruleResults, summary }` entry per
-  named rule) while its top-level `ruleResults`/`summary` mirror the **first named rule**
-  — not an aggregate across rules. SARIF has no `rules` equivalent: a multi-rule run
-  serializes the first named rule's evaluation only. Single-file scope only (one
+- **Multi-rule runs emit one SARIF run per rule (additive).** Repeating `--rule`
+  makes the JSON report gain an additive `rules` array (one
+  `{ rule, ruleResults, summary }` entry per named rule) while its top-level
+  `ruleResults`/`summary` mirror the **first named rule** — not an aggregate
+  across rules. In SARIF, a multi-rule run emits one entry in `runs[]` per named
+  rule, in named order, each carrying its own `tool.driver.rules` descriptor,
+  run `properties` and `results`; the existing single-rule one-run log is
+  byte-identical (single-rule goldens unchanged). Single-file scope only (one
   `--test`); multi-file is deferred.
 
-**Source:** `src/reporters/sarif.ts` (`SARIF_LEVEL_BY_RESULT`, `TEST_ID_LOCATION`, `identityLocation` — location precedence, never fabricated), `src/cli.ts` (`FORMAT_JSON` default; SARIF branch), `tests/reporters/sarif.test.ts` (version `2.1.0` + schema-URI pins; structural-validation note); fixture `tests/reporters/fixtures/case-24.sarif.json`.
+**Source:** `src/reporters/sarif.ts` (`SARIF_LEVEL_BY_RESULT`, `TEST_ID_LOCATION`, `identityLocation` — location precedence, never fabricated; `toSarif`, `toSarifRuns`), `src/cli.ts` (`FORMAT_JSON` default; SARIF branch in `serializeReport`), `tests/reporters/sarif.test.ts` (version `2.1.0` + schema-URI pins; ajv full-schema validation zero-violation pins), fixture `tests/reporters/fixtures/case-24.sarif.json`, schema `tests/reporters/fixtures/sarif-2.1.0.schema.json`.
 
 ## 18. Global `vi.*` Is a Heuristic Vitest Signal
 
@@ -477,8 +507,8 @@ Setup: run Stryker with a JSON reporter, then invoke
 - There is **no** `PENDING` or `SKIPPED` status enum. `it.todo` and `it.skip` are reported as declaration gaps via the `declaration_gap` string (`declarationGapReason` in `src/adapters/typescript/support.ts`, attached in `src/adapters/typescript/collector.ts`). Both carry `availability: UNKNOWN` and never produce a FAIL verdict; coverage differs by gap class — `it.todo` (declaration-only) is `UNAVAILABLE`, while capability-gap forms such as `it.skip` (unsupported-form) are `PARTIAL`.
 - **No-tests behavior** (a file with zero recognized declarations, e.g. `case-18-no-tests`): `analysisStatus` stays `SUCCESS` (the analysis itself completed), `evaluationStatus` is `FAILED`, `ruleResults`/`testResults` stay empty, CLI exits `2`. Source: `src/cli.ts` (`computeExitCode`), contract pinned in `tests/cli.test.ts`. Exit `2` is the single "no verdict" bucket; exit `0` means at least one scope was decided as `EVALUATED` (for a `file_level_only` rule the subject-level evaluation counts — see `computeExitCode`); exit `1` stays reserved for usage errors/crashes.
 - **Exported test functions with no `it`/`test` call site** (`case-36-vitest-exported-test-fn`): a file whose only test-like code is an exported function body (not wrapped in `it`/`test`) has zero recognized declarations. The collector reports `assertion_count: 0` with `availability: KNOWN` and `coverage_status: COMPLETE` (no declarations to be incomplete about). CT-INT-001's `minimum_evidence_completeness: COMPLETE` admits the result, and the numeric threshold `assertion_count > 0` yields **FAIL**. This is the same outcome as any file with zero assertions in supported declarations — not a vitest-specific gap.
-- **`expect(...).not.*` negation** (`case-37-vitest-not-to-throw`): a literal `.not` whose receiver is a direct `expect(...)` call maps through `ASSERTION_NEGATED_FORM_BY_MATCHER` to one of 12 negated form IDs (13 matcher keys, the original 6 plus 6 added with the matcher expansion — e.g. `expect-not-to-be` / `-to-contain` / `-to-have-property` / `-to-be-null` / `-to-throw` / `-to-have-been-called`), so `expect(() => {}).not.toThrow` counts as an established assertion → `COMPLETE` → **PASS**. Only a computed `.not` (`expect(x).not[m]`) or async negation (`expect(p).rejects.not.<matcher>`) stays `UNKNOWN` → **INDETERMINATE** (§5).
-- **Vitest matchers** (`case-38-vitest-matchers`): `toHaveLength`, `toBeCloseTo` and `toBeGreaterThan` are all in `SUPPORTED_ASSERTION_FORMS` today; the golden pins `assertion_count: 3` with `coverage_status: COMPLETE` → **PASS**. Matchers outside the allowlist (e.g. `toBeCalledWith`) still produce an unsupported-form record → `PARTIAL` → `UNKNOWN` → **INDETERMINATE**, same treatment as computed matchers (§5) or Chai-style matchers (§7).
+- **`expect(...).not.*` negation** (`case-37-vitest-not-to-throw`): a literal `.not` whose receiver is a direct `expect(...)` call maps through `ASSERTION_NEGATED_FORM_BY_MATCHER` to one of 12 negated form IDs (13 matcher keys, the original 6 plus 6 added with the matcher expansion — e.g. `expect-not-to-be` / `-to-contain` / `-to-have-property` / `-to-be-null` / `-to-throw` / `-to-have-been-called`), so `expect(() => {}).not.toThrow` counts as an established assertion → `COMPLETE` → **PASS**. Only a NON-LITERAL computed `.not` (`expect(x).not[computedMatcher]`) or async negation (`expect(p).rejects.not.<matcher>`) stays `UNKNOWN` → **INDETERMINATE**; a string-literal-resolvable `.not[m]` maps through `ASSERTION_NEGATED_FORM_BY_MATCHER` (P3-22) (§5).
+- **Vitest matchers** (`case-38-vitest-matchers`): `toHaveLength`, `toBeCloseTo` and `toBeGreaterThan` are all in `SUPPORTED_ASSERTION_FORMS` today; the golden pins `assertion_count: 3` with `coverage_status: COMPLETE` → **PASS**. Matchers outside the allowlist (e.g. `toBeCalledWith`) still produce an unsupported-form record → `PARTIAL` → `UNKNOWN` → **INDETERMINATE**, same treatment as computed matchers (§5) or unmapped chai/should chains (§7).
 
 **Source:** `case-36-vitest-exported-test-fn`, `case-37-vitest-not-to-throw`, `case-38-vitest-matchers`; `src/adapters/typescript/capabilities.ts` (`SUPPORTED_ASSERTION_FORMS`); `src/adapters/typescript/support.ts` (`ASSERTION_NEGATED_FORM_BY_MATCHER`); `src/adapters/typescript/collector.ts` (unsupported matcher path).
 
@@ -502,10 +532,10 @@ Setup: run Stryker with a JSON reporter, then invoke
 ## 22. Mocha-class bare-global derivation
 
 - **Derivation rule**: A file with bare `describe`/`it`/`test` declarations — no framework import and no local binding of those identifiers — is treated as a **mocha-class DERIVED signal** only when it has NO bare `expect(...)` call; a bare declaration plus a bare `expect(` takes the jest derivation (next bullet). This is not a runtime observation; mocha, chai, jasmine, ava, and jest all expose these globals, so the shape alone cannot distinguish among them. The same honesty frame applies as §18's global-vi note (vitest globals-only heuristic — inferred, not observed).
-- **Jest keeps its own derivation**: Files with a bare declaration **plus** a bare `expect(...)` call keep the existing jest derivation (`framework_detection: PARTIAL`; the record's own provenance stays `DIRECT`, §4) because the 42 Jest/Vitest-specific matcher forms (of 44 total `SUPPORTED_ASSERTION_FORMS` entries — the other 2 are `supertest-expect-*`) are Jest/Vitest matchers. Without `expect(`, only the mocha-class derivation fires.
+- **Jest keeps its own derivation**: Files with a bare declaration **plus** a bare `expect(...)` call keep the existing jest derivation (`framework_detection: PARTIAL`; the record's own provenance stays `DIRECT`, §4) because the 42 Jest/Vitest-specific matcher forms (of 46 total `SUPPORTED_ASSERTION_FORMS` entries — the other 4 are the `supertest-expect-*` forms and the `chai-to-equal` / `should-to-equal` forms) are Jest/Vitest matchers. Without `expect(`, only the mocha-class derivation fires.
 - **Imported bindings block both derivations**: An explicit import such as `import { describe } from 'mocha'` or `import { expect } from 'vitest'` makes the identifier local, not global — neither derivation applies, and the file falls through to the standard framework-import detection path.
 - **Supertest chains now classified**: mocha-derived files whose assertions are supertest fluent chains (`.expect(status)` / `.expect(status, body, …)`) are now classified as `supertest-expect-status` / `supertest-expect-body` and counted toward `assertion_count` (fixture `case-40-supertest-chains`: 2 assertions, `COMPLETE`/`KNOWN`/`PASS`; corpus: `express/test/res.sendStatus.js` (clone of expressjs/express — external artifact — not in repo). The earlier 'report zero' under-count no longer applies to these forms.
-- **Remaining unclassified fluent-chain APIs**: chai `expect(x).to.equal(y)`, should.js `.should.equal(...)`, node `assert.*` remain explicit-unsupported — their namespaces are in `UNSUPPORTED_ASSERTION_NAMESPACES` (`src/adapters/typescript/support.ts`). Such chains land in the unsupported reporting path (`src/adapters/typescript/collector.ts` — expect-rooted unsupported matcher + namespace check) → `PARTIAL` → `UNKNOWN` → `INDETERMINATE`: never a silent drop and never a fabricated zero. See [Supported Syntax — Supertest HTTP Assertion Chains](./supported-syntax.md#supertest-http-assertion-chains).
+- **Remaining unclassified fluent-chain APIs**: node `assert.*` and unmapped chai/should chains (e.g. `expect(x).to.be.true`, `expect(x).to.have.nested.property(y)`) remain explicit-unsupported — the `assert` namespace is in `UNSUPPORTED_ASSERTION_NAMESPACES`. Unmapped expect-rooted chains and namespace-member chains land in the unsupported reporting path (`src/adapters/typescript/collector.ts` — expect-rooted unsupported matcher + namespace check) → `PARTIAL` → `UNKNOWN` → `INDETERMINATE`: never a silent drop and never a fabricated zero. The mapped chai `expect(x).to.equal(y)` / `to.eql(y)` and should.js `.should.equal(...)` / `.should.eql(...)` forms are classified as `chai-to-equal` / `should-to-equal` (P3-18). See [Supported Syntax — Supertest HTTP Assertion Chains](./supported-syntax.md#supertest-http-assertion-chains).
 - **Cross-reference**: Full behaviour table and source pointers are in [Supported Syntax — Framework Detection](./supported-syntax.md#framework-detection).
 
 **Source:** `src/adapters/typescript/support.ts` (`detectFrameworkDetail`, `detectFramework`, `SUPERTEST_HTTP_METHODS`, `isSupertestChain`, `classifyForm` supertest branch), `src/adapters/typescript/collector.ts` (`FRAMEWORK_DERIVED_REASON`, unsupported reporting path), `case-28-global-vi` (fixture 28, parity note), `case-29-bare-global-jest` (fixture 29, jest-keeps-derivation), `case-30-bare-global-without-expect` (fixture 30, mocha-class derivation trigger), `case-40-supertest-chains`, `express/test/res.sendStatus.js` (corpus evidence — external artifact — not in repo: supertest `.expect(…)` chains now classified).
@@ -521,6 +551,8 @@ Setup: run Stryker with a JSON reporter, then invoke
 - **`property_based` signals a non-case-exhaustive count; consume the verdict, not `availability`.** `property_based: true` is detection-affirmative only — its absence is NEVER negative evidence about a test's nature. It is a JSON-only present-only key (`src/reporters/json.ts`, never `false`, `schemaVersion` stays `'0.6'`, SARIF unchanged). A real `@given` test has `value > 0` with `availability: KNOWN` and `coverage: PARTIAL` yet stays INDETERMINATE under CT-INT-001 — key on the verdict, never on `availability`.
 
 - **mutation_score always UNKNOWN in v1.** No mutmut wiring. The file-level record and the per-declaration record (`src/adapters/python/collector.ts`) both emit `availability: Availability.UNKNOWN` with reason `gapReason('no-mutation-report')` = `'no mutation report supplied'` (`NO_MUTATION_REPORT`, `src/adapters/python/support.ts`). `PROVIDER_HINTS = ['coverage-py', 'pytest-cov', 'mutmut']` (`src/adapters/python/support.ts`) is declared; `doctor` reads it for display-only reads — no evidence wiring consumes it (`src/adapters/python/adapter.ts` labels `providerHints` "DECLARED BUT UNCONSUMED — ADR-033 §Decision 1"); `mutmut` is a hint, not a wired provider. ADR-033 exists (`docs/adr/ADR-033-per-language-adapter-modules-formal-contract.md`).
+
+- **mutmut 3.x artifact shapes — no Stryker-style per-mutant JSON; not parsed today.** Verified against a real mutmut 3.10.0 run (2026-12-14, isolated sample outside the repo). mutmut 3.10.0 emits NO Stryker-shaped per-mutant JSON report and has no `junitxml` subcommand. Its native artifacts are: a global summary `mutants/mutmut-cicd-stats.json` with integer count keys (`killed`, `survived`, `total`, `no_tests`, `skipped`, `suspicious`, `timeout`, `check_was_interrupted_by_user`, `segfault`); per-source `mutants/<source>.meta` files carrying `exit_code_by_key` (only integer exit codes `0` and `1` observed — `0` survived/not-killed, `1` killed; other statuses not observed), `source_span_by_key`, `durations_by_key` and related maps, with no human status string field; and text-only statuses via `mutmut results` (`<mutant_name>: <status>`; `killed` and `survived` observed). CheckTest does not parse any mutmut artifact today — wiring a mutmut provider is deferred to a later wave (owner decision 2026-12-14). `parseMutationReport` (`src/providers/mutation.ts`) reads Stryker reports only, so `mutation_score` remains `UNKNOWN` (reason `NO_MUTATION_REPORT` = `'no mutation report supplied'`, `src/adapters/python/support.ts`) for mutmut users; `PROVIDER_HINTS` (`src/adapters/python/support.ts`) lists `mutmut` as a declared hint, not a wired provider.
 
 - **Coverage input formats: coverage.py JSON + lcov ONLY.** `parseCoverageReport` (`src/adapters/python/collector.ts`) detects lcov via `text.includes('SF:')` / `.lcov` suffix and coverage.py JSON via `files[].executed_lines`. The analyzed test file must appear in the report — basename match. A missing entry throws `no entry for <label> in lcov report` or `no entry for <label> in coverage.py report` (verbatim; `label` is the resolved report key, falling back to the analyzed file), caught → an `unparseable-coverage-report` UNKNOWN record (`src/adapters/python/collector.ts`).
 
@@ -713,14 +745,16 @@ The reason is built by `unsupported` in `src/adapters/typescript/collector.ts` f
 
 ## 32. Zero-Assertion FAILs and Their Known False-Negative Causes
 
-All **86** external-census FAILs carry the identical reason `CT-INT-001: assertion_count=0 <= 0`. Per-repo split (re-aggregated from the 99 retained B-reports — external artifacts — not in repo — no re-clone): express 26, apollo-server 22, testcontainers-node 15, react 14, redux 7, vitest 2 ( §2). The count measures **recognized** forms within the declared form vocabulary (`SUPPORTED_ASSERTION_FORMS`); it is a real measurement, not a fabricated zero.
+**Fresh baseline (fresh — re-measured 2026-12-14 with current build, post-P3; not merged with the historical census).** Re-running the current analyzer (post-P3 build, `npm run build` / `tsc`) over the 14 tracked-corpus manifest entries (`validation/corpus-manifest.json`, tracked; clones present on disk; one manifest-declared test file per entry, command shape `node dist/src/cli.js --test <clone_dir>/<test_path> --type <TYPE>`) yields **5** zero-assertion FAIL rows (`CT-INT-001: assertion_count=0 <= 0`), all in two repos: `jest` 1, `axios` 4 (all other manifest entries 0). Per-row causes (this run): (1) `jest` `deepCyclicCopyReplaceable.test.ts` `test@178:0` "json from Response" — **true zero-assertion** (exercise-only body calls `deepCyclicCopyReplaceable` twice; no `expect`/assert; the FAIL is correct, not a recognition miss). (2) `axios` `tests/unit/axios.test.js` `it@42:0,46:0,50:0,59:0` (four tests, same helper) — **helper-encapsulated assertion + unsupported node-assert namespace**: each test body delegates to a local helper whose name does not match the custom-helper name pattern (`CUSTOM_HELPER_NAME_PATTERNS` in `src/adapters/typescript/support.ts`) and whose body uses `assert.strictEqual` (`node:assert`, an unsupported namespace per §30 / `UNSUPPORTED_ASSERTION_NAMESPACES` in `src/adapters/typescript/support.ts`; out-of-scope helper resolution per §34). The collector records no in-body assertion, so the result is a COMPLETE zero-assertion FAIL (misleading-as-zero: a real assertion exists but is out-of-scope + unsupported-namespace). This bucket is distinct from cause 1/cause 2 below and adjacent to §30/§34. Artifacts (reproducible, public-safe): `validation/p3-24-fresh-baseline.md` + `validation/p3-24-fresh-baseline.json`.
+
+**Historical census (history — external artifact, not re-measured).** All **86** external-census FAILs carry the identical reason `CT-INT-001: assertion_count=0 <= 0`. Per-repo split (re-aggregated from the 99 retained B-reports — external artifacts — not in repo — no re-clone): express 26, apollo-server 22, testcontainers-node 15, react 14, redux 7, vitest 2 ( §2). The count measures **recognized** forms within the declared form vocabulary (`SUPPORTED_ASSERTION_FORMS`); it is a real measurement, not a fabricated zero. This 86-FAIL figure is cited as history only; it is not merged with the fresh 5-row baseline above.
 
 - **Known false-negative cause 1 — supertest chains read as declaration gaps.** A supertest fluent chain (`request(app).post('/').expect(413, done)`) is not a recognized assertion; the collector can read `var test = request(app).post('/')` as a test declaration and its `.set/.write/.expect/.end` calls as gap evidence. Verified example: `express/test/express.json.js#it@132` — `should 413 when over limit with chunked encoding`, whose body ends `test.expect(413, done)` — is reported FAIL with `assertion_count=0` (`B-reports/express--test_express.json.js.json` — external artifact — not in repo, test_id `...#it@132:0`; corpus source `express/test/express.json.js` — external artifact — not in repo). The misread is documented at .
 - **Known false-negative cause 2 — callback-executed assertions.** The 40 `coverage-evidence-missing` rows are INDETERMINATE (`assertion is inside a callback; callback execution cannot be established statically`), **correctly NOT FAIL** — a recognized assertion whose execution cannot be established statically is not a proved zero.
 - **Mislabel honesty.** A FAIL here means **"no recognized assertion"**, not "no assertion". Local-variable supertest chains are recognized, so that cause is closed for the in-file shape; the bucket stays a known false-negative bucket pending the deferred external re-measure, not a precision measurement.
 - **Named follow-up: recognition LANDED.** The `supertest-chain assertion recognition` unit landed: `isSupertestChain` (`src/adapters/typescript/support.ts`) now resolves a non-`expect` root identifier to its enclosing `VariableDeclaration` initializer and re-walks that initializer's chain for an HTTP verb (`SUPERTEST_HTTP_METHODS`), so local-variable supertest chains (`const test = request(app).post('/'); test.expect(413)`) are recognized. Residual zero-assertion FAILs are unchanged; the external 86-FAIL census re-measure is deferred to a later named unit.
 
-**Source:** external B census (86 + per-repo split, verbatim reasons; bucket + FAIL table + supertest note; `#it@132:0` FAIL — external artifacts — not in repo); `src/adapters/typescript/capabilities.ts` (`SUPPORTED_ASSERTION_FORMS`); `src/adapters/typescript/support.ts` (`isSupertestChain`, `SUPERTEST_HTTP_METHODS`); frozen-decision record (Q9 = B-conditional; internal — not in repo).
+**Source:** fresh re-measure (2026-12-14, post-P3) over `validation/corpus-manifest.json` (14 entries, tracked; clones present) — `validation/p3-24-fresh-baseline.md`/`.json`; external B census (86 + per-repo split, verbatim reasons; bucket + FAIL table + supertest note; `#it@132:0` FAIL — external artifacts — not in repo, cited as history, not re-measured); `src/adapters/typescript/capabilities.ts` (`SUPPORTED_ASSERTION_FORMS`); `src/adapters/typescript/support.ts` (`isSupertestChain`, `SUPERTEST_HTTP_METHODS`, `CUSTOM_HELPER_NAME_PATTERNS`, `UNSUPPORTED_ASSERTION_NAMESPACES`); frozen-decision record (Q9 = B-conditional; internal — not in repo).
 
 ---
 
@@ -953,11 +987,11 @@ When `--per-declaration-coverage` is absent or false, the advisory/scoped branch
 
 ---
 
-## 44. Python parametrize expansion is literal-lists-only
+## 44. Python parametrize expansion covers literal values and simple literal arithmetic
 
-`@pytest.mark.parametrize` expansion is **literal-lists-only**. Only a literal list of literal values (and list-of-strings argnames) is statically enumerable and expands to `parametrize_case_count` / `parametrize_cases` on the declaration's `assertion_count` record. A comprehension, a variable element, a mixed `[1, unknown_var, 3]` list, `indirect=True`, `indirect=<non-literal>`, non-literal argnames, non-list argvalues, or missing argvalues stay **unexpanded**: no `parametrize_*` keys, `assertion_count.value` stays `1` for a body with exactly one assertion (the unexpanded form adds no per-case multiplication; a `pass` body keeps its own count of `0` — the claim is about the single-assert case and is unpinned by tests), and a verbatim `unclassified_constructs.reasons` entry is emitted (`'non-literal parametrize values'`, `'mixed literal/non-literal parametrize values'`, `'indirect=True parametrize'`). `indirect=False` is treated as not-indirect and still expands. The declaration identity `<file>#<name>@<line>` is unchanged (the shipped test id carries a `:<index>` suffix — §26); no per-case `TestScopeResult` is fabricated.
+`@pytest.mark.parametrize` expansion is **static-literal-only**: a literal list whose elements are literal values or simple literal arithmetic (and list-of-strings argnames) is statically enumerable and expands to `parametrize_case_count` / `parametrize_cases` on the declaration's `assertion_count` record. **Simple literal arithmetic** is binary `+` `-` `*` `/` between non-string literal constants (`int`, `float`, `bool`, `None`, including unary-signed variants and literal-const identifiers `None`/`True`/`False`); nested arithmetic over literals and parenthesized groups are accepted (the python3-ast substrate has no paren nodes). Exponentiation (`**`), strings (`"a"+"b"`), calls, and names of unknown value do not qualify. A comprehension, a variable element, a mixed `[1, unknown_var, 3]` list, `indirect=True`, `indirect=<non-literal>`, non-literal argnames, non-list argvalues, or missing argvalues stay **unexpanded**: no `parametrize_*` keys, `assertion_count.value` stays `1` for a body with exactly one assertion (the unexpanded form adds no per-case multiplication; a `pass` body keeps its own count of `0` — the claim is about the single-assert case and is unpinned by tests), and a verbatim `unclassified_constructs.reasons` entry is emitted (`'non-literal parametrize values'`, `'mixed literal/non-literal parametrize values'`, `'indirect=True parametrize'`). `indirect=False` is treated as not-indirect and still expands. The declaration identity `<file>#<name>@<line>` is unchanged (the shipped test id carries a `:<index>` suffix — §26); no per-case `TestScopeResult` is fabricated. The classification pair is implemented in both substrates (native tree-sitter `isLiteralArithmetic` / `isLiteralElement` and the `AST_SCRIPT` embedded-Python `is_literal_arithmetic` / `is_literal_element`) and pinned by native-vs-fallback parity tests.
 
-**Source:** `src/adapters/python/collector.ts` (`countAsserts` native + `AST_SCRIPT` parametrize classification), `src/adapters/python/support.ts` (verbatim reason strings); proven by `tests/adapters/python/parametrize-expansion.test.ts` (non-literal / mixed / indirect / stacked-literal cases) and `tests/adapters/python/parametrize-classification.test.ts` (all `C5 §2` branch rows); fixtures `tests/adapters/python/fixtures/pytest_non_literal_param.py`, `pytest_indirect.py`, `pytest_mixed.py`, `pytest_stacked_parametrize.py` exist on disk; conformance `CF-PARAM-001` / `CF-PARAM-002` (`docs/conformance/justified-differences.md`).
+**Source:** `src/adapters/python/collector.ts` (`countAsserts` native + `AST_SCRIPT` parametrize classification, `isLiteralArithmetic` / `isLiteralElement`), `src/adapters/python/support.ts` (verbatim reason strings); proven by `tests/adapters/python/parametrize-expansion.test.ts` (non-literal / mixed / indirect / stacked-literal cases plus P3-26 arithmetic and substrate-parity cases) and `tests/adapters/python/parametrize-classification.test.ts` (all `C5 §2` branch rows); fixtures `tests/adapters/python/fixtures/pytest_non_literal_param.py`, `pytest_indirect.py`, `pytest_mixed.py`, `pytest_stacked_parametrize.py` exist on disk; conformance `CF-PARAM-001` / `CF-PARAM-002` (`docs/conformance/justified-differences.md`).
 
 ---
 

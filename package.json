@@ -1,6 +1,6 @@
 {
   "name": "checktest-cli",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "Static test-quality analysis: deterministic evidence collector + rule engine",
   "license": "MIT",
   "repository": {
@@ -46,6 +46,7 @@
     "@stryker-mutator/jest-runner": "^10.1.1",
     "@types/jest": "^29.5.14",
     "@types/node": "^24.19.2",
+    "ajv": "^8.20.0",
     "prettier": "^3.9.10",
     "ts-jest": "^29.3",
     "tsx": "4.20.4",

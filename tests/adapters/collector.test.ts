@@ -303,9 +303,24 @@ describe('collectAnalysis — collector failure', () => {
 });
 
 describe('collectAnalysis — unclassifiable constructs', () => {
-  it('reports a computed matcher as PARTIAL coverage and UNKNOWN value', () => {
+  it('resolves a string-literal-const computed matcher to a recognized form (P3-22)', () => {
     const output = collectAnalysis(
-      writeFixture(`${JEST_IMPORT}it('computed', () => { const m = 'toBe'; expect(1)[m](); });\n`),
+      writeFixture(`${JEST_IMPORT}it('computed', () => { const m = 'toBe'; expect(1)[m](1); });\n`),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+
+    expect(output.analysis.status).toBe(AnalysisStatus.SUCCESS);
+    expect(output.analysis.completeness).toBe(Completeness.COMPLETE);
+    expect(record.coverage.status).toBe(CollectionStatus.COMPLETE);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.value).toBe(1);
+    expect(record.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+  });
+
+  it('reports a non-literal computed matcher as PARTIAL coverage and UNKNOWN value (P3-22 negative control)', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('computed', () => { const m = getMatcher(); expect(1)[m](1); });\n`),
       TestType.UNIT,
     );
     const record = recordOf(output);
@@ -355,6 +370,55 @@ describe('collectAnalysis — unclassifiable constructs', () => {
     expect(recordOf(output).availability).toBe(Availability.UNKNOWN);
     expect(recordOf(output).reason).toContain('not one of the supported assertion forms');
     expect(recordOf(output).evidenceStrength).toBe(EvidenceStrength.UNSUPPORTED);
+  });
+});
+
+// P3-18 (owner ruling #11) — chai + should.js assertion vocabulary.
+// Mapped chai/should equal/eql chains are counted (KNOWN/COMPLETE);
+// unmapped chains stay unsupported-form gaps (UNKNOWN/PARTIAL/INDETERMINATE).
+describe('collectAnalysis — chai + should.js assertion vocabulary (P3-18)', () => {
+  it('counts chai expect(x).to.equal / to.eql chains and should.js .should equal chains (KNOWN/COMPLETE)', () => {
+    const output = collectAnalysis(
+      writeFixture(
+        `${JEST_IMPORT}it('chai-should', () => { expect(1).to.equal(1); expect({ a: 1 }).to.eql({ a: 1 }); const x = { a: 1 }; x.should.equal(x); });\n`,
+      ),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+
+    expect(record.value).toBe(3);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.coverage.status).toBe(CollectionStatus.COMPLETE);
+    expect(record.coverage.supported_assertion_forms).toContain('chai-to-equal');
+    expect(record.coverage.supported_assertion_forms).toContain('should-to-equal');
+  });
+
+  it('keeps expect(1).foo.equal(1) unclassified (UNKNOWN/PARTIAL/INDETERMINATE)', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('foo', () => { expect(1).foo.equal(1); });\n`),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+
+    // Unclassified-only source: value 0 (nothing classified), availability
+    // UNKNOWN, coverage PARTIAL, with the unclassified reason (never a
+    // fabricated count).
+    expect(record.value).toBe(0);
+    expect(record.availability).toBe(Availability.UNKNOWN);
+    expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
+    expect(record.reason).toContain('could not be classified');
+  });
+
+  it('property-only near-miss (expect(1).to.be.true) yields value 0 / KNOWN / COMPLETE (never fabricated)', () => {
+    const output = collectAnalysis(
+      writeFixture(`${JEST_IMPORT}it('be-true', () => { expect(1).to.be.true; });\n`),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+
+    expect(record.value).toBe(0);
+    expect(record.availability).toBe(Availability.KNOWN);
+    expect(record.coverage.status).toBe(CollectionStatus.COMPLETE);
   });
 });
 
@@ -859,12 +923,11 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
     expect(dynamic!.declaration_gap).toContain('alias');
   });
 
-  it('a let-bound alias (let t = it) is detected identically; a no-initializer reassignment is not', () => {
+  it('a let-bound alias (let t = it) is detected identically', () => {
     // WP3.4 fix round 1 — critic finding: `let t = it` HAS a declaration-time
     // initializer, the same static in-file evidence as `const`, so it is
     // DETECTED as an 'aliased' gap (docs §12 amended: `const` and `let` both
-    // count). The undetected form is reassignment WITHOUT an initializer
-    // (`let t; t = test`), asserted second — it keeps the old silent path.
+    // count).
     const withInit = collectAnalysis(
       writeFixture(JEST + 'let t = it;\n' + "t('dynamic-let', () => { expect(1).toBe(1); });\n"),
       TestType.UNIT,
@@ -876,15 +939,111 @@ describe('collectAnalysis — declaration boundary coverage (WP1.3)', () => {
     expect(dynLet!.evidence[EVIDENCE_ASSERTION_COUNT].value).toBeUndefined();
     expect(dynLet!.evidence[EVIDENCE_ASSERTION_COUNT].availability).toBe(Availability.UNKNOWN);
     expect(dynLet!.declaration_gap).toContain('alias');
+  });
 
-    // Reassignment with no initializer: no static evidence at the declaration,
-    // so NO alias is found — documented boundary, not a bug (§12).
-    const reassigned = collectAnalysis(
+  it('a reassignment with an initializer (let t; t = it) is detected and reported with a gap', () => {
+    // P3-23 — the alias scan now covers reassignment writes with an
+    // initializer (`t = it`), so `t = it` binds the same alias evidence
+    // as `const t = it`.
+    const output = collectAnalysis(
       writeFixture(JEST + 'let t;\n' + 't = it;\n' + "t('dynamic-reassign', () => { expect(1).toBe(1); });\n"),
       TestType.UNIT,
     );
-    expect(recordOf(reassigned).coverage.status).toBe(CollectionStatus.COMPLETE);
-    expect(perTest(reassigned)).toEqual([]);
+    const record = recordOf(output);
+
+    expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
+
+    const dynReassign = perTest(output).find((t) => t.test.name === 'dynamic-reassign');
+    expect(dynReassign).toBeDefined();
+    const dynReassignRecord = dynReassign!.evidence[EVIDENCE_ASSERTION_COUNT];
+    expect(dynReassignRecord.value).toBeUndefined();
+    expect(dynReassignRecord.availability).toBe(Availability.UNKNOWN);
+    expect(dynReassign!.declaration_gap).toContain('alias');
+  });
+
+  it('a reassignment to a non-root stays undetected (negative control)', () => {
+    // `t = helper` binds no alias, so the call `t(...)` is still a silent
+    // drop — no fabricated alias, no gap.
+    const output = collectAnalysis(
+      writeFixture(JEST + 'let t;\n' + 't = helper;\n' + "t('dynamic-reassign', () => { expect(1).toBe(1); });\n"),
+      TestType.UNIT,
+    );
+    expect(recordOf(output).coverage.status).toBe(CollectionStatus.COMPLETE);
+    expect(perTest(output)).toEqual([]);
+  });
+
+  it('a transitive alias (const u = t where const t = it) is detected and reported with a gap', () => {
+    // P3-23 — chained aliases resolve through the verified in-file alias
+    // map; the call `u('dynamic', fn)` is reported as an 'aliased' gap.
+    const output = collectAnalysis(
+      writeFixture(JEST + 'const t = it;\n' + 'const u = t;\n' + "u('dynamic', () => { expect(1).toBe(1); });\n"),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+
+    expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
+
+    const dynamic = perTest(output).find((t) => t.test.name === 'dynamic');
+    expect(dynamic).toBeDefined();
+    const dynRecord = dynamic!.evidence[EVIDENCE_ASSERTION_COUNT];
+    expect(dynRecord.value).toBeUndefined();
+    expect(dynRecord.availability).toBe(Availability.UNKNOWN);
+    expect(dynamic!.declaration_gap).toContain('alias');
+  });
+
+  it('a member alias (const s = it.skip) is detected and reported with a gap', () => {
+    // P3-23 — a member access chain rooted at a test root binds the alias
+    // through its root; the call `s('dynamic', fn)` is reported as an
+    // 'aliased' gap (same unsupported-form class as `const t = it`).
+    const output = collectAnalysis(
+      writeFixture(JEST + 'const s = it.skip;\n' + "s('dynamic', () => { expect(1).toBe(1); });\n"),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+
+    expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
+
+    const dynamic = perTest(output).find((t) => t.test.name === 'dynamic');
+    expect(dynamic).toBeDefined();
+    const dynRecord = dynamic!.evidence[EVIDENCE_ASSERTION_COUNT];
+    expect(dynRecord.value).toBeUndefined();
+    expect(dynRecord.availability).toBe(Availability.UNKNOWN);
+    expect(dynamic!.declaration_gap).toContain('alias');
+  });
+
+  it('a one-root conditional whose root resolves through an alias is reported with a gap', () => {
+    // P3-23 — `(c ? t : helper)` with `const t = it`: one branch resolves
+    // via the alias, so the site is REPORTED with the conditional gap.
+    const output = collectAnalysis(
+      writeFixture(JEST + 'const t = it;\n' + '(c ? t : helper)("x", () => { expect(1).toBe(1); });\n'),
+      TestType.UNIT,
+    );
+    const record = recordOf(output);
+    expect(record.coverage.status).toBe(CollectionStatus.PARTIAL);
+    expect(record.reason).toContain('conditional');
+    const tests = perTest(output);
+    expect(tests).toHaveLength(1);
+    expect(tests[0].evidence[EVIDENCE_ASSERTION_COUNT].availability).toBe(Availability.UNKNOWN);
+    expect(tests[0].declaration_gap).toContain('conditional');
+  });
+
+  it('computed callees (it[prop], obj[prop], getFn()) remain unresolved (negative control)', () => {
+    // P3-23 — computed callees stay UNRESOLVED: no fabricated declaration,
+    // no gap, no silent widening.
+    const output = collectAnalysis(
+      writeFixture(
+        JEST +
+          'const prop = "skip";\n' +
+          'it[prop]("x", () => { expect(1).toBe(1); });\n' +
+          'const obj = {};\n' +
+          'obj["k"]("x", () => { expect(1).toBe(1); });\n' +
+          'function getFn() {}\n' +
+          'getFn()("x", () => { expect(1).toBe(1); });\n',
+      ),
+      TestType.UNIT,
+    );
+    expect(perTest(output)).toEqual([]);
+    expect(recordOf(output).coverage.status).toBe(CollectionStatus.COMPLETE);
   });
 
   it('sibling isolation: a pending declaration leaves a neighbouring test untouched', () => {
@@ -1151,9 +1310,21 @@ describe('Phase 3 Unit A — per-declaration additive evidence', () => {
     expect(rec.unclassified_constructs).toBeUndefined();
   });
 
-  it('unclassified present with REASON computed matcher on partial collection body', () => {
+  it('P3-22: string-literal-const computed matcher resolves (no unclassified)', () => {
     const output = collectFile(
       `${JEST_IMPORT}it('c', () => { const matcher = 'toBe'; expect(1 + 1)[matcher](2); });\n`,
+    );
+    const tests = output.tests ?? [];
+    const rec = tests[0].evidence[EVIDENCE_ASSERTION_COUNT];
+    expect(rec.value).toBe(1);
+    expect(rec.availability).toBe(Availability.KNOWN);
+    expect(rec.unclassified_constructs).toBeUndefined();
+    expect(rec.unestablished_assertions).toBeUndefined();
+  });
+
+  it('P3-22 negative control: non-literal computed matcher stays unclassified', () => {
+    const output = collectFile(
+      `${JEST_IMPORT}it('c', () => { const matcher = getMatcher(); expect(1 + 1)[matcher](2); });\n`,
     );
     const tests = output.tests ?? [];
     const rec = tests[0].evidence[EVIDENCE_ASSERTION_COUNT];
@@ -1193,7 +1364,7 @@ describe('Phase 3 Unit A — per-declaration additive evidence', () => {
   it('both fields distinct when one decl has unestablished and sibling has unclassified', () => {
     const output = collectFile(
       `${JEST_IMPORT}it('cb', () => { setTimeout(() => { expect(1 + 1).toBe(2); }, 1); });\n` +
-        `it('c', () => { const m = 'toBe'; expect(1+1)[m](2); });\n`,
+        `it('c', () => { const m = getMatcher(); expect(1+1)[m](2); });\n`,
     );
     const tests = output.tests ?? [];
     expect(tests).toHaveLength(2);

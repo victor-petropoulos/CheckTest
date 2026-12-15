@@ -80,7 +80,9 @@
           "expect-not-to-be-null",
           "expect-not-to-throw",
           "supertest-expect-status",
-          "supertest-expect-body"
+          "supertest-expect-body",
+          "chai-to-equal",
+          "should-to-equal"
         ]
       },
       "reason": "1 of 1 recognized assertion(s) have unestablished executability: expect(1).toBe(1) — 'it.aliased' is declared through a verified in-file test alias (it); the collector reports it without establishing how it runs | 1 test declaration(s) recognized, 1 not fully supported: t('aliased', () => { expect(1).toBe(1); }) — 'it.aliased' is declared through a verified in-file test alias (it); the collector reports it without establishing how it runs",
@@ -194,7 +196,9 @@
               "expect-not-to-be-null",
               "expect-not-to-throw",
               "supertest-expect-status",
-              "supertest-expect-body"
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "reason": "'it.aliased' is declared through a verified in-file test alias (it); the collector reports it without establishing how it runs",
@@ -269,7 +273,9 @@
               "expect-not-to-be-null",
               "expect-not-to-throw",
               "supertest-expect-status",
-              "supertest-expect-body"
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "unestablished_assertions": {

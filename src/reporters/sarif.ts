@@ -192,6 +192,56 @@ function serializeRule(rule: RuleMetadata): Json {
   };
 }
 
+/** One evaluated rule's inputs for a SARIF run (additive multi-rule shape). */
+export interface SarifRunInput {
+  rule: RuleMetadata;
+  evaluation: EvaluationResult;
+  evaluations?: readonly TestEvaluation[];
+}
+
+/** One evaluated rule → one SARIF run (driver descriptor + diagnostics + results). */
+function serializeRun(analysis: AnalysisOutput, input: SarifRunInput): Json {
+  const scopes = evaluationScopes(analysis, input.evaluation, input.evaluations ?? []);
+  const results = scopes.flatMap((scope) =>
+    scope.finding === null ? [] : [serializeResult(scope.finding, scope.test)],
+  );
+  const evaluationStatus = scopes.some((scope) => scope.status === EvaluationStatus.EVALUATED)
+    ? EvaluationStatus.EVALUATED
+    : EvaluationStatus.FAILED;
+  return {
+    tool: {
+      driver: {
+        name: SARIF_TOOL_NAME,
+        version: COLLECTOR_VERSION,
+        rules: [serializeRule(input.rule)],
+      },
+    },
+    // Diagnostics live on the RUN, never as a rule result (roadmap task 5).
+    properties: {
+      analysisStatus: analysis.analysis.status,
+      evaluationStatus,
+      completeness: analysis.analysis.completeness,
+    },
+    // Exactly the engine's findings: empty when it reached no verdict.
+    results,
+  };
+}
+
+/**
+ * Serialize one subject's analysis plus one or more evaluated rules as a SARIF
+ * 2.1.0 log. One run per rule, in named order: a single-rule call emits the
+ * exact same one-run log as before (byte-identical); a multi-rule call appends
+ * one run per rule in `runs[]` (additive — the JSON envelope is unchanged).
+ */
+export function toSarifRuns(analysis: AnalysisOutput, runs: readonly SarifRunInput[]): string {
+  const log: Json = {
+    $schema: SARIF_SCHEMA_URI,
+    version: SARIF_VERSION,
+    runs: runs.map((run) => serializeRun(analysis, run)),
+  };
+  return JSON.stringify(log, null, 2);
+}
+
 /**
  * Serialize one subject's analysis plus the engine's evaluation as a SARIF 2.1.0
  * log.
@@ -209,36 +259,5 @@ export function toSarif(
   rule: RuleMetadata,
   evaluations: readonly TestEvaluation[] = [],
 ): string {
-  const scopes = evaluationScopes(analysis, evaluation, evaluations);
-  const results = scopes.flatMap((scope) =>
-    scope.finding === null ? [] : [serializeResult(scope.finding, scope.test)],
-  );
-  const evaluationStatus = scopes.some((scope) => scope.status === EvaluationStatus.EVALUATED)
-    ? EvaluationStatus.EVALUATED
-    : EvaluationStatus.FAILED;
-
-  const log: Json = {
-    $schema: SARIF_SCHEMA_URI,
-    version: SARIF_VERSION,
-    runs: [
-      {
-        tool: {
-          driver: {
-            name: SARIF_TOOL_NAME,
-            version: COLLECTOR_VERSION,
-            rules: [serializeRule(rule)],
-          },
-        },
-        // Diagnostics live on the RUN, never as a rule result (roadmap task 5).
-        properties: {
-          analysisStatus: analysis.analysis.status,
-          evaluationStatus,
-          completeness: analysis.analysis.completeness,
-        },
-        // Exactly the engine's findings: empty when it reached no verdict.
-        results,
-      },
-    ],
-  };
-  return JSON.stringify(log, null, 2);
+  return toSarifRuns(analysis, [{ rule, evaluation, evaluations }]);
 }

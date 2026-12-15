@@ -243,3 +243,83 @@ describe('C8: TS untouched sanity — no parametrize_case_count on TS records', 
     }
   });
 });
+
+/* ---- P3-26: computable shapes (literal-const + simple literal arithmetic) ---- */
+describe('P3-26: simple literal arithmetic expansion', () => {
+  function acOf(output: any) {
+    return output.tests![0].evidence['assertion_count'] as any;
+  }
+
+  const POSITIVE: Array<[string, string, number]> = [
+    ['single addition [1+1]', '[1+1]', 1],
+    ['mixed list [1, 2+3]', '[1, 2+3]', 2],
+    ['all four operators [1*2, 3/4, 5-6, 7+8]', '[1*2, 3/4, 5-6, 7+8]', 4],
+    ['negative literal [-1]', '[-1]', 1],
+    ['unary + arithmetic [-1+1]', '[-1+1]', 1],
+    ['parenthesized arithmetic [(1+2)*3]', '[(1+2)*3]', 1],
+    ['nested parens [((1+2))]', '[((1+2))]', 1],
+  ];
+
+  for (const [name, argvalues, expectedCount] of POSITIVE) {
+    it(`${name} expands with parametrize_case_count=${expectedCount}`, () => {
+      const out = paramFixtures(
+        `import pytest\n@pytest.mark.parametrize("x", ${argvalues})\ndef test_p(x):\n    assert x\n`,
+      );
+      const ac = acOf(out);
+      expect(ac.parametrize_case_count).toBe(expectedCount);
+      expect(ac.parametrize_cases).toHaveLength(expectedCount);
+      expect(ac.unclassified_constructs).toBeUndefined();
+    });
+  }
+
+  const NEGATIVE: Array<[string, string, string, string]> = [
+    ['exponentiation [2**3]', '[2**3]', '', 'non-literal parametrize values'],
+    ['strings ["a"+"b"]', '["a"+"b"]', '', 'non-literal parametrize values'],
+    ['comprehension [v for v in range(3)]', '[v for v in range(3)]', '', 'non-literal parametrize values'],
+    ['variable [unknown_var]', '[unknown_var]', '', 'non-literal parametrize values'],
+    ['unknown name arithmetic [unknown_var+1]', '[unknown_var+1]', '', 'non-literal parametrize values'],
+    ['mixed [1+1, unknown_var]', '[1+1, unknown_var]', '', 'mixed literal/non-literal parametrize values'],
+    ['indirect=True with arithmetic', '[1+1, 2*3]', ', indirect=True', 'indirect=True parametrize'],
+  ];
+
+  for (const [name, argvalues, extra, expectedReason] of NEGATIVE) {
+    it(`${name} stays unexpanded with verbatim reason '${expectedReason}'`, () => {
+      const out = paramFixtures(
+        `import pytest\n@pytest.mark.parametrize("x", ${argvalues}${extra})\ndef test_p(x):\n    assert x\n`,
+      );
+      const ac = acOf(out);
+      expect(ac.parametrize_case_count).toBeUndefined();
+      expect(ac.parametrize_cases).toBeUndefined();
+      expect(ac.unclassified_constructs.reasons).toContain(expectedReason);
+    });
+  }
+
+  /* Substrate parity: native tree-sitter and python3-ast fallback must agree for the new shapes. */
+  describe('substrate parity (native tree-sitter vs python3-ast fallback)', () => {
+    const PARITY: Array<[string, string, string]> = [
+      ['[1+1, 2*3]', '[1+1, 2*3]', ''],
+      ['[1*2, 3/4, 5-6, 7+8]', '[1*2, 3/4, 5-6, 7+8]', ''],
+      ['[-1+1]', '[-1+1]', ''],
+      ['[(1+2)*3]', '[(1+2)*3]', ''],
+      ['[((1+2))]', '[((1+2))]', ''],
+      ['[2**3]', '[2**3]', ''],
+      ['["a"+"b"]', '["a"+"b"]', ''],
+      ['[1+1, unknown_var]', '[1+1, unknown_var]', ''],
+      ['[1+1] indirect=True', '[1+1]', ', indirect=True'],
+      ['[unknown_var+1]', '[unknown_var+1]', ''],
+    ];
+
+    for (const [name, argvalues, extra] of PARITY) {
+      it(`${name}: native and fallback produce identical counts/reasons`, () => {
+        const src = `import pytest\n@pytest.mark.parametrize("x", ${argvalues}${extra})\ndef test_p(x):\n    assert x\n`;
+        const native = paramFixtures(src);
+        const fallback = paramFixtures(src, NO_NATIVE);
+        const natAc = acOf(native);
+        const falAc = acOf(fallback);
+        expect(falAc.parametrize_case_count).toBe(natAc.parametrize_case_count);
+        expect(falAc.parametrize_cases).toEqual(natAc.parametrize_cases);
+        expect(falAc.unclassified_constructs?.reasons ?? []).toEqual(natAc.unclassified_constructs?.reasons ?? []);
+      });
+    }
+  });
+});

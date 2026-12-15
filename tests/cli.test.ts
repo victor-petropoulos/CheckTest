@@ -1667,7 +1667,10 @@ describe('default check stdout byte-stability (WP11 task 24)', () => {
   // Rebased 2026-12-11 (ADR-049 wire bump 0.5→0.6, T3/T4): schemaVersion byte
   // moved 0.5→0.6; every other byte identical (verified: 0 occurrences of
   // "0.5" in the new stdout).
-  const PINNED_STDOUT_SHA256 = '53cae9ec9a5e705d69d80a1804503adba105dde423f35fd3777bbed8e33f24c5';
+  // Rebased 2026-12-14 (P3-18): coverage.supported_assertion_forms list gained
+  // `chai-to-equal` / `should-to-equal` (capabilities.ts 44→46), so the
+  // default report bytes changed.
+  const PINNED_STDOUT_SHA256 = '97450457209534addbeef861ee83cf0e9def3b12b130aee0750fa6d9c1639974';
   const SUBJECT = 'tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts';
 
   it('default `check` stdout sha256 equals the pinned digest (byte-stability contract)', () => {

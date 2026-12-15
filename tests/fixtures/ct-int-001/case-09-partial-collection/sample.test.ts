@@ -3,10 +3,10 @@
 //
 // The matcher name is computed, so no form ID can be assigned: the construct is
 // unclassified -> recognition completeness INCOMPLETE and coverage PARTIAL.
-// This is the same shape as case 3/4 (unsupported form) reached a different way.
+// P3-22: CALL initializer (non-literal) keeps this unresolved (string-literal const would resolve).
 import { expect, it } from '@jest/globals';
 
 it('uses a computed matcher', () => {
-  const matcher = 'toBe';
+  const matcher = getMatcherName();
   expect(1 + 1)[matcher](2);
 });

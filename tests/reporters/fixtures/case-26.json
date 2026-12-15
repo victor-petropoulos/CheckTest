@@ -81,7 +81,9 @@
           "expect-not-to-be-null",
           "expect-not-to-throw",
           "supertest-expect-status",
-          "supertest-expect-body"
+          "supertest-expect-body",
+          "chai-to-equal",
+          "should-to-equal"
         ]
       },
       "reason": "framework 'jest' derived from bare-global test declarations and expect() usage with no framework import; bare globals cannot distinguish jest from mocha/chai/jasmine, so assertions are counted only when the matcher matches a supported form | 1 of 2 recognized assertion(s) have unestablished executability: expect(20).toBe(20) — assertion is inside a callback; callback execution cannot be established statically",
@@ -150,7 +152,9 @@
           "expect-not-to-be-null",
           "expect-not-to-throw",
           "supertest-expect-status",
-          "supertest-expect-body"
+          "supertest-expect-body",
+          "chai-to-equal",
+          "should-to-equal"
         ]
       },
       "unestablished_assertions": {
@@ -288,7 +292,9 @@
               "expect-not-to-be-null",
               "expect-not-to-throw",
               "supertest-expect-status",
-              "supertest-expect-body"
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "location": {
@@ -356,7 +362,9 @@
               "expect-not-to-be-null",
               "expect-not-to-throw",
               "supertest-expect-status",
-              "supertest-expect-body"
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "unestablished_assertions": {
@@ -462,7 +470,9 @@
               "expect-not-to-be-null",
               "expect-not-to-throw",
               "supertest-expect-status",
-              "supertest-expect-body"
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "reason": "1 of 1 recognized assertion(s) have unestablished executability: expect(20).toBe(20) — assertion is inside a callback; callback execution cannot be established statically",
@@ -537,7 +547,9 @@
               "expect-not-to-be-null",
               "expect-not-to-throw",
               "supertest-expect-status",
-              "supertest-expect-body"
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "unestablished_assertions": {

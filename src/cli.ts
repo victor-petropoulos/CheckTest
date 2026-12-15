@@ -51,7 +51,7 @@ import { Availability, Provenance } from './core/evidence';
 import { RuleStatus, type RuleMetadata } from './core/rule';
 import { EvaluationStatus } from './core/result';
 import { toJson, REPORT_SCHEMA_VERSION } from './reporters/json';
-import { toSarif } from './reporters/sarif';
+import { toSarifRuns } from './reporters/sarif';
 import { CT_INT_001 } from './rules/ct-int-001';
 import { CT_INT_003 } from './rules/ct-int-003';
 import { CT_INT_004 } from './rules/ct-int-004';
@@ -1509,7 +1509,12 @@ function collectAnalysisWithEvidence(
  */
 function serializeReport(options: Options, analysis: AnalysisOutput, runs: RuleRun[], first: RuleRun): string {
   if (options.format === FORMAT_SARIF) {
-    return toSarif(analysis, first.evaluation, first.rule, first.scopes);
+    // One SARIF run per named rule, in named order (additive): a single-rule
+    // run stays the exact one-run log the goldens pin byte-for-byte.
+    return toSarifRuns(
+      analysis,
+      runs.map((r) => ({ rule: r.rule, evaluation: r.evaluation, evaluations: r.scopes })),
+    );
   }
   if (runs.length > 1) {
     const ruleReports = buildRuleReports(runs, analysis);

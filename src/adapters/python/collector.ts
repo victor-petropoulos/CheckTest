@@ -480,8 +480,27 @@ const AST_SCRIPT = [
   '    if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.UAdd, ast.USub)):',
   '        return is_literal_constant(n.operand)',
   '    return False',
+  'def is_arithmetic_operand(n):',
+  '    """P3-26: check if n is arithmetic-able (non-string literal or simple arithmetic)."""',
+  '    if isinstance(n, ast.Constant) and isinstance(n.value, (int, float, bool, type(None))):',
+  '        return True',
+  '    if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.UAdd, ast.USub)):',
+  '        return is_arithmetic_operand(n.operand)',
+  '    if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)):',
+  '        return is_arithmetic_operand(n.left) and is_arithmetic_operand(n.right)',
+  '    return False',
+  'def is_literal_arithmetic(n):',
+  '    """P3-26: check if n is binary +,-,*,/ of arithmetic operands."""',
+  '    if not isinstance(n, ast.BinOp):',
+  '        return False',
+  '    if not isinstance(n.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)):',
+  '        return False',
+  '    return is_arithmetic_operand(n.left) and is_arithmetic_operand(n.right)',
   'def is_literal_element(n):',
   '    if is_literal_constant(n):',
+  '        return True',
+  '    # P3-26: simple literal arithmetic (+, -, *, / of numerics)',
+  '    if is_literal_arithmetic(n):',
   '        return True',
   '    if isinstance(n, (ast.Tuple, ast.List)):',
   '        return len(n.elts) == 0 or all(is_literal_element(e) for e in n.elts)',
@@ -796,8 +815,70 @@ function isLiteralConstant(node: StNode): boolean {
   return arg !== undefined && isLiteralConstant(arg);
 }
 
+/** P3-26: simple literal arithmetic operators supported for parametrize expansion. */
+const ARITH_OPERATORS = new Set(['+', '-', '*', '/']);
+
+/** P3-26: check if a node is a non-string literal operand for arithmetic (matches Python's is_arithmetic_operand). */
+function isNumericLiteral(node: StNode): boolean {
+  if (
+    node.type === 'integer' ||
+    node.type === 'float' ||
+    node.type === 'true' ||
+    node.type === 'false' ||
+    node.type === 'none'
+  ) {
+    return true;
+  }
+  if (node.type === 'identifier') return BOOL_NONE_IDENTIFIERS.has(node.text);
+  if (node.type !== 'unary_operator') return false;
+  // negative/positive numbers: unary_operator with -/+ and literal child
+  const hasSign = (node.children ?? []).some((c) => c.type === '-' || c.type === '+');
+  if (!hasSign) return false;
+  const arg = (node.children ?? []).find((c) => c.type !== '-' && c.type !== '+' && c.type !== 'comment');
+  return arg !== undefined && isNumericLiteral(arg);
+}
+
+/** P3-26: unwrap parenthesized expressions (recursively) to get the inner expression. */
+function unwrapParens(node: StNode): StNode {
+  let current = node;
+  while (current.type === 'parenthesized_expression') {
+    // tree-sitter-python exposes the inner expression as the single named child;
+    // StNode is minimal so access namedChild defensively with a children fallback.
+    const named = (current as unknown as { namedChild?: (i: number) => StNode | null }).namedChild?.(0);
+    const inner = named ?? (current.children ?? []).slice(1, -1)[0];
+    if (inner === undefined || inner === null) break;
+    current = inner;
+  }
+  return current;
+}
+
+/** P3-26: check if a node is "arithmetic-able" - either a numeric literal or an arithmetic expression. */
+function isArithmeticOperand(node: StNode): boolean {
+  const unwrapped = unwrapParens(node);
+  // Either it's a numeric literal (int, float, None, True, False, unary of those)
+  if (isNumericLiteral(unwrapped)) return true;
+  // Or it's an arithmetic expression we can evaluate
+  if (isLiteralArithmetic(unwrapped)) return true;
+  return false;
+}
+
+/** P3-26: check if a binary operator node represents simple literal arithmetic (+, -, *, / of numerics). */
+function isLiteralArithmetic(node: StNode): boolean {
+  const inner = unwrapParens(node);
+  if (inner.type !== 'binary_operator') return false;
+  const children = inner.children ?? [];
+  const opIdx = children.findIndex((c) => c.type === '+' || c.type === '-' || c.type === '*' || c.type === '/');
+  if (opIdx < 0) return false;
+  // Check both operands are arithmetic-able (numeric literal or arithmetic expression)
+  const left = children[opIdx - 1]!;
+  const right = children[opIdx + 1]!;
+  return isArithmeticOperand(left) && isArithmeticOperand(right);
+}
+
 function isLiteralElement(node: StNode): boolean {
   if (isLiteralConstant(node)) return true;
+  // P3-26: simple literal arithmetic (+, -, *, / of numeric literals)
+  if (isLiteralArithmetic(node)) return true;
   if (node.type === 'tuple' || node.type === 'list') {
     const items = (node.children ?? []).filter(
       (c) => c.type !== '(' && c.type !== ')' && c.type !== '[' && c.type !== ']' && c.type !== ',',

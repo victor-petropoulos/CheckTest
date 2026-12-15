@@ -11,19 +11,20 @@
  *   4. the diagnostics decision — UNSUPPORTED/FAILED analysis states live on the
  *      RUN, never as a synthetic rule result.
  *
- * Structural validation is hand-rolled against the SARIF 2.1.0 schema facts
- * (schema fetched from json.schemastore.org; top required ["version","runs"];
- * result required ["message"]; level enum none|note|warning|error). No external
- * validator dependency: full schema validation is a documented limitation
- * (docs/limitations.md).
+ * Validation: the golden and generated logs are validated with ajv against the
+ * vendored SARIF 2.1.0 schema (tests/reporters/fixtures/sarif-2.1.0.schema.json,
+ * fetched from json.schemastore.org) with zero violations; the older structural
+ * shape assertions are kept alongside as a fast sanity check.
  */
 
+import Ajv from 'ajv';
 import {
   SARIF_LEVEL_BY_RESULT,
   SARIF_SCHEMA_URI,
   SARIF_TOOL_NAME,
   SARIF_VERSION,
   toSarif,
+  toSarifRuns,
 } from '../../src/reporters/sarif';
 import { evaluateRule, evaluateTests } from '../../src/core/evaluation';
 import {
@@ -48,6 +49,7 @@ import { RuleResult } from '../../src/core/result';
 import { COLLECTOR_VERSION } from '../../src/adapters/typescript/support';
 import { collectAnalysis } from '../../src/adapters/typescript/collector';
 import { CT_INT_001 } from '../../src/rules/ct-int-001';
+import { CT_INT_003 } from '../../src/rules/ct-int-003';
 import { registerRule } from '../../src/rules/registry';
 import { runAnalysis } from '../../src/cli';
 import { readFileSync } from 'fs';
@@ -229,9 +231,26 @@ describe('toSarif — locations', () => {
     ]);
   });
 
-  it('omits startColumn when the finding location has no column', () => {
+  it('omits startColumn when the finding location has no column (never a fabricated 0)', () => {
     const r = result(analysis(AnalysisStatus.SUCCESS, { location: { file: 'sample.test.ts', line: 5 } }));
     expect(r.locations[0].physicalLocation.region).toEqual({ startLine: 5 });
+    expect(r.locations[0].physicalLocation.region).not.toHaveProperty('startColumn');
+    expect(JSON.stringify(r.locations[0])).not.toContain('startColumn');
+  });
+
+  it('a real collector result carries NO startColumn today (no producer emits column — documented gap)', () => {
+    const root = join(__dirname, '..', 'fixtures', 'ct-int-001');
+    const file = join(root, 'case-24-vitest-standard', 'sample.test.ts');
+    const output = collectAnalysis(file, TestType.UNIT);
+    const log = JSON.parse(
+      toSarif(output, evaluateRule(CT_INT_001, output), CT_INT_001, evaluateTests(CT_INT_001, output)),
+    ) as Record<string, any>;
+    for (const r of log.runs[0].results) {
+      for (const loc of r.locations ?? []) {
+        expect(loc.physicalLocation.region).not.toHaveProperty('startColumn');
+      }
+    }
+    expect(JSON.stringify(log)).not.toContain('startColumn');
   });
 
   it('emits NO locations key when the finding has none (never fabricated)', () => {
@@ -363,37 +382,42 @@ describe('toSarif — diagnostics are not rule findings', () => {
   });
 });
 
-describe('toSarif — structural validation (hand-rolled SARIF shape)', () => {
-  /** Minimal shape check against the pinned SARIF 2.1.0 required keys. */
-  function assertSarifShape(log: any): void {
-    expect(typeof log.version).toBe('string');
-    expect(Array.isArray(log.runs)).toBe(true);
-    expect(log.runs.length).toBeGreaterThan(0);
-    const run = log.runs[0];
-    expect(typeof run.tool.driver.name).toBe('string');
-    expect(Array.isArray(run.tool.driver.rules)).toBe(true);
-    for (const rule of run.tool.driver.rules) {
-      expect(typeof rule.id).toBe('string');
+describe('toSarif — full JSON-schema validation (ajv + SARIF 2.1.0 schema)', () => {
+  // Vendored official SARIF 2.1.0 schema (fetched from json.schemastore.org,
+  // matching the $schema URI the reporter emits) — real draft-07 validation.
+  const sarifSchema = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'sarif-2.1.0.schema.json'), 'utf8'));
+  const ajv = new Ajv({ allErrors: true, strict: false, logger: false });
+  const validateSarif = ajv.compile(sarifSchema);
+
+  /** Empty array = zero violations; otherwise one readable line per ajv error. */
+  function violations(log: unknown): string[] {
+    if (validateSarif(log)) {
+      return [];
     }
-    expect(Array.isArray(run.results)).toBe(true);
-    for (const res of run.results) {
-      expect(typeof res.message.text).toBe('string');
-      expect(res.message.text.length).toBeGreaterThan(0);
-      if (res.locations !== undefined) {
-        for (const loc of res.locations) {
-          expect(typeof loc.physicalLocation.artifactLocation.uri).toBe('string');
-          expect(Number.isInteger(loc.physicalLocation.region.startLine)).toBe(true);
-        }
-      }
-    }
+    return (validateSarif.errors ?? []).map((e) => `${e.instancePath || '/'}: ${e.message}`);
   }
 
-  it('a PASS log satisfies the required SARIF 2.1.0 keys', () => {
-    assertSarifShape(sarif(analysis(AnalysisStatus.SUCCESS, { location: { file: 'sample.test.ts', line: 2 } })));
+  it.each(['case-24', 'case-25', 'case-26', 'k15-fail'])(
+    'golden %s.sarif.json validates with zero violations',
+    (name) => {
+      const golden = JSON.parse(readFileSync(join(__dirname, 'fixtures', `${name}.sarif.json`), 'utf8'));
+      expect(violations(golden)).toEqual([]);
+    },
+  );
+
+  it('a PASS log validates with zero violations', () => {
+    const log = sarif(analysis(AnalysisStatus.SUCCESS, { location: { file: 'sample.test.ts', line: 2 } }));
+    expect(violations(log)).toEqual([]);
   });
 
-  it('a FAILED log (empty results) still satisfies the required SARIF 2.1.0 keys', () => {
-    assertSarifShape(sarif(analysis(AnalysisStatus.FAILED)));
+  it('a FAILED log (empty results) validates with zero violations', () => {
+    expect(violations(sarif(analysis(AnalysisStatus.FAILED)))).toEqual([]);
+  });
+
+  it('the validator is live: a schema-broken log reports violations (negative control)', () => {
+    const broken = sarif(analysis(AnalysisStatus.SUCCESS));
+    broken.runs[0].results[0].level = 'info'; // not in the SARIF 2.1.0 level enum
+    expect(violations(broken).length).toBeGreaterThan(0);
   });
 });
 
@@ -601,5 +625,92 @@ describe('toSarif — evidenceStrength exposure golden (case-26, real pipeline)'
       EvidenceStrength.EXECUTION_ESTABLISHED,
       EvidenceStrength.SYNTAX_OBSERVED,
     ]);
+  });
+});
+
+describe('toSarifRuns — additive multi-rule runs[] (P3-25)', () => {
+  const case24Root = join(__dirname, '..', 'fixtures', 'ct-int-001');
+  const case24File = join(case24Root, 'case-24-vitest-standard', 'sample.test.ts');
+
+  beforeAll(() => {
+    registerRule(CT_INT_001);
+    registerRule(CT_INT_003);
+  });
+
+  it('single-rule toSarifRuns is byte-identical to toSarif (defaults unchanged)', () => {
+    const output = analysis(AnalysisStatus.SUCCESS);
+    const single = toSarifRuns(output, [
+      { rule: RULE, evaluation: evaluateRule(RULE, output), evaluations: evaluateTests(RULE, output) },
+    ]);
+    const legacy = toSarif(output, evaluateRule(RULE, output), RULE, evaluateTests(RULE, output));
+    expect(single).toBe(legacy);
+  });
+
+  it('two rules emit two runs in named order, each with its own driver rule descriptor and results', () => {
+    const ruleB: RuleMetadata = { ...RULE, id: 'CT-TEST-003', name: 'second-reporter-rule' };
+    const output = analysis(AnalysisStatus.SUCCESS, { value: 1 });
+    const log = JSON.parse(
+      toSarifRuns(output, [
+        { rule: RULE, evaluation: evaluateRule(RULE, output), evaluations: evaluateTests(RULE, output) },
+        { rule: ruleB, evaluation: evaluateRule(ruleB, output), evaluations: evaluateTests(ruleB, output) },
+      ]),
+    ) as Record<string, any>;
+    expect(log.runs).toHaveLength(2);
+    expect(log.runs.map((r: any) => r.tool.driver.rules[0].id)).toEqual([RULE.id, ruleB.id]);
+    expect(log.runs.map((r: any) => r.results[0].ruleId)).toEqual([RULE.id, ruleB.id]);
+    // Same analysis-level diagnostics on every run.
+    expect(log.runs[1].properties.analysisStatus).toBe(AnalysisStatus.SUCCESS);
+  });
+
+  it('a multi-rule log validates against the SARIF 2.1.0 schema with zero violations', () => {
+    const sarifSchema = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'sarif-2.1.0.schema.json'), 'utf8'));
+    const validate = new Ajv({ allErrors: true, strict: false, logger: false }).compile(sarifSchema);
+    const output = analysis(AnalysisStatus.SUCCESS, { value: 1 });
+    const ruleB: RuleMetadata = { ...RULE, id: 'CT-TEST-003', name: 'second-reporter-rule' };
+    const log = JSON.parse(
+      toSarifRuns(output, [
+        { rule: RULE, evaluation: evaluateRule(RULE, output), evaluations: evaluateTests(RULE, output) },
+        { rule: ruleB, evaluation: evaluateRule(ruleB, output), evaluations: evaluateTests(ruleB, output) },
+      ]),
+    );
+    expect(validate(log)).toBe(true);
+    expect(validate.errors).toBeNull();
+  });
+
+  it('CLI --format sarif with two --rule flags emits one run per rule; single --rule stays the case-24 golden', () => {
+    const single = runAnalysis({ test: case24File, type: TestType.UNIT, rules: ['CT-INT-001'], format: 'sarif' })
+      .report.split(case24Root)
+      .join('<fixture-root>');
+    expect(single).toBe(readFileSync(join(__dirname, 'fixtures', 'case-24.sarif.json'), 'utf8'));
+
+    const multi = runAnalysis({
+      test: case24File,
+      type: TestType.UNIT,
+      rules: ['CT-INT-001', 'CT-INT-003'],
+      format: 'sarif',
+    }).report;
+    const log = JSON.parse(multi.split(case24Root).join('<fixture-root>')) as Record<string, any>;
+    expect(log.runs).toHaveLength(2);
+    expect(log.runs.map((r: any) => r.tool.driver.rules[0].id)).toEqual(['CT-INT-001', 'CT-INT-003']);
+    // First run is the exact single-rule run (additive: existing run unchanged).
+    expect(JSON.stringify(log.runs[0], null, 2)).toBe(
+      JSON.stringify((JSON.parse(single) as Record<string, any>).runs[0], null, 2),
+    );
+  });
+
+  it('multi-rule output is deterministic (two runs byte-identical)', () => {
+    const first = runAnalysis({
+      test: case24File,
+      type: TestType.UNIT,
+      rules: ['CT-INT-001', 'CT-INT-003'],
+      format: 'sarif',
+    }).report;
+    const second = runAnalysis({
+      test: case24File,
+      type: TestType.UNIT,
+      rules: ['CT-INT-001', 'CT-INT-003'],
+      format: 'sarif',
+    }).report;
+    expect(second).toBe(first);
   });
 });

@@ -8,8 +8,11 @@ import {
   COLLECTOR_VERSION,
   SUPPORTED_ASSERTION_FORMS,
   SUPPORTED_FRAMEWORKS,
+  UNSUPPORTED_ASSERTION_NAMESPACES,
   classifyForm,
   classifyTestDeclaration,
+  collectTestAliases,
+  collectTestShadows,
   detectFramework,
   detectFrameworkDetail,
   isExpectChain,
@@ -39,7 +42,7 @@ function firstExpression(source: string): ts.Expression {
 }
 
 describe('support — published syntax surface (A9)', () => {
-  it('publishes exactly the 44 supported assertion form IDs', () => {
+  it('publishes exactly the 46 supported assertion form IDs', () => {
     expect([...SUPPORTED_ASSERTION_FORMS].sort()).toEqual(
       [
         'expect-to-be',
@@ -86,6 +89,9 @@ describe('support — published syntax surface (A9)', () => {
         'expect-not-to-be-type-of',
         'supertest-expect-status',
         'supertest-expect-body',
+        // P3-18 (owner ruling #11) — chai + should.js assertion vocabulary.
+        'chai-to-equal',
+        'should-to-equal',
       ].sort(),
     );
   });
@@ -312,6 +318,13 @@ describe('classifyForm', () => {
     ['expect(x).not.toBeNull();', 'expect-not-to-be-null'],
     ['expect(fn).not.toThrow();', 'expect-not-to-throw'],
     ['expect(fn).not.toHaveBeenCalled();', 'expect-not-to-have-been-called'],
+    // P3-18 (owner ruling #11) — chai + should.js assertion vocabulary.
+    ['expect(x).to.equal(y);', 'chai-to-equal'],
+    ['expect(x).to.eql(y);', 'chai-to-equal'],
+    ['expect(x).to.be.equal(y);', 'chai-to-equal'],
+    ['x.should.equal(y);', 'should-to-equal'],
+    ['x.should.eql(y);', 'should-to-equal'],
+    ['x.should.be.equal(y);', 'should-to-equal'],
   ])('classifies %s as %s', (source, expected) => {
     expect(classifyForm(firstExpression(source))).toBe(expected);
   });
@@ -338,8 +351,93 @@ describe('classifyForm', () => {
     'await expect(p).rejects.not.toBe(x);',
     'assert.equal(x, y);',
     'foo(x);',
+    // P3-18 near-misses — unmapped chai/should chains stay null (gap).
+    'expect(x).to.be.true;',
+    'expect(x).to.have.nested.property(y);',
+    'expect(x).foo.equal(y);',
+    'chai.expect(x).to.equal(y);',
+    'should.equal(x, y);',
+    'expect(x).equal(y);',
   ])('returns null for unsupported chain %s', (source) => {
     expect(classifyForm(firstExpression(source))).toBeNull();
+  });
+});
+
+// P3-22 — computed-matcher literal-const resolution (owner ruling 2026-12-14).
+// STRING-LITERAL-ONLY: a direct string literal or an identifier whose nearest
+// in-scope initializer is a string literal resolves to the underlying matcher
+// form; a computed `.not` with a resolvable literal maps to the negated form.
+// Every other computed form stays null (unclassified / INDETERMINATE).
+describe('P3-22 — computed-matcher literal-const resolution', () => {
+  function classifySecond(source: string): string | null {
+    const sf = parse(source);
+    const stmt = sf.statements[1];
+    if (!ts.isExpressionStatement(stmt)) throw new Error('expected expression statement');
+    return classifyForm(stmt.expression);
+  }
+
+  it('resolves string-literal-const computed matcher to underlying matcher form', () => {
+    expect(classifySecond("const m = 'toBe';\nexpect(1)[m](1);")).toBe('expect-to-be');
+  });
+
+  it('resolves direct string-literal element access to underlying matcher form', () => {
+    expect(classifyForm(firstExpression("expect(1)['toBe'](1);"))).toBe('expect-to-be');
+  });
+
+  it('resolves literal-const computed matcher on `.not` to the negated form', () => {
+    expect(classifySecond("const m = 'toBe';\nexpect(1).not[m](1);")).toBe('expect-not-to-be');
+  });
+
+  it('resolves direct string-literal computed `.not` to the negated form', () => {
+    expect(classifyForm(firstExpression("expect(1).not['toBe'](1);"))).toBe('expect-not-to-be');
+  });
+
+  it('returns null for non-literal computed matcher (call initializer)', () => {
+    expect(classifySecond('const m = getMatcher();\nexpect(1)[m](1);')).toBeNull();
+  });
+
+  it('returns null for non-literal computed matcher (property access initializer)', () => {
+    expect(classifySecond("const obj = { m: 'toBe' };\nexpect(1)[obj.m](1);")).toBeNull();
+  });
+});
+
+// P3-18 (owner ruling #11) — chai + should.js assertion vocabulary parity.
+// The two new form IDs are published; classifyForm maps the mapped chai/should
+// chains to them; unmapped (near-miss) chains stay null (unsupported-form
+// gap — never a fabricated count). The assert namespace is frozen.
+describe('P3-18 — chai + should.js assertion vocabulary', () => {
+  it('publishes the new form IDs in SUPPORTED_ASSERTION_FORMS', () => {
+    expect(SUPPORTED_ASSERTION_FORMS).toContain('chai-to-equal');
+    expect(SUPPORTED_ASSERTION_FORMS).toContain('should-to-equal');
+  });
+
+  it('maps chai equal/eql chains through classifyForm to chai-to-equal', () => {
+    expect(classifyForm(firstExpression('expect(x).to.equal(y);'))).toBe('chai-to-equal');
+    expect(classifyForm(firstExpression('expect(x).to.eql(y);'))).toBe('chai-to-equal');
+    expect(classifyForm(firstExpression('expect(x).to.be.equal(y);'))).toBe('chai-to-equal');
+  });
+
+  it('maps should.js .should equal/eql chains through classifyForm to should-to-equal', () => {
+    expect(classifyForm(firstExpression('x.should.equal(y);'))).toBe('should-to-equal');
+    expect(classifyForm(firstExpression('x.should.eql(y);'))).toBe('should-to-equal');
+    expect(classifyForm(firstExpression('x.should.be.equal(y);'))).toBe('should-to-equal');
+  });
+
+  it('keeps unmapped chai/should chains null (near-miss stays unsupported-form gap)', () => {
+    for (const source of [
+      'expect(x).to.be.true;',
+      'expect(x).to.have.nested.property(y);',
+      'expect(x).foo.equal(y);',
+      'expect(x).equal(y);',
+      'chai.expect(x).to.equal(y);',
+      'should.equal(x, y);',
+    ]) {
+      expect(classifyForm(firstExpression(source))).toBeNull();
+    }
+  });
+
+  it('keeps the assert namespace frozen', () => {
+    expect([...UNSUPPORTED_ASSERTION_NAMESPACES]).toEqual(['assert', 'chai', 'should']);
   });
 });
 
@@ -589,5 +687,46 @@ describe('supertest chain forms (SP3)', () => {
   // collector stop-descend (one finding) semantics. Current behavior pinned.
   it('tail-chained request(...).expect(201,"x").then(cb) → supertest-expect-body (inner expect wins in form())', () => {
     expect(form("request(app).get('/').expect(201,'x').then(cb);")).toBe('supertest-expect-body');
+  });
+});
+
+describe('collectTestAliases / collectTestShadows — alias dataflow (P3-23)', () => {
+  it('detects direct, transitive, member-alias and reassignment bindings', () => {
+    const source = ['const t = it;', 'const u = t;', 'const s = it.skip;', 'let r;', 'r = test;'].join('\n');
+    expect(collectTestAliases(parse(source))).toEqual(
+      new Map<string, string>([
+        ['t', 'it'],
+        ['u', 'it'],
+        ['s', 'it'],
+        ['r', 'test'],
+      ]),
+    );
+  });
+
+  it('resolves a member chain through an alias root', () => {
+    const source = 'const t = it;\nconst q = t.skip;\n';
+    expect(collectTestAliases(parse(source))).toEqual(
+      new Map<string, string>([
+        ['t', 'it'],
+        ['q', 'it'],
+      ]),
+    );
+  });
+
+  it('keeps non-root initializers as shadows and never shadows alias names', () => {
+    const source = 'const x = obj.method;\nconst t = it;\nlet r;\nr = it;\n';
+    expect([...collectTestShadows(parse(source))].sort()).toEqual(['x']);
+  });
+
+  it('a shadowed root makes member-alias initializers unresolvable', () => {
+    const source = 'const it = request(app);\nconst s = it.skip;\n';
+    expect(collectTestAliases(parse(source))).toEqual(new Map());
+    expect([...collectTestShadows(parse(source))].sort()).toEqual(['it', 's']);
+  });
+
+  it('a reassignment to a non-root binds no alias', () => {
+    const source = 'let t;\nt = helper;\n';
+    expect(collectTestAliases(parse(source))).toEqual(new Map());
+    expect([...collectTestShadows(parse(source))]).toEqual([]);
   });
 });

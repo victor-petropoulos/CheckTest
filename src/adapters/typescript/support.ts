@@ -483,7 +483,7 @@ function declarationInitializer(statement: ts.Statement, name: string): ts.Expre
  * use-before-declare forward reference is not the recognized shape — const TDZ /
  * var hoist are outside it). Returns null when no live declaration binds the name.
  */
-function findEnclosingInitializer(nameNode: ts.Identifier): ts.Expression | null {
+export function findEnclosingInitializer(nameNode: ts.Identifier): ts.Expression | null {
   const name = nameNode.text;
   const usePos = nameNode.getStart();
   let scope: ts.Node | undefined = nameNode.parent;
@@ -518,9 +518,78 @@ function isSupertestChain(node: ts.CallExpression): { chain: boolean; argCount: 
   return { chain: true, argCount: node.arguments.length };
 }
 
+/**
+ * P3-18 (owner ruling #11) — chai + should.js assertion vocabulary.
+ *
+ * The mapped terminal methods are `equal` / `eql` (`eql` is the alias of
+ * `equal` in chai and should.js); the fixed form-ID naming yields exactly one
+ * form ID per namespace family: `chai-to-equal` / `should-to-equal`.
+ * Other chai/should chains (be.true, have.nested.property, …) stay null
+ * (unsupported-form gap) — never a fabricated count.
+ */
+const CHAI_SHOULD_EQUAL_METHODS: ReadonlySet<string> = new Set(['equal', 'eql']);
+const CHAI_CHAIN_FIRST_SEGMENTS: ReadonlySet<string> = new Set(['to', 'be']);
+
+/** Peel an assertion call chain to its root; segments are root-first (e.g. ['to','equal'] for `expect(x).to.equal(y)`). */
+function peelAssertionChain(node: ts.Node): { root: ts.Node; segments: string[] } {
+  let cur: ts.Node = node;
+  if (ts.isCallExpression(cur)) cur = cur.expression;
+  const collected: string[] = [];
+  while (ts.isPropertyAccessExpression(cur)) {
+    collected.push(cur.name.text);
+    cur = cur.expression;
+  }
+  return { root: cur, segments: collected.reverse() };
+}
+
+/**
+ * Classify a chai/should chain (P3-18). Recognized shapes:
+ *   expect(x).to.equal(y)  -> 'chai-to-equal'
+ *   expect(x).to.eql(y)    -> 'chai-to-equal'
+ *   x.should.equal(y)      -> 'should-to-equal'
+ *   x.should.eql(y)        -> 'should-to-equal'
+ * Rejected (null = unsupported-form gap): `expect(x).to.be.true` (property,
+ * no call), `expect(x).to.have.nested.property(y)`, `expect(x).foo.equal(y)`
+ * (chai first segment not a chai chain word), `chai.expect(...)` (the `chai`
+ * namespace stays in UNSUPPORTED_ASSERTION_NAMESPACES) and `should.equal(...)`.
+ */
+function classifyChaiShouldChain(node: ts.Node): string | null {
+  if (!ts.isCallExpression(node)) return null;
+  const { root, segments } = peelAssertionChain(node);
+  // chai family: the chain is rooted at an `expect(...)` call.
+  if (ts.isCallExpression(root) && isExpectCall(root)) {
+    if (segments.length < 2) return null;
+    if (!CHAI_CHAIN_FIRST_SEGMENTS.has(segments[0])) return null;
+    if (!CHAI_SHOULD_EQUAL_METHODS.has(segments[segments.length - 1])) return null;
+    return 'chai-to-equal';
+  }
+  // should.js family: a `.should` segment in the chain, equal/eql terminal.
+  if (ts.isIdentifier(root) && segments.includes('should')) {
+    if (!CHAI_SHOULD_EQUAL_METHODS.has(segments[segments.length - 1])) return null;
+    return 'should-to-equal';
+  }
+  return null;
+}
+
+/**
+ * P3-22 — resolve a computed matcher name from an element-access argument.
+ * Only STRING-LITERAL initializers resolve (direct string literal, or an
+ * identifier whose nearest in-scope initializer is a string literal). Other
+ * computed forms (property access, calls, template non-literal, unknown
+ * variables) return null and stay the documented §5 gap (unclassified).
+ */
+function resolveComputedMatcherName(arg: ts.Expression): string | null {
+  if (ts.isStringLiteral(arg)) return arg.text;
+  if (ts.isIdentifier(arg)) {
+    const init = findEnclosingInitializer(arg);
+    if (init !== null && ts.isStringLiteral(init)) return init.text;
+  }
+  return null;
+}
+
 export function classifyForm(node: ts.Node): string | null {
   const expression = unwrap(node);
-  if (!ts.isCallExpression(expression) || !ts.isPropertyAccessExpression(expression.expression)) {
+  if (!ts.isCallExpression(expression)) {
     return null;
   }
 
@@ -528,24 +597,36 @@ export function classifyForm(node: ts.Node): string | null {
   const st = isSupertestChain(expression);
   if (st) return st.argCount >= 2 ? 'supertest-expect-body' : 'supertest-expect-status';
 
-  const matcherAccess = expression.expression;
-  const matcher = matcherAccess.name.text;
+  const callee = expression.expression;
+  let matcher: string;
+  let receiver: ts.Expression;
+
+  if (ts.isPropertyAccessExpression(callee)) {
+    matcher = callee.name.text;
+    receiver = callee.expression;
+  } else if (ts.isElementAccessExpression(callee)) {
+    const resolved = resolveComputedMatcherName(callee.argumentExpression);
+    if (resolved === null) {
+      // Unresolvable computed matcher — let chai/should path try, else null.
+      return classifyChaiShouldChain(expression);
+    }
+    matcher = resolved;
+    receiver = callee.expression;
+  } else {
+    return null;
+  }
 
   // matcher-utils: expect.any/objectContaining/arrayContaining/stringContaining
-  if (
-    ts.isIdentifier(matcherAccess.expression) &&
-    matcherAccess.expression.text === 'expect' &&
-    MATCHER_UTILS_HELPERS.has(matcher)
-  ) {
+  if (ts.isIdentifier(receiver) && receiver.text === 'expect' && MATCHER_UTILS_HELPERS.has(matcher)) {
     return 'expect-matcher-utils';
   }
 
   // async: expect(p).rejects.toThrow()
-  const receiver = matcherAccess.expression;
+  const receiverExpr = receiver;
   if (
-    ts.isPropertyAccessExpression(receiver) &&
-    receiver.name.text === 'rejects' &&
-    isExpectCall(receiver.expression)
+    ts.isPropertyAccessExpression(receiverExpr) &&
+    receiverExpr.name.text === 'rejects' &&
+    isExpectCall(receiverExpr.expression)
   ) {
     return matcher === 'toThrow' ? 'expect-rejects-to-throw' : null;
   }
@@ -553,26 +634,33 @@ export function classifyForm(node: ts.Node): string | null {
   // async: expect(p).resolves.<matcher>() — resolves chains carry the full
   // matcher set (unlike rejects, which only supports toThrow in A9).
   if (
-    ts.isPropertyAccessExpression(receiver) &&
-    receiver.name.text === 'resolves' &&
-    isExpectCall(receiver.expression)
+    ts.isPropertyAccessExpression(receiverExpr) &&
+    receiverExpr.name.text === 'resolves' &&
+    isExpectCall(receiverExpr.expression)
   ) {
     return ASSERTION_FORM_BY_MATCHER[matcher] ?? null;
   }
 
   // sync: expect(x).toBe(y)
-  if (isExpectCall(receiver)) {
+  if (isExpectCall(receiverExpr)) {
     return ASSERTION_FORM_BY_MATCHER[matcher] ?? null;
   }
 
   // sync negation: expect(x).not.<matcher>() — a literal `.not` whose receiver
   // is a direct expect(...) call. Computed `.not` (element access) and the async
   // rejects/resolves chains (receiver is not an expect call) stay null.
-  if (ts.isPropertyAccessExpression(receiver) && receiver.name.text === 'not' && isExpectCall(receiver.expression)) {
+  if (
+    ts.isPropertyAccessExpression(receiverExpr) &&
+    receiverExpr.name.text === 'not' &&
+    isExpectCall(receiverExpr.expression)
+  ) {
     return ASSERTION_NEGATED_FORM_BY_MATCHER[matcher] ?? null;
   }
 
-  return null;
+  // P3-18 — chai/should chain forms (expect(x).to.equal(y) -> chai-to-equal,
+  // x.should.equal(y) -> should-to-equal); other chai/should chains stay null
+  // (unsupported-form gap).
+  return classifyChaiShouldChain(expression);
 }
 
 /** True when the chain is rooted at an `expect(...)` call of any shape. */
@@ -685,55 +773,111 @@ export interface TestDeclaration {
 }
 
 /**
- * F — in-file test-declaration aliases, e.g. `const t = it`.
+ * F — resolve an initializer-like expression to a test-declaration root.
  *
- * Detected statically: a VariableDeclaration whose initializer is exactly an
- * Identifier rooted at a declared test name (`it`/`test`). `const` AND `let`
- * are both matched — the initializer is the same static in-file evidence
- * either way (`let t = it` reports exactly like `const t = it`; no initializer
- * at declaration, i.e. `let t; t = test`, matches nothing here). The alias is
- * VERIFIED in-file, not guessed, so classifying a call on it does not widen
- * the supported syntax — the call is still reported as an unsupported form
- * (modifier 'aliased', gap 'aliased') because how the aliased declaration
- * runs cannot be established through the alias at this analysis level.
- *
- * Deliberately NOT resolved: reassignment without a declaration initializer
- * (`let t; t = test`), chained aliases
- * (`const u = t`), aliased members (`const s = it.skip`). Those have no static
- * in-file initializer rooted at a declared name, so they stay undetected and
- * are documented in docs/limitations.md (§12) rather than guessed at.
- *
- * Returns a map alias-name -> root ('it' | 'test'); empty when the file
- * declares none.
+ * An Identifier resolves when it IS a test root (`it`/`test`) or is itself a
+ * verified alias (chained alias, `const u = t` where `const t = it`); a
+ * member access chain resolves through its root Identifier (`const s = it.skip`
+ * resolves to the `it` root; `const q = t.skip` resolves through the alias
+ * `t`). A shadowed root resolves to null (shadow wins over the name match,
+ * mirroring classifyIdentifierCallee).
  */
-export function collectTestAliases(sourceFile: ts.SourceFile): ReadonlyMap<string, string> {
+function resolveAliasRoot(
+  node: ts.Node,
+  aliases: ReadonlyMap<string, string>,
+  shadows: ReadonlySet<string>,
+): string | null {
+  if (ts.isParenthesizedExpression(node)) {
+    return resolveAliasRoot(node.expression, aliases, shadows);
+  }
+  if (ts.isIdentifier(node)) {
+    if (shadows.has(node.text)) return null;
+    if (TEST_DECLARATION_NAMES.includes(node.text)) return node.text;
+    return aliases.get(node.text) ?? null;
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    let root: ts.Node = node;
+    while (ts.isPropertyAccessExpression(root)) {
+      root = root.expression;
+    }
+    if (!ts.isIdentifier(root)) return null;
+    return resolveAliasRoot(root, aliases, shadows);
+  }
+  return null;
+}
+
+/** F — one pass over the file collecting alias bindings and shadow bindings. */
+interface TestBindings {
+  aliases: Map<string, string>;
+  shadows: Set<string>;
+}
+
+function collectTestBindings(sourceFile: ts.SourceFile): TestBindings {
   const aliases = new Map<string, string>();
+  const shadows = new Set<string>();
   const visit = (node: ts.Node): void => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
       const initializer = node.initializer;
-      if (
-        initializer !== undefined &&
-        ts.isIdentifier(initializer) &&
-        TEST_DECLARATION_NAMES.includes(initializer.text)
-      ) {
-        aliases.set(node.name.text, initializer.text);
+      if (initializer !== undefined) {
+        const root = resolveAliasRoot(initializer, aliases, shadows);
+        if (root !== null) {
+          aliases.set(node.name.text, root);
+        } else {
+          shadows.add(node.name.text);
+        }
+      }
+    }
+    // Reassignment with an initializer (`let t; t = it`). The `=` write is
+    // a BinaryExpression with an EqualsToken operator in the TS AST.
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isIdentifier(node.left)
+    ) {
+      const root = resolveAliasRoot(node.right, aliases, shadows);
+      if (root !== null) {
+        aliases.set(node.left.text, root);
       }
     }
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
-  return aliases;
+  return { aliases, shadows };
+}
+
+/**
+ * F — in-file test-declaration aliases, e.g. `const t = it`.
+ *
+ * Detected statically: a VariableDeclaration whose initializer resolves to
+ * a test root, or an AssignmentExpression whose right side resolves to a
+ * test root. Resolution follows the verified in-file evidence in source
+ * order: an Identifier that IS a test root (`it`/`test`), an Identifier
+ * that is itself a verified alias (chained alias, `const u = t` where
+ * `const t = it`), or a member access chain rooted at a test root
+ * (`const s = it.skip`). Reassignment with an initializer
+ * (`let t; t = it`) binds the target the same way. `const` AND `let` are
+ * both matched. The alias is VERIFIED in-file, not guessed, so
+ * classifying a call on it does not widen the supported syntax — the call
+ * is still reported as an unsupported form
+ * (modifier 'aliased', gap 'aliased') because how the aliased declaration
+ * runs cannot be established through the alias at this analysis level.
+ *
+ * Returns a map alias-name -> root ('it' | 'test'); empty when the file
+ * declares none.
+ */
+export function collectTestAliases(sourceFile: ts.SourceFile): ReadonlyMap<string, string> {
+  return collectTestBindings(sourceFile).aliases;
 }
 
 /**
  * F — in-file local bindings that SHADOW a test root name.
  *
  * Detected statically: a VariableDeclaration (`var`/`let`/`const`) whose
- * initializer is present but is NOT an Identifier rooted at a declared test
- * name (`it`/`test`). E.g. `var test = request(app).post('/')` shadows the
- * global `test`; `const it = somethingElse` shadows `it`. A declaration with
- * no initializer (`let t;`) does NOT shadow here (no binding evidence at the
- * declaration site; reassignment is deliberately out of scope).
+ * initializer is present but does NOT resolve to a test root (see
+ * resolveAliasRoot). E.g. `var test = request(app).post('/')` shadows the
+ * global `test`; `const it = somethingElse` shadows `it`; `const s = obj.method`
+ * shadows `s`. A declaration with no initializer (`let t;`) does NOT shadow
+ * here (no binding evidence at the declaration site).
  *
  * These names are the shadow set: when a call's root identifier is in it, the
  * root is treated as a LOCAL variable, not a test declaration root, so
@@ -748,28 +892,16 @@ export function collectTestAliases(sourceFile: ts.SourceFile): ReadonlyMap<strin
  * the honest remainder.
  *
  * Complements collectTestAliases: aliases collect bindings whose initializer
- * IS `it`/`test`; shadows collect bindings whose initializer is NOT. A name in
- * both cannot happen (the same initializer cannot be both). The guard checks
- * shadows first, so a contradictory re-binding is treated as shadowed -> null.
+ * resolves to a test root (directly, through a chained alias, or through a
+ * member access chain rooted at a test root); shadows collect the rest.
+ * A name in both cannot happen (the same initializer cannot be both). The
+ * guard checks shadows first, so a contradictory re-binding is treated as
+ * shadowed -> null.
  *
  * Returns a Set of binding names; empty when the file declares none.
  */
 export function collectTestShadows(sourceFile: ts.SourceFile): ReadonlySet<string> {
-  const shadows = new Set<string>();
-  const visit = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
-      const initializer = node.initializer;
-      if (
-        initializer !== undefined &&
-        !(ts.isIdentifier(initializer) && TEST_DECLARATION_NAMES.includes(initializer.text))
-      ) {
-        shadows.add(node.name.text);
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  return shadows;
+  return collectTestBindings(sourceFile).shadows;
 }
 
 /**
@@ -841,10 +973,11 @@ function classifyIdentifierCallee(
   // over the name match (and over the alias map).
   if (shadows.has(core.text)) return null;
   if (TEST_DECLARATION_NAMES.includes(core.text)) return { root: core.text, modifier: null };
-  // WP3.4 defect 2 — a verified in-file alias (`const t = it`) is a test
-  // declaration detected through the alias and reported with the
-  // unsupported-form gap (modifier 'aliased'); conservative, not widened
-  // support. An unresolved alias (reassignment, chained alias) stays null.
+  // WP3.4 defect 2 — a verified in-file alias (`const t = it`, chained
+  // alias `const u = t`, reassignment `let t; t = it`, member alias
+  // `const s = it.skip`) is a test declaration detected through the alias
+  // and reported with the unsupported-form gap (modifier 'aliased');
+  // conservative, not widened support. An unresolved alias stays null.
   return aliases.has(core.text) ? { root: aliases.get(core.text) as string, modifier: 'aliased' } : null;
 }
 
