@@ -1,12 +1,12 @@
 # Adapter conformance fixture catalog
 
-**Type:** Reference (Diátaxis). **Audience:** WP6 harness implementer and adapter implementers. **Spec:** [docs/adapter-conformance.md](../../docs/adapter-conformance.md). **Wire contract:** [docs/reporting-contract.md](../../docs/reporting-contract.md) at `schemaVersion: 0.5`.
+**Type:** Reference (Diátaxis). **Audience:** conformance-harness implementer and adapter implementers. **Spec:** [docs/adapter-conformance.md](../../docs/adapter-conformance.md). **Wire contract:** [docs/reporting-contract.md](../../docs/reporting-contract.md) at `schemaVersion: 0.5`.
 
-Shared, hand-checkable fixtures for initiative WP5 §5.3–5.4 (Baseline:1806-1844). Each entry has a stable ID, one source example per supported language where semantics permit, and a `<ID>.expected.json` sidecar. Sidecars describe expected normalized evidence, verdicts and diagnostics; they are **expectations**, not reports, and no sidecar claims to be a valid 0.5 report. Any value they carry uses the 0.5 vocabulary and field names (`schemas/checktest-report.schema.json:287-357,361-426`). No fixture introduces a new rule: applicability is limited to the five registered rules CT-INT-001, CT-INT-003, CT-INT-004, CT-COV-001, CT-MUT-001 (`docs/rules/catalog.md:24,179-183`).
+Shared, hand-checkable fixtures for the conformance-harness scope (§5.3–5.4; Baseline:1806-1844). Each entry has a stable ID, one source example per supported language where semantics permit, and a `<ID>.expected.json` sidecar. Sidecars describe expected normalized evidence, verdicts and diagnostics; they are **expectations**, not reports, and no sidecar claims to be a valid 0.5 report. Any value they carry uses the 0.5 vocabulary and field names (`schemas/checktest-report.schema.json:287-357,361-426`). No fixture introduces a new rule: applicability is limited to the five registered rules CT-INT-001, CT-INT-003, CT-INT-004, CT-COV-001, CT-MUT-001 (`docs/rules/catalog.md:24,179-183`).
 
 Evidence shorthand: **AC** = `assertion_count`; **UA** = the `unestablished_assertions` signal on the per-declaration AC record; **UC** = the `unclassified_constructs` signal on that record. Every expected evidence record carries the required 0.5 fields `value`, `availability`, `provenance`, `source`, `collector_version`, `scope`, `coverage` (`schemas/checktest-report.schema.json:290`). Source/version constants: TS `typescript-jest-adapter` / `0.1.0` (`src/adapters/typescript/support.ts:33-37`), Python `python-pytest-adapter` / `0.1.0` (`src/adapters/python/support.ts:23-27`). Verdict vocabulary: `PASS | FAIL | INDETERMINATE | N/A` (`schemas/checktest-report.schema.json:197-200`); an aborted scope has **no** verdict and `evaluationStatus: FAILED` (`schemas/checktest-report.schema.json:163-166`).
 
-Twin policy: TS (jest/vitest) and Python (pytest) twins exist for scenarios whose framework semantics are equivalent. Where the Python collector's exact declaration/helper/parameterization handling was not verified at WP5, the expectation is marked **NOT_VERIFIED** and WP6 must confirm it against the collector before treating it as binding; that is a limitation, not a licence to invent a verdict. External-evidence fixtures are TS-only because TS and Python adapters forward `AdapterOptions` differently (`src/adapters/typescript/adapter.ts:69-70` forwards only `declaredType`; `src/adapters/python/adapter.ts:91-100` forwards coverage/map/per-test options too).
+Twin policy: TS (jest/vitest) and Python (pytest) twins exist for scenarios whose framework semantics are equivalent. Where the Python collector's exact declaration/helper/parameterization handling was not verified when the fixtures were authored, the expectation is marked **NOT_VERIFIED** and must be confirmed against the collector before treating it as binding; that is a limitation, not a licence to invent a verdict. External-evidence fixtures are TS-only because TS and Python adapters forward `AdapterOptions` differently (`src/adapters/typescript/adapter.ts:69-70` forwards only `declaredType`; `src/adapters/python/adapter.ts:91-100` forwards coverage/map/per-test options too).
 
 ---
 
@@ -21,7 +21,7 @@ Twin policy: TS (jest/vitest) and Python (pytest) twins exist for scenarios whos
 - **Expected verdict:** PASS for all three rules on both declarations.
 - **Expected explanation:** one established assertion per test body; no unestablished or unclassified constructs.
 - **Expected diagnostics:** envelope `analysisStatus: SUCCESS`, completeness `COMPLETE`; no reason keys on known records.
-- **Known limitations:** exact Python declaration token is NOT_VERIFIED at WP5; WP6 must pin it from the collector, not guess a label.
+- **Known limitations:** exact Python declaration token is NOT_VERIFIED; it must be pinned from the collector, not guessed as a label.
 
 ### CF-ASSERT-001 — test with a valid assertion
 
@@ -73,7 +73,7 @@ Twin policy: TS (jest/vitest) and Python (pytest) twins exist for scenarios whos
 - **Expected verdict:** CT-INT-001 INDETERMINATE; CT-INT-003 FAIL when the UA signal is decidable; CT-INT-004 PASS when no UC signal exists.
 - **Expected explanation:** conditional execution is not proven by the static test-body shape; CT-INT-003 reports the signal with the collector's reasons verbatim (`docs/rules/catalog.md:133-139`); INDETERMINATE is not a FAIL.
 - **Expected diagnostics:** UA `reasons[]` names the conditional/branch shape; no fabricated location beyond the assertion line if known.
-- **Known limitations:** no dataflow, branch-condition, loop-trip or exception-path analysis (`docs/rules/catalog.md:138`); if WP6 observes no decidable signal, CT-INT-003 must be INDETERMINATE and the fixture must be amended with evidence, not silently re-labelled.
+- **Known limitations:** no dataflow, branch-condition, loop-trip or exception-path analysis (`docs/rules/catalog.md:138`); if no decidable signal is observed, CT-INT-003 must be INDETERMINATE and the fixture must be amended with evidence, not silently re-labelled.
 
 ### CF-HELPER-001 — assertion inside a helper
 
@@ -86,7 +86,7 @@ Twin policy: TS (jest/vitest) and Python (pytest) twins exist for scenarios whos
 - **Expected verdict:** CT-INT-001 INDETERMINATE; CT-INT-004 INDETERMINATE (UC count > 0, never FAIL by construction, `docs/rules/catalog.md:143-153`); CT-INT-003 INDETERMINATE unless a decidable UA signal is produced.
 - **Expected explanation:** cross-file helper resolution is out of scope; absent evidence must be reported, not converted into a PASS or FAIL.
 - **Expected diagnostics:** UC `reasons[]` records the unresolvable helper; completeness not COMPLETE.
-- **Known limitations:** Python helper-name detection is NOT_VERIFIED at WP5; the Python twin's expectation is provisional pending WP6 confirmation.
+- **Known limitations:** Python helper-name detection is NOT_VERIFIED; the Python twin's expectation is provisional pending confirmation.
 
 ### CF-SETUP-001 — assertion in setup/teardown
 
@@ -125,7 +125,7 @@ Twin policy: TS (jest/vitest) and Python (pytest) twins exist for scenarios whos
 - **Expected verdict:** CT-INT-001 INDETERMINATE (both twins); CT-INT-004 INDETERMINATE when a UC signal exists; CT-INT-003 INDETERMINATE when a decidable UA signal is absent.
 - **Expected explanation:** the collector cannot statically establish all generated cases; uncertainty preserved.
 - **Expected diagnostics:** reason names the parameterized construct; no fabricated case count.
-- **Known limitations:** pytest decorator expansion is NOT_VERIFIED at WP5; semantically it is not equivalent to vitest `it.each`, so cross-language evidence equality is NOT expected.
+- **Known limitations:** pytest decorator expansion is NOT_VERIFIED; semantically it is not equivalent to vitest `it.each`, so cross-language evidence equality is NOT expected.
 
 ### CF-UNSUP-001 — unsupported syntax
 
@@ -151,7 +151,7 @@ Twin policy: TS (jest/vitest) and Python (pytest) twins exist for scenarios whos
 - **Expected verdict:** per-language — ts: none (`null`); python CT-INT-004 `INDETERMINATE` with diagnostic reason `unresolved call` (sidecar `expectedFindings.python`, `expectedDiagnosticsByLanguage.python.reasons`), ts unchanged PASS/no reasons (sidecar `expectedFindings.ts`, shared `expectedDiagnostics.reasons []`).
 - **Expected explanation:** ts statically resolvable → PASS; python unresolved body → INDETERMINATE with reason `unresolved call`; `FAILED` is not a rule FAIL (`docs/reporting-contract.md:29,92-97,141`).
 - **Expected diagnostics:** reason names the unresolvable construct; `summary.failed` counts the aborted scope with no per-result counter (`docs/reporting-contract.md:208-219`).
-- **Known limitations:** Python twin's exact failure path is NOT_VERIFIED at WP5; WP6 must confirm the collector's status before asserting equality. Owner ruling 2026-12-09 amended the python sidecar expectation only (b1bd37c); ts branch unchanged.
+- **Known limitations:** Python twin's exact failure path is NOT_VERIFIED; the collector's status must be confirmed before asserting equality. The python sidecar expectation reflects a later amendment; the ts branch is unchanged.
 
 ### CF-NORULE-001 — no rule applies
 
@@ -224,7 +224,7 @@ Sidecars are expectations, not produced reports. Three string placeholders are r
 | `ADAPTER_SOURCE` | `typescript-jest-adapter` for TS, `python-pytest-adapter` for Python | `src/adapters/typescript/support.ts:34`, `src/adapters/python/support.ts:24` |
 | `ADAPTER_FRAMEWORKS` | The adapter's `capabilities.frameworks` array | `src/adapters/typescript/capabilities.ts:18`, `src/adapters/python/capabilities.ts:18` |
 | `ADAPTER_FORMS` | The adapter's `capabilities.assertionForms` array | `src/adapters/typescript/capabilities.ts:21-33`, `src/adapters/python/capabilities.ts:24-34` |
-| `EXTERNAL_COVERAGE_PROVIDER` / `EXTERNAL_MUTATION_PROVIDER` | The actual external provider id emitted by the provider on this run; WP5 does not pin one, since provider hints are declared-but-unconsumed (`src/adapters/adapter.ts:35-38,158-164`) | wire field `source` at `schemas/checktest-report.schema.json:301-304` |
+| `EXTERNAL_COVERAGE_PROVIDER` / `EXTERNAL_MUTATION_PROVIDER` | The actual external provider id emitted by the provider on this run; the fixture contract does not pin one, since provider hints are declared-but-unconsumed (`src/adapters/adapter.ts:35-38,158-164`) | wire field `source` at `schemas/checktest-report.schema.json:301-304` |
 
 The literal `"MUST_BE_ABSENT"` marker in a fixture's `perTest` evidence map is a negative assertion: the harness must assert the key is absent, not compare it to a string. `test_id_present: false` on coverage/mutation findings is the gap-6 non-attribution check (`schemas/checktest-report.schema.json:414-417`).
 

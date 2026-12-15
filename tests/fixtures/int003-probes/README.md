@@ -5,7 +5,7 @@ Source of truth for the 4 probe inputs consumed by `tests/rules/ct-int-003.test.
 
 ## Origin
 
-Copied **verbatim** from `.opencode/scratch/int003-capability-seam/probes/`
+Copied **verbatim** from the original probe-measurement scratch directory
 (`probe-*.test.ts` only). The scratch directory is gitignored (`.gitignore:7`)
 and is a measurement-run artifact; these 4 files are permanent CI inputs, which
 is what `tests/fixtures/` is for (see `tests/fixtures/ct-int-001/`).
@@ -13,9 +13,8 @@ is what `tests/fixtures/` is for (see `tests/fixtures/ct-int-001/`).
 ## Byte-identical rule
 
 Each file here MUST remain byte-identical to its scratch original. Do not edit.
-The SHA-256 of each file is pinned in the plan
-`.opencode/plans/2026-11-18-ci-probe-fix.md` (task 1) and verified by the
-reviewer gate. Regenerating a probe requires re-running the INT-003 probe
+The SHA-256 of each file is pinned in the private plan record and verified by
+the reviewer gate. Regenerating a probe requires re-running the INT-003 probe
 measurement and re-copying verbatim.
 
 ## Files
@@ -25,5 +24,5 @@ measurement and re-copying verbatim.
 - `probe-mixed.test.ts`
 - `probe-custom-helper.test.ts`
 
-The `.opencode/scratch/.../probes/*.json` / `*.err` output artifacts are NOT
+The original measurement run's `*.json` / `*.err` output artifacts are NOT
 copied here — only the `.test.ts` sources are tracked.
