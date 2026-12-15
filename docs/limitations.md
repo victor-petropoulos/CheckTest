@@ -103,7 +103,7 @@ Remaining gap: the detection is a narrow heuristic, intentionally so to avoid fa
 
 The conflicting-evidence fixture (case-13) uses a **regex-based stub provider** (`regexAssertionCount` in `src/adapters/typescript/regex-assertion-count.ts`) that counts `expect` calls inside comments. This is an intentional test-only mechanism to produce a deterministic conflict; it is not a general comment-analysis feature.
 
-The counter is a **test-only fixture input, never an authoritative producer**: no `src/` module imports `regexAssertionCount` itself (the module stays in use via its separate `classifyFormStrength` export), only the fixture tests import the counter, and its `DERIVED` record never reaches a production run. The stub self-reports `PARTIAL` coverage under its own distinct source id (`REGEX_STUB_SOURCE`), so it cannot over-claim. Real comment-aware counting of `expect` occurrences remains unimplemented — **this gap stays open**.
+The counter is a **test-only fixture input, never an authoritative producer**: no `src/` module imports `regexAssertionCount` itself (the module stays in use via its separate `classifyFormStrength` export), only the fixture tests import the counter, and its `DERIVED` record never reaches a production run. The stub self-reports `PARTIAL` coverage under its own distinct source id (`REGEX_STUB_SOURCE`), so it cannot over-claim. Real comment-aware counting is not a missing feature: comments are not executable code, so the collector correctly never counts `expect` occurrences inside them, and no comment-aware counting exists by design.
 
 **Source:** `tests/integration/fixtures.test.ts` (fixture 13 setup).
 
@@ -320,7 +320,7 @@ oracle for corpus analyses, CLI runs and gate artifacts; verify with `npm run bu
 
 ## 16. Gate base semantics
 
-checkchange gate evaluates branch deltas vs `--base`. A clean master has no
+Repo-process contract note: this section documents checkchange gate semantics — a repository process contract, not a CheckTest product limitation. checkchange gate evaluates branch deltas vs `--base`. A clean master has no
 delta, so `gate: NOT_EVALUATED` with `changedFunctions: []` is correct semantics
 and `exit 0` (oracle: `npm run gate` raw JSON excerpt — "gate": "NOT_EVALUATED",
 "changedFunctions": [], exit 0 on master). The WARN-blocks-merge invariant applies
@@ -329,7 +329,7 @@ at merge time, not on master. No delta means no changed functions to gate agains
 Update (checkchange 0.5.0): docs-only diffs now report
 `analysisStatus: "UNSUPPORTED"` with `gateReason: "no-supported-file-extensions"`
 and `completeness: "INCOMPLETE"` alongside `gate: NOT_EVALUATED` — the reason is
-now explicit instead of implicit. Exit code remains 0; semantics unchanged.
+now explicit instead of implicit. Exit code remains 0; semantics unchanged. (This repository currently pins `checkchange@0.5.6` — `package.json` gate script and `.github/workflows/ci.yml`; the historical `0.5.0` update label above is retained.)
 
 **Source:** `npx checkchange check --base <ref>` output semantics; `docs/ci-contract.md`; `.github/workflows/ci.yml` (gate-key handling).
 
@@ -681,7 +681,7 @@ Adapter selection is stable across working directories for every file extension 
 
 - **`decidedBy` is provenance, not stability.** The resolved adapter id is cwd-stable for claimed extensions, but `decidedBy` records which layer decided and may still differ by working directory: with a matching manifest present the layer is `'manifest'`, without one it is `'extension'`. The dispatch tuple `(filePath, flags, filesystem state)` remains deterministic (ADR-034 §Decision item 3).
 - **Manifest matching is file existence, not manifest parsing.** The manifest layer tests manifest-FILE EXISTENCE via `fsState.manifestExists` (`src/adapters/registry.ts`; callers: `doctor` and `runAnalysis` in `src/cli.ts`); it does not parse a `frameworks` array. The extension-affinity filter is the whole refinement — the uniqueness check (`src/adapters/registry.ts`) and the layer order `flag > manifest > extension` are unchanged.
-- **Pre-fix workaround.** On checkouts before this fix, force the intended adapter with `--adapter <id>` (e.g. `check --test path/to/test.py --adapter python-pytest-adapter`) or run from a directory without a conflicting manifest; both yield the adapter the fixed dispatch now selects by itself.
+- **Pre-fix workaround (historical, pre-ADR-034 fix).** On checkouts before the fix, the workaround was to force the intended adapter with `--adapter <id>` (e.g. `check --test path/to/test.py --adapter python-pytest-adapter`) or to run from a directory without a conflicting manifest; both yielded the adapter the fixed dispatch now selects by itself. No workaround is needed today.
 
 **Source:** `src/adapters/registry.ts` (`resolveAdapter` — manifest layer, extension layer, unsupported); `src/adapters/adapter.ts` (`extensions` also gate manifest candidacy); `src/cli.ts` (`runDoctorDispatch`, `runAnalysis`); `docs/adr/ADR-034-layered-adapter-dispatch-recorded-decision.md` §Amendment. Probes from repo root: `check --test tests/adapters/python/fixtures/pytest_sample.py --type UNIT` → exit 0, `python-pytest-adapter`, `decidedBy: extension`; `doctor --test ... --json` → `adapterId: python-pytest-adapter`, `decidedBy: extension`; repo-root `.rs` → exit 2 / `NO_ADAPTER_MATCHED`, pinned by `tests/cli.test.ts`.
 
@@ -749,7 +749,7 @@ The reason is built by `unsupported` in `src/adapters/typescript/collector.ts` f
 
 **Historical census (history — external artifact, not re-measured).** All **86** external-census FAILs carry the identical reason `CT-INT-001: assertion_count=0 <= 0`. Per-repo split (re-aggregated from the 99 retained B-reports — external artifacts — not in repo — no re-clone): express 26, apollo-server 22, testcontainers-node 15, react 14, redux 7, vitest 2 ( §2). The count measures **recognized** forms within the declared form vocabulary (`SUPPORTED_ASSERTION_FORMS`); it is a real measurement, not a fabricated zero. This 86-FAIL figure is cited as history only; it is not merged with the fresh 5-row baseline above.
 
-- **Known false-negative cause 1 — supertest chains read as declaration gaps.** A supertest fluent chain (`request(app).post('/').expect(413, done)`) is not a recognized assertion; the collector can read `var test = request(app).post('/')` as a test declaration and its `.set/.write/.expect/.end` calls as gap evidence. Verified example: `express/test/express.json.js#it@132` — `should 413 when over limit with chunked encoding`, whose body ends `test.expect(413, done)` — is reported FAIL with `assertion_count=0` (`B-reports/express--test_express.json.js.json` — external artifact — not in repo, test_id `...#it@132:0`; corpus source `express/test/express.json.js` — external artifact — not in repo). The misread is documented at .
+- **Known false-negative cause 1 — supertest chains read as declaration gaps — CLOSED for the in-file shape (`isSupertestChain` landed at `src/adapters/typescript/support.ts:506`).** A supertest fluent chain (`request(app).post('/').expect(413, done)`) is not a recognized assertion; the collector can read `var test = request(app).post('/')` as a test declaration and its `.set/.write/.expect/.end` calls as gap evidence. Verified example: `express/test/express.json.js#it@132` — `should 413 when over limit with chunked encoding`, whose body ends `test.expect(413, done)` — is reported FAIL with `assertion_count=0` (`B-reports/express--test_express.json.js.json` — external artifact — not in repo, test_id `...#it@132:0`; corpus source `express/test/express.json.js` — external artifact — not in repo).
 - **Known false-negative cause 2 — callback-executed assertions.** The 40 `coverage-evidence-missing` rows are INDETERMINATE (`assertion is inside a callback; callback execution cannot be established statically`), **correctly NOT FAIL** — a recognized assertion whose execution cannot be established statically is not a proved zero.
 - **Mislabel honesty.** A FAIL here means **"no recognized assertion"**, not "no assertion". Local-variable supertest chains are recognized, so that cause is closed for the in-file shape; the bucket stays a known false-negative bucket pending the deferred external re-measure, not a precision measurement.
 - **Named follow-up: recognition LANDED.** The `supertest-chain assertion recognition` unit landed: `isSupertestChain` (`src/adapters/typescript/support.ts`) now resolves a non-`expect` root identifier to its enclosing `VariableDeclaration` initializer and re-walks that initializer's chain for an HTTP verb (`SUPERTEST_HTTP_METHODS`), so local-variable supertest chains (`const test = request(app).post('/'); test.expect(413)`) are recognized. Residual zero-assertion FAILs are unchanged; the external 86-FAIL census re-measure is deferred to a later named unit.
