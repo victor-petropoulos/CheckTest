@@ -93,5 +93,5 @@ export const CT_MUT_001: RuleMetadata = {
   limitations:
     'Depends entirely on an externally produced Stryker mutation report. A missing, unreadable, malformed, revision-mismatched or zero-valid-mutants report yields INDETERMINATE rather than FAIL ("no report != zero mutants"). Coverage is always COMPLETE on a scored record, UNKNOWN otherwise.',
   docsUrl:
-    'https://github.com/victor-petropoulos/CheckTest/blob/main/docs/limitations.md#19-external-mutation-provider--parse-only-file-level-p23-2026-11-02',
+    'https://github.com/victor-petropoulos/CheckTest/blob/main/docs/limitations.md#19-external-mutation-provider--parse-only-file-level',
 };

@@ -112,7 +112,7 @@ describe('CT-MUT-001 metadata', () => {
 
   it('docsUrl points at a public mutation provider doc', () => {
     expect(CT_MUT_001.docsUrl).toBe(
-      'https://github.com/victor-petropoulos/CheckTest/blob/main/docs/limitations.md#19-external-mutation-provider--parse-only-file-level-p23-2026-11-02',
+      'https://github.com/victor-petropoulos/CheckTest/blob/main/docs/limitations.md#19-external-mutation-provider--parse-only-file-level',
     );
   });
 });
