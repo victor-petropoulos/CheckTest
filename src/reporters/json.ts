@@ -125,6 +125,9 @@ function serializeEvidence(record: EvidenceRecord): Json {
   if (record.unclassified_constructs !== undefined) {
     json.unclassified_constructs = record.unclassified_constructs;
   }
+  if (record.mock_interception_unverified !== undefined) {
+    json.mock_interception_unverified = record.mock_interception_unverified;
+  }
   setIfPresent(json, 'property_based', record.property_based);
   // D10 (task 5): evidence record strength — present-when-present, never null.
   setIfPresent(json, 'evidenceStrength', record.evidenceStrength);
@@ -209,7 +212,12 @@ function serializeFindings(
  * a sibling, so a per-test FAIL can never be masked by a file-level PASS and a
  * file-level FAIL can never be attributed to a test that did not earn it.
  */
-function serializeTestResult(scope: TestScopeResult, evaluation: TestEvaluation): Json {
+function serializeTestResult(scope: TestScopeResult, evaluations: readonly TestEvaluation[]): Json {
+  // Multi-rule runs supply one evaluation per (test, rule); the schema's
+  // testResult.ruleResults is "This scope's findings" — ALL rules' verdicts
+  // for this declaration, in rule order. A single-rule run supplies exactly
+  // one evaluation, so its bytes are unchanged.
+  const deprecatedSince = evaluations.find((e) => e.deprecatedSince !== undefined)?.deprecatedSince;
   return {
     test: {
       id: scope.test.id,
@@ -222,21 +230,24 @@ function serializeTestResult(scope: TestScopeResult, evaluation: TestEvaluation)
       ...(scope.test.framework !== undefined ? { framework: scope.test.framework } : {}),
     },
     analysisStatus: scope.analysis.status,
-    evaluationStatus: evaluation.status,
+    // Same rule as the top-level envelope: EVALUATED wins if ANY rule's scope
+    // produced a verdict.
+    evaluationStatus: evaluations.some((e) => e.status === EvaluationStatus.EVALUATED)
+      ? EvaluationStatus.EVALUATED
+      : EvaluationStatus.FAILED,
     completeness: scope.analysis.completeness,
     evidence: Object.fromEntries(
       Object.entries(scope.evidence).map(([type, record]) => [type, serializeEvidence(record)]),
     ),
-    ruleResults: serializeFindings(
-      evaluation.finding,
-      evaluation.test?.id ?? null,
-      scope.evidence,
-      scope.analysis.completeness,
+    ruleResults: evaluations.flatMap((evaluation) =>
+      serializeFindings(evaluation.finding, evaluation.test?.id ?? null, scope.evidence, scope.analysis.completeness),
     ),
     // D7 (reviewer C1): the scope envelope carries the rule's deprecation
     // version, so the JSON report states it too. Present ONLY when the rule
-    // declares one — the key is omitted, never an empty string.
-    ...(evaluation.deprecatedSince !== undefined ? { deprecatedSince: evaluation.deprecatedSince } : {}),
+    // declares one — the key is omitted, never an empty string. In a
+    // multi-rule group the first rule in order that declares one wins —
+    // scope-level deprecation identity.
+    ...(deprecatedSince !== undefined ? { deprecatedSince } : {}),
   };
 }
 
@@ -358,12 +369,16 @@ export function toJson(
     analysis.evidence.coverage?.source_revision,
   );
 
-  const testResults = tests.flatMap((scope, index) => {
-    const perTest = index < evaluations.length ? evaluations[index] : undefined;
-    // Only a scope the engine actually evaluated per TEST is reported. The
-    // subject-level fallback is never copied onto a declaration — that would be
-    // the file-level verdict leak (plan D1) restated one level down.
-    return perTest !== undefined && perTest.test !== null ? [serializeTestResult(scope, perTest)] : [];
+  // Pair each declaration with EVERY per-test evaluation that names it, by
+  // test id — never positionally. A multi-rule run concatenates per-rule scope
+  // lists (cli.ts serializeReport `allScopes`) and file-level-only rules
+  // synthesize a subject scope (test: null), so index pairing shifted the
+  // testResults base and dropped/mislabeled declarations (F1/F2). Subject
+  // scopes match no declaration id and are excluded here by construction: the
+  // subject-level fallback is never copied onto a declaration (plan D1).
+  const testResults = tests.flatMap((scope) => {
+    const perTest = evaluations.filter((e) => e.test !== null && e.test.id === scope.test.id);
+    return perTest.length > 0 ? [serializeTestResult(scope, perTest)] : [];
   });
 
   const report: Json = {
@@ -394,8 +409,11 @@ export function toJson(
     // Flattened, in scope order: one authoritative list. There is deliberately
     // NO separate file-level aggregate verdict beside it — an aggregate PASS
     // next to a per-test FAIL is the same leak (plan task 7, open question).
-    ruleResults: scopes.flatMap((scope, index) => {
-      const testScope = analysis.tests !== undefined ? analysis.tests[index] : undefined;
+    ruleResults: scopes.flatMap((scope) => {
+      const testScope =
+        scope.test === null || analysis.tests === undefined
+          ? undefined
+          : analysis.tests.find((t) => t.test.id === scope.test?.id);
       const evidence =
         scope.test === null ? analysis.evidence : testScope !== undefined ? testScope.evidence : analysis.evidence;
       const completenessValue =

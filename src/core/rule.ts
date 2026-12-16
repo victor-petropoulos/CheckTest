@@ -250,6 +250,15 @@ export interface RuleMetadata {
    */
   execution_proof?: boolean;
   /**
+   * ADR-050 — mock-interception-unverified kill-switch (default ON).
+   *
+   * The rule ships conditional (default ON) for one cycle; a per-rule
+   * config override `mock_dependency_flag: false` sets this to false, and
+   * CT-INT-005 then emits PASS for all scopes (ignores the mock_interception_unverified
+   * signal). Absent (undefined) means ON — the default.
+   */
+  mock_dependency_flag?: boolean;
+  /**
    * Declares this rule as file-level-only: its verdict is carried on the
    * subject evaluation, not on per-test scopes. The engine skips per-test
    * scope emission (evaluation.ts) and the reporter surfaces the subject

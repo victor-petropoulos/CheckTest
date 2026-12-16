@@ -29,6 +29,12 @@ export const COLLECTOR_VERSION = '0.1.0';
 /** The single evidence type this adapter emits. */
 export const EVIDENCE_ASSERTION_COUNT = 'assertion_count';
 /**
+ * ADR-050 — CT-INT-005 mock_interception_unverified evidence signal.
+ * Emitted per-declaration when mock/monkeypatch bindings are collected
+ * and assertions reference those bindings. Present-only when count > 0.
+ */
+export const EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED = 'mock_interception_unverified';
+/**
  * Plan D (task 4) — per-declaration unestablished-assertion signal record,
  * mirroring the TypeScript adapter's `unestablished_assertion` evidence kind
  * (src/adapters/typescript/support.ts:43). Emitted alongside `assertion_count`

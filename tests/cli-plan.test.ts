@@ -94,13 +94,14 @@ describe('CLI plan: JSON shape (ts fixture, success, exit 0)', () => {
       'CT-INT-001',
       'CT-INT-003',
       'CT-INT-004',
+      'CT-INT-005',
       'CT-COV-001',
       'CT-MUT-001',
       'CT-FRESH-001',
     ]);
     const byId = Object.fromEntries(rules.map((r: any) => [r.id, r]));
     // integrity rules: source-satisfiable, no external flags, applies_to all-five
-    for (const id of ['CT-INT-001', 'CT-INT-003', 'CT-INT-004']) {
+    for (const id of ['CT-INT-001', 'CT-INT-003', 'CT-INT-004', 'CT-INT-005']) {
       expect(byId[id].readiness).toBe('source-satisfiable');
       expect(byId[id].requiredFlags).toEqual([]);
       expect(byId[id].applies_to).toEqual(['UNIT', 'COMPONENT', 'INTEGRATION', 'CONTRACT', 'E2E']);
@@ -108,6 +109,7 @@ describe('CLI plan: JSON shape (ts fixture, success, exit 0)', () => {
     expect(byId['CT-INT-001'].required_evidence).toEqual(['assertion_count']);
     expect(byId['CT-INT-003'].required_evidence).toEqual(['assertion_count', 'unestablished_assertion']);
     expect(byId['CT-INT-004'].required_evidence).toEqual(['assertion_count']);
+    expect(byId['CT-INT-005'].required_evidence).toEqual(['assertion_count', 'mock_interception_unverified']);
     // coverage rule: one missing flag
     expect(byId['CT-COV-001'].readiness).toBe('missing-external-evidence');
     expect(byId['CT-COV-001'].required_evidence).toEqual(['line_coverage']);
@@ -125,7 +127,7 @@ describe('CLI plan: JSON shape (ts fixture, success, exit 0)', () => {
 
   it('satisfiableRuleIds lists only the source-satisfiable rules', () => {
     expect(main(['plan', '--test', TS_FIXTURE, '--json'])).toBe(0);
-    expect(plan().satisfiableRuleIds).toEqual(['CT-INT-001', 'CT-INT-003', 'CT-INT-004']);
+    expect(plan().satisfiableRuleIds).toEqual(['CT-INT-001', 'CT-INT-003', 'CT-INT-004', 'CT-INT-005']);
   });
 
   it('suggestedCommand: binary form, repeated --rule per satisfiable id, no external flags, no npx, carries the passed --test path', () => {
@@ -237,7 +239,7 @@ describe('CLI plan: --json and --type', () => {
     expect(byId['CT-COV-001'].requiredFlags).toEqual(['--coverage-report']);
     expect(byId['CT-MUT-001'].requiredFlags).toEqual(['--mutation-report']);
     expect(byId['CT-FRESH-001'].requiredFlags).toEqual(['--coverage-report', '--mutation-report']);
-    expect(json.satisfiableRuleIds).toEqual(['CT-INT-001', 'CT-INT-003', 'CT-INT-004']);
+    expect(json.satisfiableRuleIds).toEqual(['CT-INT-001', 'CT-INT-003', 'CT-INT-004', 'CT-INT-005']);
   });
 });
 

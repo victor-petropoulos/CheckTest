@@ -373,6 +373,7 @@ Docs URL: https://github.com/victor-petropoulos/CheckTest/blob/main/docs/support
 - `CT-INT-001` — **Active**
 - `CT-INT-003` — **Active**
 - `CT-INT-004` — **Active**
+- `CT-INT-005` — **Active**
 - `CT-COV-001` — **Active**
 - `CT-MUT-001` — **Active**
 - `CT-FRESH-001` — **Active** (never FAILs; file-level-only evidence — [rule catalog](./docs/rules/catalog.md))
@@ -381,7 +382,7 @@ Docs URL: https://github.com/victor-petropoulos/CheckTest/blob/main/docs/support
 - **Draft** — excluded by default; opt in via `--rule <id>`.
 - **Deprecated** — still evaluated and reported until removal; reports carry `deprecatedSince`.
 
-No Draft or Deprecated rules are registered today; all six registered rules are Active. `src/rules/ct-demo-001.ts` is an unregistered N/A-path stub used only in tests; it is not a shipped rule (see [rule catalog](./docs/rules/catalog.md)).
+No Draft or Deprecated rules are registered today; all seven registered rules are Active. `src/rules/ct-demo-001.ts` is an unregistered N/A-path stub used only in tests; it is not a shipped rule (see [rule catalog](./docs/rules/catalog.md)).
 
 ### Rule applicability — declared type, category-derived
 
@@ -395,12 +396,12 @@ No Draft or Deprecated rules are registered today; all six registered rules are 
 
 Integrity and coverage rules declare all five concrete types; CT-MUT-001 declares `UNIT` + `COMPONENT` only (`src/rules/ct-mut-001.ts:37`), so CT-MUT-001 evaluates N/A on INTEGRATION/CONTRACT/E2E runs. CT-DEMO-001 stays the unregistered UNIT-only N/A witness, never a shipped rule.
 
-### Running all six rules on one file
+### Running all seven rules on one file
 
-`--rule` is repeatable: `checktest --test path/to/file.test.ts --rule CT-INT-001 --rule CT-COV-001` evaluates both named rules in one run, deduplicated, in first-occurrence order. There is also an `--all-rules` flag that evaluates every ACTIVE registered rule (DRAFT rules stay excluded unless also named via `--rule`). There is no `--ruleset`. To run the full six-rule battery against one test file, repeat `--rule` once per id, or loop over the ids:
+`--rule` is repeatable: `checktest --test path/to/file.test.ts --rule CT-INT-001 --rule CT-COV-001` evaluates both named rules in one run, deduplicated, in first-occurrence order. There is also an `--all-rules` flag that evaluates every ACTIVE registered rule (DRAFT rules stay excluded unless also named via `--rule`). There is no `--ruleset`. To run the full seven-rule battery against one test file, repeat `--rule` once per id, or loop over the ids:
 
 ```sh
-for rule in CT-INT-001 CT-INT-003 CT-INT-004 CT-COV-001 CT-MUT-001 CT-FRESH-001; do
+for rule in CT-INT-001 CT-INT-003 CT-INT-004 CT-INT-005 CT-COV-001 CT-MUT-001 CT-FRESH-001; do
   echo "== $rule =="
   checktest --test path/to/file.test.ts --rule "$rule" \
     --coverage-report coverage.json \

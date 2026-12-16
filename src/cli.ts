@@ -55,6 +55,7 @@ import { toSarifRuns } from './reporters/sarif';
 import { CT_INT_001 } from './rules/ct-int-001';
 import { CT_INT_003 } from './rules/ct-int-003';
 import { CT_INT_004 } from './rules/ct-int-004';
+import { CT_INT_005 } from './rules/ct-int-005';
 import { CT_COV_001 } from './rules/ct-cov-001';
 import { CT_MUT_001 } from './rules/ct-mut-001';
 import { CT_FRESH_001 } from './rules/ct-fresh-001';
@@ -354,7 +355,7 @@ function parseArgs(argv: readonly string[]): Options {
         options.configPath = value;
         options.config = loadConfig(
           value,
-          [CT_INT_001.id, CT_INT_003.id, CT_INT_004.id, CT_COV_001.id, CT_MUT_001.id, CT_FRESH_001.id],
+          [CT_INT_001.id, CT_INT_003.id, CT_INT_004.id, CT_INT_005.id, CT_COV_001.id, CT_MUT_001.id, CT_FRESH_001.id],
           localDecisionRuleIds(),
           thresholdsInertRuleIds(),
         );
@@ -527,7 +528,7 @@ function runDoctorEnv(configPath: string | undefined, json: boolean): number {
   if (configPath !== undefined) {
     loaded = loadConfig(
       configPath,
-      [CT_INT_001.id, CT_INT_003.id, CT_INT_004.id, CT_COV_001.id, CT_MUT_001.id, CT_FRESH_001.id],
+      [CT_INT_001.id, CT_INT_003.id, CT_INT_004.id, CT_INT_005.id, CT_COV_001.id, CT_MUT_001.id, CT_FRESH_001.id],
       localDecisionRuleIds(),
       thresholdsInertRuleIds(),
     );
@@ -1006,6 +1007,7 @@ export function main(argv: readonly string[]): number {
   registerRule(CT_INT_001);
   registerRule(CT_INT_003);
   registerRule(CT_INT_004);
+  registerRule(CT_INT_005);
   registerRule(CT_COV_001);
   registerRule(CT_MUT_001);
   registerRule(CT_FRESH_001);
@@ -1210,7 +1212,22 @@ export function buildRuleReports(
   analysis: AnalysisOutput,
 ): { rule: string; ruleResults: unknown; summary: unknown }[] {
   return runs.map((r) => {
-    const single = JSON.parse(toJson(analysis, r.evaluation, r.scopes, undefined, [r.rule.id])) as {
+    // File-level-only rules (CT-MUT-001/CT-FRESH-001) carry their verdict on the
+    // subject evaluation and produce no per-test scopes. Serialize that subject
+    // scope so the per-rule sub-report total matches its top-level contribution.
+    const scopes =
+      r.scopes.length > 0
+        ? r.scopes
+        : r.rule.file_level_only === true
+          ? [{ test: null, status: r.evaluation.status, finding: r.evaluation.finding }]
+          : r.scopes;
+    // Avoid evaluationScopes() CT-MUT-001 special-case double-injection when we
+    // already supplied the synthesized subject scope above.
+    const evaluation =
+      r.rule.file_level_only === true && r.scopes.length === 0
+        ? { status: r.evaluation.status, finding: null }
+        : r.evaluation;
+    const single = JSON.parse(toJson(analysis, evaluation, scopes, undefined, [r.rule.id])) as {
       ruleResults: unknown;
       summary: unknown;
     };
@@ -1518,7 +1535,29 @@ function serializeReport(options: Options, analysis: AnalysisOutput, runs: RuleR
   }
   if (runs.length > 1) {
     const ruleReports = buildRuleReports(runs, analysis);
-    return toJson(analysis, first.evaluation, first.scopes, ruleReports as never);
+    // Aggregate top-level ruleResults/summary across ALL rules (not just the
+    // first). Per-test scopes come from each rule's evaluateTests(); file-level-
+    // only rules (e.g. CT-MUT-001/CT-FRESH-001) carry their verdict on the
+    // subject evaluation with no per-test scopes.
+    const allScopes = runs.flatMap((r) => {
+      if (r.scopes.length > 0) return r.scopes;
+      if (r.rule.file_level_only === true) {
+        return [{ test: null, status: r.evaluation.status, finding: r.evaluation.finding }];
+      }
+      return r.scopes;
+    });
+    const anyEvaluated =
+      allScopes.some((scope) => scope.status === EvaluationStatus.EVALUATED) ||
+      runs.some((r) => r.evaluation.status === EvaluationStatus.EVALUATED);
+    // No single evaluated rule exists in a multi-rule run, so the top-level
+    // `deprecatedSince` ("the evaluated rule" per the schema) is deliberately
+    // omitted — a per-rule deprecation cannot be stated for the whole report.
+    // Per-rule identity lives in `rules[]` (each sub-report pins its own rule).
+    const mergedEvaluation = {
+      status: anyEvaluated ? EvaluationStatus.EVALUATED : EvaluationStatus.FAILED,
+      finding: null,
+    };
+    return toJson(analysis, mergedEvaluation, allScopes, ruleReports as never);
   }
   return toJson(analysis, first.evaluation, first.scopes, undefined, [first.rule.id]);
 }

@@ -3,7 +3,7 @@
  *
  * Implements docs/adapter-conformance.md §D steps 1-5 and 7: load a sidecar,
  * resolve the adapter through the registry, collect normalized evidence,
- * evaluate the five registered rules through the shared engine, compare against
+ * evaluate the registered rules through the shared engine, compare against
  * the sidecar, and emit one six-field diagnostic per mismatch (§D step 7).
  * Step 6 (wire-contract validation) belongs to the reporter suites. Nothing here
  * re-implements collector or engine semantics.
@@ -29,6 +29,7 @@ import type { RuleMetadata } from '../../src/core/rule';
 import { CT_INT_001 } from '../../src/rules/ct-int-001';
 import { CT_INT_003 } from '../../src/rules/ct-int-003';
 import { CT_INT_004 } from '../../src/rules/ct-int-004';
+import { CT_INT_005 } from '../../src/rules/ct-int-005';
 import { CT_COV_001 } from '../../src/rules/ct-cov-001';
 import { CT_MUT_001 } from '../../src/rules/ct-mut-001';
 
@@ -133,11 +134,17 @@ interface Ctx {
   mismatches: Diagnostic[];
 }
 
-/** The five registered rules imported directly from their rule modules — no registry side effects. */
+/**
+ * The six registered rules imported directly from their rule modules — no registry side effects.
+ * CT-INT-005 is intentionally exempt from conformance evaluation: sidecarRuleIds derive from
+ * expectedApplicability/expectedFindings (no CT-INT-005 rows), so evaluateRules never invokes it;
+ * ALLOWED_RULE_IDS intentionally remains the five conformance-evaluated rules.
+ */
 const REGISTERED_RULES: Record<string, RuleMetadata> = {
   'CT-INT-001': CT_INT_001,
   'CT-INT-003': CT_INT_003,
   'CT-INT-004': CT_INT_004,
+  'CT-INT-005': CT_INT_005,
   'CT-COV-001': CT_COV_001,
   'CT-MUT-001': CT_MUT_001,
 };

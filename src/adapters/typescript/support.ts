@@ -42,6 +42,9 @@ export const EVIDENCE_ASSERTION_COUNT = 'assertion_count';
 /** ADR-035 amendment 2026-11-18: gap-vocabulary sibling signal type (presence-and-count). */
 export const EVIDENCE_UNESTABLISHED_ASSERTION = 'unestablished_assertion';
 
+/** ADR-050 / ADR-035 amendment 2026-12-15: mock-interception gap-vocabulary signal (present-only). */
+export const EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED = 'mock_interception_unverified';
+
 /** Matcher name -> form ID. `rejects.toThrow` is handled separately (async form). */
 export const ASSERTION_FORM_BY_MATCHER: Readonly<Record<string, string>> = {
   toBe: 'expect-to-be',

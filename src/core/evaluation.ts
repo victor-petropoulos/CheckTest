@@ -315,6 +315,197 @@ export function evaluateTests(
 }
 
 /**
+ * Step 4 absent signal-policy metric (ADR-050). Returns `null` for a CLEAN
+ * scope with a local_decision hook (caller continues to step 7, which invokes
+ * the hook); otherwise the finding that settles the evaluation.
+ */
+function absentSignalRequired(rule: RuleMetadata, scope: ScopeView, type: string): RuleFinding | null {
+  const assertionCount = scope.evidence['assertion_count'];
+  const hasUnclassifiedOrUnestablished =
+    assertionCount?.unclassified_constructs !== undefined || assertionCount?.unestablished_assertions !== undefined;
+  const hasUnknownAvailability = assertionCount !== undefined && assertionCount.availability !== Availability.KNOWN;
+  if (hasUnclassifiedOrUnestablished || hasUnknownAvailability) {
+    // Unknown scope: route to unknown_evidence_policy using the EXISTING
+    // assertion_count record (no synthetic records — use the record if present).
+    // The message names the record actually supplied (assertion_count), not the
+    // absent metric `type` the record does not carry (F3).
+    const detail = hasUnknownAvailability
+      ? `availability is UNKNOWN for 'assertion_count'`
+      : `'assertion_count' reports unclassified or unestablished constructs`;
+    return finding(
+      rule,
+      rule.unknown_evidence_policy,
+      `${rule.id}: unknown scope detected — ${detail} (required '${type}' is absent from the analysis envelope)`,
+      assertionCount,
+    );
+  }
+  if (typeof localDecisionHookFor(rule) !== 'function') {
+    // CLEAN SCOPE + no hook → INDETERMINATE (HEAD behavior)
+    return finding(
+      rule,
+      RuleResult.INDETERMINATE,
+      `${rule.id}: required evidence '${type}' is absent from the analysis envelope`,
+    );
+  }
+  return null;
+}
+
+/** Step 4 present-record completeness check for a required-evidence record. */
+function presentMetricCompleteness(rule: RuleMetadata, type: string, record: EvidenceRecord): RuleFinding | null {
+  if (type !== rule.evaluation.metric) {
+    return null;
+  }
+  const policy = rule.evidence_completeness?.[type] ?? 'rank';
+  if (policy === 'signal') {
+    const count = typeof record.value === 'number' ? record.value : record.unestablished_assertions?.count;
+    if (record.availability !== Availability.KNOWN) {
+      return finding(
+        rule,
+        rule.unknown_evidence_policy,
+        `${rule.id}: availability is ${record.availability} for '${type}'${suffix(record.reason)}`,
+        record,
+      );
+    }
+    if (!Number.isInteger(count) || (count as number) < 0) {
+      return finding(
+        rule,
+        RuleResult.INDETERMINATE,
+        `${rule.id}: signal count for '${type}' is not a finite integer >= 0${suffix(record.reason)}`,
+        record,
+      );
+    }
+    return null;
+  }
+  if (COVERAGE_RANK[record.coverage.status] < COVERAGE_RANK[rule.minimum_evidence_completeness]) {
+    return finding(
+      rule,
+      RuleResult.INDETERMINATE,
+      `${rule.id}: coverage.status ${record.coverage.status} for '${type}' is below required ${rule.minimum_evidence_completeness}${suffix(record.reason)}`,
+      record,
+    );
+  }
+  return null;
+}
+
+/**
+ * Step 5 — availability for the metric type. NOT_APPLICABLE is folded in with
+ * UNKNOWN: either way the collector declined to produce a decidable value, so
+ * no numeric verdict follows. Signal-policy metric types already had availability
+ * verified in step 4.
+ */
+function metricAvailabilityFinding(rule: RuleMetadata, scope: ScopeView): RuleFinding | null {
+  for (const type of rule.required_evidence) {
+    if (type !== rule.evaluation.metric) {
+      continue;
+    }
+    const policy = rule.evidence_completeness?.[type] ?? 'rank';
+    if (policy === 'signal') {
+      continue;
+    }
+    const record = lookup(scope, type) as EvidenceRecord;
+    if (record.availability !== Availability.KNOWN) {
+      return finding(
+        rule,
+        rule.unknown_evidence_policy,
+        `${rule.id}: availability is ${record.availability} for '${type}'${suffix(record.reason)}`,
+        record,
+      );
+    }
+  }
+  return null;
+}
+
+/**
+ * Step 6 — conflicting evidence. A conflict is not incompleteness (SPEC:366):
+ * both values are preserved on the record and the rule's policy decides.
+ * Conflict checks run for ALL present required_evidence records, metric or
+ * not (the optional chaining keeps a clean-absent metric record from crashing).
+ */
+function conflictFinding(rule: RuleMetadata, scope: ScopeView): RuleFinding | null {
+  for (const type of rule.required_evidence) {
+    const record = lookup(scope, type);
+    if (record?.conflicts !== undefined && record.conflicts.length > 0) {
+      return finding(
+        rule,
+        rule.conflicting_evidence_policy,
+        `${rule.id}: conflicting evidence for '${type}' (${record.conflicts.length} recorded value(s))`,
+        record,
+      );
+    }
+  }
+  return null;
+}
+
+/**
+ * Step 7 — numeric threshold or local decision hook.
+ * ADR-050: absent signal-policy metric + hook → invoke hook with assertion_count record;
+ * absent signal-policy metric + no hook → INDETERMINATE.
+ */
+function thresholdOrHookFinding(rule: RuleMetadata, scope: ScopeView): RuleFinding | null {
+  const metric = rule.evaluation.metric;
+  const record = lookup(scope, metric);
+  if (record === undefined) {
+    const policy = rule.evidence_completeness?.[metric] ?? 'rank';
+    if (policy === 'signal') {
+      const hook = localDecisionHookFor(rule);
+      const assertionCount = scope.evidence['assertion_count'];
+      if (typeof hook === 'function' && assertionCount !== undefined) {
+        return localDecision(rule, hook, assertionCount, scope);
+      }
+    }
+    return finding(
+      rule,
+      RuleResult.INDETERMINATE,
+      `${rule.id}: metric '${metric}' is absent from the analysis envelope`,
+    );
+  }
+
+  // Unit B1 seam — a rule may replace ONLY the numeric step 7. Steps 0-6 above
+  // have already run, so its local verdict cannot bypass a centralized guard.
+  const hook = localDecisionHookFor(rule);
+  if (typeof hook === 'function') {
+    return localDecision(rule, hook, record, scope);
+  }
+
+  const value = record.value;
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return finding(
+      rule,
+      RuleResult.INDETERMINATE,
+      `${rule.id}: '${metric}' value is ${describeValue(value)}, not a number — threshold not applied${suffix(record.reason)}`,
+      record,
+    );
+  }
+  // PASS survives an incomplete scan: the established count is a floor on the real
+  // count, so reaching pass_at_least on PARTIAL is the one verdict PARTIAL may buy
+  // (asymmetric coverage, decision D).
+  if (value >= rule.evaluation.pass_at_least) {
+    return finding(rule, RuleResult.PASS, `${rule.id}: ${metric}=${value} >= ${rule.evaluation.pass_at_least}`, record);
+  }
+  if (value <= rule.evaluation.fail_at_most) {
+    // Asymmetric coverage (plan task 4 / decision D). The count is the number the
+    // collector ESTABLISHED; an incomplete scan leaves the rest of the declared
+    // scope unexamined, so this number is a floor, not a measurement. Reporting
+    // FAIL from it would fabricate a verdict the scan never proved (SPEC:425).
+    if (record.coverage.status !== CollectionStatus.COMPLETE) {
+      return finding(
+        rule,
+        RuleResult.INDETERMINATE,
+        `${rule.id}: ${metric}=${value} <= ${rule.evaluation.fail_at_most} but coverage.status ${record.coverage.status} — an incomplete scan cannot prove this count${suffix(record.reason)}`,
+        record,
+      );
+    }
+    return finding(rule, RuleResult.FAIL, `${rule.id}: ${metric}=${value} <= ${rule.evaluation.fail_at_most}`, record);
+  }
+  return finding(
+    rule,
+    RuleResult.INDETERMINATE,
+    `${rule.id}: ${metric}=${value} is between the thresholds (<= ${rule.evaluation.fail_at_most} FAIL, >= ${rule.evaluation.pass_at_least} PASS)`,
+    record,
+  );
+}
+
+/**
  * The fixed decision itself. `null` means step 0 aborted the evaluation
  * (analysis FAILED, SPEC:374,405) — the only path that produces no verdict,
  * and the one both public seams map onto EvaluationStatus.FAILED.
@@ -379,137 +570,52 @@ function decide(rule: RuleMetadata, scope: ScopeView, explicitRuleIds: ExplicitR
   // on CT-INT-003) contribute presence (above) and conflicts (step 6) only,
   // so a recognized-but-unestablished assertion reaches the FAIL hook instead
   // of being blocked by the assertion_count coverage rank.
+  //
+  // ADR-050: absent signal-policy metric = count 0 (present-only semantics).
+  // Signal-policy absent record handling:
+  // - UNKNOWN SCOPE (unclassified_constructs or unestablished_assertions present on
+  //   assertion_count, OR assertion_count availability !== KNOWN) → INDETERMINATE
+  //   via unknown_evidence_policy, using EXISTING assertion_count record.
+  // - CLEAN SCOPE + hook → continue (step 7 invokes hook)
+  // - CLEAN SCOPE + no hook → INDETERMINATE (HEAD behavior)
   for (const type of required_evidence) {
     const record = lookup(scope, type);
     if (record === undefined) {
+      const policy = rule.evidence_completeness?.[type] ?? 'rank';
+      if (policy === 'signal' && type === rule.evaluation.metric) {
+        const outcome = absentSignalRequired(rule, scope, type);
+        if (outcome !== null) {
+          return outcome;
+        }
+        // CLEAN SCOPE + hook → continue to step 7 which will invoke the hook
+        continue;
+      }
       return finding(
         rule,
         RuleResult.INDETERMINATE,
         `${rule.id}: required evidence '${type}' is absent from the analysis envelope`,
       );
     }
-    if (type !== rule.evaluation.metric) {
-      continue;
-    }
-    const policy = rule.evidence_completeness?.[type] ?? 'rank';
-    if (policy === 'signal') {
-      const count = typeof record.value === 'number' ? record.value : record.unestablished_assertions?.count;
-      if (record.availability !== Availability.KNOWN || !Number.isInteger(count) || (count as number) < 0) {
-        if (record.availability !== Availability.KNOWN) {
-          return finding(
-            rule,
-            rule.unknown_evidence_policy,
-            `${rule.id}: availability is ${record.availability} for '${type}'${suffix(record.reason)}`,
-            record,
-          );
-        }
-        return finding(
-          rule,
-          RuleResult.INDETERMINATE,
-          `${rule.id}: signal count for '${type}' is not a finite integer >= 0${suffix(record.reason)}`,
-          record,
-        );
-      }
-    } else if (COVERAGE_RANK[record.coverage.status] < COVERAGE_RANK[rule.minimum_evidence_completeness]) {
-      return finding(
-        rule,
-        RuleResult.INDETERMINATE,
-        `${rule.id}: coverage.status ${record.coverage.status} for '${type}' is below required ${rule.minimum_evidence_completeness}${suffix(record.reason)}`,
-        record,
-      );
+    const outcome = presentMetricCompleteness(rule, type, record);
+    if (outcome !== null) {
+      return outcome;
     }
   }
 
-  // Step 5 — availability. NOT_APPLICABLE is folded in with UNKNOWN: either way the
-  // collector declined to produce a decidable value, so no numeric verdict follows.
-  // Signal-policy metric types already had availability verified in step 4.
-  for (const type of required_evidence) {
-    if (type !== rule.evaluation.metric) {
-      continue;
-    }
-    const policy = rule.evidence_completeness?.[type] ?? 'rank';
-    if (policy === 'signal') {
-      continue;
-    }
-    const record = lookup(scope, type) as EvidenceRecord;
-    if (record.availability !== Availability.KNOWN) {
-      return finding(
-        rule,
-        rule.unknown_evidence_policy,
-        `${rule.id}: availability is ${record.availability} for '${type}'${suffix(record.reason)}`,
-        record,
-      );
-    }
+  // Step 5 — availability.
+  const availabilityOutcome = metricAvailabilityFinding(rule, scope);
+  if (availabilityOutcome !== null) {
+    return availabilityOutcome;
   }
 
-  // Step 6 — conflicting evidence. A conflict is not incompleteness (SPEC:366):
-  // both values are preserved on the record and the rule's policy decides.
-  for (const type of required_evidence) {
-    const record = lookup(scope, type) as EvidenceRecord;
-    if (record.conflicts !== undefined && record.conflicts.length > 0) {
-      return finding(
-        rule,
-        rule.conflicting_evidence_policy,
-        `${rule.id}: conflicting evidence for '${type}' (${record.conflicts.length} recorded value(s))`,
-        record,
-      );
-    }
+  // Step 6 — conflicting evidence.
+  const conflictOutcome = conflictFinding(rule, scope);
+  if (conflictOutcome !== null) {
+    return conflictOutcome;
   }
 
-  // Step 7 — numeric threshold.
-  const metric = rule.evaluation.metric;
-  const record = lookup(scope, metric);
-  if (record === undefined) {
-    return finding(
-      rule,
-      RuleResult.INDETERMINATE,
-      `${rule.id}: metric '${metric}' is absent from the analysis envelope`,
-    );
-  }
-
-  // Unit B1 seam — a rule may replace ONLY the numeric step 7. Steps 0-6 above
-  // have already run, so its local verdict cannot bypass a centralized guard.
-  const hook = localDecisionHookFor(rule);
-  if (typeof hook === 'function') {
-    return localDecision(rule, hook, record, scope);
-  }
-
-  const value = record.value;
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return finding(
-      rule,
-      RuleResult.INDETERMINATE,
-      `${rule.id}: '${metric}' value is ${describeValue(value)}, not a number — threshold not applied${suffix(record.reason)}`,
-      record,
-    );
-  }
-  // PASS survives an incomplete scan: the established count is a floor on the real
-  // count, so reaching pass_at_least on PARTIAL is the one verdict PARTIAL may buy
-  // (asymmetric coverage, decision D).
-  if (value >= rule.evaluation.pass_at_least) {
-    return finding(rule, RuleResult.PASS, `${rule.id}: ${metric}=${value} >= ${rule.evaluation.pass_at_least}`, record);
-  }
-  if (value <= rule.evaluation.fail_at_most) {
-    // Asymmetric coverage (plan task 4 / decision D). The count is the number the
-    // collector ESTABLISHED; an incomplete scan leaves the rest of the declared
-    // scope unexamined, so this number is a floor, not a measurement. Reporting
-    // FAIL from it would fabricate a verdict the scan never proved (SPEC:425).
-    if (record.coverage.status !== CollectionStatus.COMPLETE) {
-      return finding(
-        rule,
-        RuleResult.INDETERMINATE,
-        `${rule.id}: ${metric}=${value} <= ${rule.evaluation.fail_at_most} but coverage.status ${record.coverage.status} — an incomplete scan cannot prove this count${suffix(record.reason)}`,
-        record,
-      );
-    }
-    return finding(rule, RuleResult.FAIL, `${rule.id}: ${metric}=${value} <= ${rule.evaluation.fail_at_most}`, record);
-  }
-  return finding(
-    rule,
-    RuleResult.INDETERMINATE,
-    `${rule.id}: ${metric}=${value} is between the thresholds (<= ${rule.evaluation.fail_at_most} FAIL, >= ${rule.evaluation.pass_at_least} PASS)`,
-    record,
-  );
+  // Step 7 — numeric threshold or local decision hook.
+  return thresholdOrHookFinding(rule, scope);
 }
 
 function suffix(reason: string | undefined): string {

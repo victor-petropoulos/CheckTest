@@ -24,6 +24,11 @@ export interface ConfigRuleOverride {
    * rule's legacy verdicts; see RuleMetadata.execution_proof.
    */
   execution_proof?: boolean;
+  /**
+   * ADR-050 — mock-interception-unverified kill-switch (default ON).
+   * `false` makes CT-INT-005 emit PASS for all scopes (ignores the mock_interception_unverified signal); see RuleMetadata.mock_dependency_flag.
+   */
+  mock_dependency_flag?: boolean;
 }
 
 export interface CheckTestConfig {
@@ -41,7 +46,7 @@ export interface CheckTestConfig {
   frameworkOverride?: string;
 }
 
-const RULE_OVERRIDE_KEYS = ['enabled', 'thresholds', 'severity', 'execution_proof'] as const;
+const RULE_OVERRIDE_KEYS = ['enabled', 'thresholds', 'severity', 'execution_proof', 'mock_dependency_flag'] as const;
 const THRESHOLD_KEYS = ['passAtLeast', 'failAtMost'] as const;
 const VALID_SEVERITIES = ['error', 'warning', 'info'] as const;
 
@@ -151,6 +156,9 @@ function parseRuleOverride(
   if (rawOverride.execution_proof !== undefined) {
     override.execution_proof = parseExecutionProof(ruleId, rawOverride.execution_proof);
   }
+  if (rawOverride.mock_dependency_flag !== undefined) {
+    override.mock_dependency_flag = parseMockDependencyFlag(ruleId, rawOverride.mock_dependency_flag);
+  }
   return override;
 }
 
@@ -173,6 +181,14 @@ function parseEnabled(ruleId: string, value: unknown): boolean {
 function parseExecutionProof(ruleId: string, value: unknown): boolean {
   if (typeof value !== 'boolean') {
     throw new UsageError(`invalid --config: 'execution_proof' for '${ruleId}' must be a boolean`);
+  }
+  return value;
+}
+
+/** ADR-050 — the mock-interception-unverified kill-switch (default ON). */
+function parseMockDependencyFlag(ruleId: string, value: unknown): boolean {
+  if (typeof value !== 'boolean') {
+    throw new UsageError(`invalid --config: 'mock_dependency_flag' for '${ruleId}' must be a boolean`);
   }
   return value;
 }
@@ -306,6 +322,11 @@ function executionProofOverride(overrides: ConfigRuleOverride): Partial<RuleMeta
   return overrides.execution_proof !== undefined ? { execution_proof: overrides.execution_proof } : {};
 }
 
+/** The mock_dependency_flag patch to spread onto the rule when the override declares it. */
+function mockDependencyFlagOverride(overrides: ConfigRuleOverride): Partial<RuleMetadata> {
+  return overrides.mock_dependency_flag !== undefined ? { mock_dependency_flag: overrides.mock_dependency_flag } : {};
+}
+
 export function applyConfigToRule(rule: RuleMetadata, overrides?: ConfigRuleOverride): RuleMetadata {
   if (overrides === undefined) {
     return { ...rule, evaluation: { ...rule.evaluation } };
@@ -313,6 +334,7 @@ export function applyConfigToRule(rule: RuleMetadata, overrides?: ConfigRuleOver
   assertOptionalBooleanOverride(rule.id, 'enabled', overrides.enabled);
   assertOptionalSeverityOverride(rule.id, overrides.severity);
   assertOptionalBooleanOverride(rule.id, 'execution_proof', overrides.execution_proof);
+  assertOptionalBooleanOverride(rule.id, 'mock_dependency_flag', overrides.mock_dependency_flag);
   const thresholds = overrides.thresholds ?? {};
   assertOverrideThresholdKeys(rule.id, thresholds);
   const pass = resolvePassAtLeastOverride(rule, thresholds);
@@ -323,5 +345,6 @@ export function applyConfigToRule(rule: RuleMetadata, overrides?: ConfigRuleOver
     evaluation: { ...rule.evaluation, pass_at_least: pass, fail_at_most: fail },
     severity: resolveSeverityOverride(rule, overrides),
     ...executionProofOverride(overrides),
+    ...mockDependencyFlagOverride(overrides),
   };
 }

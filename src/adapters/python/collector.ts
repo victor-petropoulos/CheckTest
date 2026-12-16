@@ -50,6 +50,7 @@ import {
   COLLECTOR_VERSION,
   CUSTOM_HELPER_REASON,
   EVIDENCE_ASSERTION_COUNT,
+  EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED,
   EVIDENCE_UNESTABLISHED_ASSERTION,
   FIXTURE_ARG_PARAMETRIZE,
   INDIRECT_PARAMETRIZE,
@@ -277,6 +278,12 @@ interface AssertCount {
    * for the same reason as `unestablished`.
    */
   candidates?: AssertCandidate[];
+  /**
+   * ADR-050 — count of recognized assertions whose truth depends on mock/spy
+   * interception (binding roots at a collected mock construction). Diagnostic
+   * context only; never changes `established`. Optional (fallback omits).
+   */
+  mockDependentCount?: MockDependentAssertion;
 }
 
 /** Plan D (task 4) — the reason class behind an unestablished assertion. */
@@ -1685,6 +1692,215 @@ function classifyPythonAssertion(
   return null;
 }
 
+const MOCK_FIXTURE_ARG_NAMES = new Set(['monkeypatch', 'mocker']);
+
+function pythonRootIdentifierName(node: StNode): string | null {
+  let cur: StNode = node;
+  while (cur.type === 'attribute') {
+    const obj = cur.childForFieldName('object');
+    if (obj === null) break;
+    cur = obj;
+  }
+  return cur.type === 'identifier' ? cur.text : null;
+}
+
+/** Checks if receiver is a mock-module alias (mock, mocker). */
+function isMockModuleAliasReceiver(obj: StNode | null, objText: string): boolean {
+  return obj?.type === 'identifier' && (objText === 'mock' || objText === 'mocker');
+}
+
+/** Checks if receiver is unittest.mock (attribute form). */
+function isUnittestMockReceiver(obj: StNode | null, objText: string): boolean {
+  return obj?.type === 'attribute' && objText === 'unittest.mock';
+}
+
+/** Checks if receiver is a known mock binding from an earlier factory call. */
+function isBindingContextReceiver(obj: StNode | null, objText: string, currentBindings: Set<string>): boolean {
+  return obj?.type === 'identifier' && currentBindings.has(objText);
+}
+
+/** Checks if inner receiver of .patch.object is mock/mocker/unittest.mock. */
+function isObjectPatchOnMockModule(innerAttr: StNode | null, innerObj: StNode | null, innerObjText: string): boolean {
+  // Check if inner receiver is mocker/mock (identifier)
+  if (innerObj?.type === 'identifier' && (innerObjText === 'mock' || innerObjText === 'mocker')) {
+    return true;
+  }
+  // Check if inner receiver is unittest.mock (attribute)
+  if (innerObj?.type === 'attribute' && innerObjText === 'unittest.mock') {
+    return true;
+  }
+  return false;
+}
+
+function hasPatchOrObjectAncestor(fn: StNode, currentBindings: Set<string>): boolean {
+  const attr = fn.childForFieldName('attribute');
+  if (attr === null) return false;
+  const name = attr.text;
+  const obj = fn.childForFieldName('object');
+  const objText = obj?.text ?? '';
+
+  // Handle mock.patch, mocker.patch, unittest.mock.patch, mock.Mock, mocker.Mock, mock.MagicMock, mocker.start
+  if (name === 'patch' || name === 'Mock' || name === 'MagicMock' || name === 'start') {
+    if (
+      isMockModuleAliasReceiver(obj, objText) ||
+      isUnittestMockReceiver(obj, objText) ||
+      isBindingContextReceiver(obj, objText, currentBindings)
+    ) {
+      return true;
+    }
+  }
+  // Handle mock.patch.object, mocker.patch.object, unittest.mock.patch.object
+  // Also: patcher.start() where patcher is a known mock binding
+  if (name === 'object') {
+    const innerObj = obj?.childForFieldName('object') ?? null;
+    const innerAttr = obj?.childForFieldName('attribute') ?? null;
+    if (isObjectPatchOnMockModule(innerAttr, innerObj, innerObj?.text ?? '')) {
+      return true;
+    }
+    // patcher.start() where patcher is a known mock binding
+    if (isBindingContextReceiver(obj, objText, currentBindings)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isPythonMockFactoryCall(node: StNode, currentBindings: Set<string> = new Set()): boolean {
+  if (node.type !== 'call') return false;
+  const fn = node.childForFieldName('function');
+  if (fn === null) return false;
+  // Direct call: MagicMock() or Mock()
+  if (fn.type === 'identifier') {
+    return fn.text === 'MagicMock' || fn.text === 'Mock';
+  }
+  // Attribute call: mock.patch, mocker.patch, mock.patch.object, patcher.start(), etc.
+  if (fn.type === 'attribute') {
+    return hasPatchOrObjectAncestor(fn, currentBindings);
+  }
+  return false;
+}
+
+function getAsPatternAlias(node: StNode, asPat: StNode): StNode | null {
+  return asPat.childForFieldName('alias') ?? (asPat.children ?? []).find((c) => c.type === 'as_pattern_target') ?? null;
+}
+
+function collectMockFromWithItem(node: StNode, names: Set<string>): void {
+  const value = node.childForFieldName('value');
+  if (value === null) return;
+  // Handle as_pattern wrapper for context manager bindings
+  const asPat =
+    value.type === 'as_pattern' ? value : ((node.children ?? []).find((c) => c.type === 'as_pattern') ?? null);
+  if (asPat !== null) {
+    const innerCall = (asPat.children ?? []).find((c) => c.type === 'call') ?? null;
+    if (innerCall !== null && isPythonMockFactoryCall(innerCall, names)) {
+      const alias = getAsPatternAlias(node, asPat);
+      if (alias !== null) collectPatternIdentifiers(alias, names);
+    }
+  } else if (isPythonMockFactoryCall(value, names)) {
+    const aliasNode = node.childForFieldName('alias');
+    if (aliasNode !== null) collectPatternIdentifiers(aliasNode, names);
+  }
+}
+
+function collectMockFromCall(node: StNode, names: Set<string>): void {
+  const fn = node.childForFieldName('function');
+  if (fn === null || fn.type !== 'attribute') return;
+  const attr = fn.childForFieldName('attribute');
+  const obj = fn.childForFieldName('object');
+  if (attr === null || obj === null) return;
+
+  // Helper to extract and add first argument as mock target
+  const addFirstArgAsTarget = (): void => {
+    const args = node.childForFieldName('arguments');
+    if (args === null) return;
+    const first = (args.children ?? []).find((c) => c.type !== '(' && c.type !== ')' && c.type !== ',');
+    if (first !== undefined) {
+      const root = pythonRootIdentifierName(first);
+      if (root !== null) names.add(root);
+    }
+  };
+
+  // monkeypatch.setattr/delattr/setitem/delitem(target, ...)
+  const isMonkeypatchMutation =
+    obj.type === 'identifier' &&
+    obj.text === 'monkeypatch' &&
+    (attr.text === 'setattr' || attr.text === 'delattr' || attr.text === 'setitem' || attr.text === 'delitem');
+  if (isMonkeypatchMutation) {
+    addFirstArgAsTarget();
+  }
+
+  // mocker.patch.object/unittest.mock.patch.object
+  if (attr.text === 'object' && obj.type === 'attribute') {
+    const innerAttr = obj.childForFieldName('attribute');
+    const innerRecv = obj.childForFieldName('object');
+    const innerRecvText = innerRecv?.text ?? '';
+    if (isObjectPatchOnMockModule(innerAttr, innerRecv, innerRecvText)) {
+      addFirstArgAsTarget();
+    }
+  }
+}
+
+function collectPythonMockBindings(body: StNode, paramNames: readonly string[]): Set<string> {
+  const names = new Set<string>();
+  for (const p of paramNames) {
+    if (MOCK_FIXTURE_ARG_NAMES.has(p)) names.add(p);
+  }
+  const visit = (node: StNode): void => {
+    if (node.type === 'string' || node.type === 'concatenated_string') return;
+    if (node.type === 'assignment') {
+      const right = node.childForFieldName('right');
+      const left = node.childForFieldName('left');
+      if (right !== null && left !== null && isPythonMockFactoryCall(right, names)) {
+        collectPatternIdentifiers(left, names);
+      }
+    }
+    if (node.type === 'with_item') {
+      collectMockFromWithItem(node, names);
+    }
+    if (node.type === 'call') {
+      collectMockFromCall(node, names);
+    }
+    if (PYTHON_NESTED_DEF_TYPES.has(node.type) && node !== body) return;
+    for (let i = 0; i < node.childCount; i += 1) {
+      const child = node.child(i);
+      if (child !== null) visit(child);
+    }
+  };
+  visit(body);
+  return names;
+}
+
+function pythonNodeReferencesBinding(node: StNode, bindings: ReadonlySet<string>): boolean {
+  if (node.type === 'identifier') return bindings.has(node.text);
+  if (node.type === 'string' || node.type === 'concatenated_string') return false;
+  for (let i = 0; i < node.childCount; i += 1) {
+    const child = node.child(i);
+    if (child !== null && pythonNodeReferencesBinding(child, bindings)) return true;
+  }
+  return false;
+}
+
+interface MockDependentAssertion {
+  count: number;
+  reasons: string[];
+}
+
+function collectMockDependentAssertions(node: StNode, mockBindings: ReadonlySet<string>): MockDependentAssertion {
+  const reasons: string[] = [];
+  if (mockBindings.size === 0) return { count: 0, reasons: [] };
+  const visit = (n: StNode): void => {
+    if (n.type === 'assert_statement' && pythonNodeReferencesBinding(n, mockBindings)) {
+      reasons.push(`mock-dependent assertion at line ${n.startPosition.row + 1}`);
+    }
+    for (let i = 0; i < n.childCount; i += 1) {
+      const child = n.child(i);
+      if (child !== null) visit(child);
+    }
+  };
+  visit(node);
+  return { count: reasons.length, reasons };
+}
+
 function countAsserts(node: StNode, ctx?: FileCallContext): AssertCount {
   const strength: EvidenceStrength[] = [];
   let total = 0;
@@ -1822,6 +2038,9 @@ function walkNative(root: StNode): ParsedPython {
     const nameNode = node.childForFieldName('name');
     if (nameNode === null) return;
     const { cases, fixtureArgReason } = computeCasesForTest(node, inClass);
+    const body = node.childForFieldName('body') ?? node;
+    const mockBindings = collectPythonMockBindings(body, extractParamNames(node));
+    const assertCounts = countAsserts(body, ctx);
     tests.push({
       name: nameNode.text,
       // startPosition.row is 0-based; TestIdentity lines are 1-based.
@@ -1830,7 +2049,10 @@ function walkNative(root: StNode): ParsedPython {
       // body, so +1 is the inclusive 1-based last line of the declaration.
       end: node.endPosition.row + 1,
       given: decoratedWithGiven(node),
-      asserts: countAsserts(node.childForFieldName('body') ?? node, ctx),
+      asserts: {
+        ...assertCounts,
+        mockDependentCount: collectMockDependentAssertions(body, mockBindings),
+      },
       framework: inferPythonFramework(node, inClass),
       ...(cases !== undefined ? { cases } : {}),
       ...(fixtureArgReason !== undefined ? { fixtureArgReason } : {}),
@@ -2385,6 +2607,24 @@ function testEvidence(
   const runProof = runExecutionProofRecord(filePath, test, perDecl);
   assignIfDefined(evidence, 'execution_proof', runProof);
   assignIfDefined(evidence, 'execution_proof', directStaticProofRecord(filePath, test, runProof));
+  // ADR-050 — mock_interception_unverified: emitted only when count > 0 (present-only).
+  // Count = mock-dependent recognized assertions (mock/monkeypatch binding).
+  // Diagnostic context only; never changes `established`. When count = 0, the signal records PASS in the rule's local_decision.
+  const mockDependent = test.asserts.mockDependentCount ?? { count: 0, reasons: [] };
+  if (mockDependent.count > 0) {
+    evidence[EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED] = {
+      type: EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED,
+      value: mockDependent.count,
+      availability: Availability.KNOWN,
+      provenance: Provenance.DIRECT,
+      source: ANALYZER_ID,
+      collector_version: COLLECTOR_VERSION,
+      scope: ANALYSIS_SCOPE,
+      coverage: coverageBlock(testCoverageStatus(test)),
+      evidenceStrength: EvidenceStrength.SYNTAX_OBSERVED,
+      mock_interception_unverified: { count: mockDependent.count, reasons: mockDependent.reasons },
+    };
+  }
   return evidence;
 }
 
@@ -2660,7 +2900,16 @@ export function collectAnalysis(
 
   const record = buildSubjectEvidence(filePath, parsed, coverageStatus);
 
-  const evidence: Record<string, ReturnType<typeof makeEvidenceRecord>> = {
+  // ADR-050 — subject-level mock_interception_unverified: emitted only when aggregate count > 0 (present-only).
+  // Aggregate = sum of mock-dependent counts over all declarations; reasons from each test.
+  const subjectMockDependentCount = parsed.tests.reduce(
+    (sum, test) => sum + (test.asserts.mockDependentCount?.count ?? 0),
+    0,
+  );
+  const subjectMockDependentReasons = parsed.tests
+    .flatMap((test) => test.asserts.mockDependentCount?.reasons ?? [])
+    .map((reason, idx) => `test assertion ${idx + 1}: ${reason}`);
+  const fileEvidence: Record<string, ReturnType<typeof makeEvidenceRecord>> = {
     [EVIDENCE_ASSERTION_COUNT]: record,
     mutation_score: makeEvidenceRecord({
       type: 'mutation_score',
@@ -2674,8 +2923,22 @@ export function collectAnalysis(
       reason: gapReason('no-mutation-report'),
     }),
   };
+  if (subjectMockDependentCount > 0) {
+    fileEvidence[EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED] = {
+      type: EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED,
+      value: subjectMockDependentCount,
+      availability: Availability.KNOWN,
+      provenance: Provenance.DIRECT,
+      source: ANALYZER_ID,
+      collector_version: COLLECTOR_VERSION,
+      scope: ANALYSIS_SCOPE,
+      coverage: coverageBlock(coverageStatus),
+      evidenceStrength: EvidenceStrength.SYNTAX_OBSERVED,
+      mock_interception_unverified: { count: subjectMockDependentCount, reasons: subjectMockDependentReasons },
+    };
+  }
 
-  const coverageResult = applyCoverageReport(evidence, options, filePath);
+  const coverageResult = applyCoverageReport(fileEvidence, options, filePath);
   const covered = coverageResult.covered;
   const perDeclScoped = coverageResult.perDeclScoped;
 
@@ -2694,7 +2957,7 @@ export function collectAnalysis(
       coverageStatus === CollectionStatus.COMPLETE ? Completeness.COMPLETE : Completeness.INCOMPLETE,
       declaredType,
     ),
-    evidence,
+    evidence: fileEvidence,
     capabilities: capabilitiesOf(coverageStatus),
     tests: parsed.tests.map((test) => {
       const index = perLine.get(test.line) ?? 0;

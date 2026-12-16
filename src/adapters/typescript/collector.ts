@@ -59,6 +59,7 @@ import {
   COLLECTOR_VERSION,
   CUSTOM_HELPER_NAME_PATTERNS,
   EVIDENCE_ASSERTION_COUNT,
+  EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED,
   EVIDENCE_UNESTABLISHED_ASSERTION,
   SUPPORTED_ASSERTION_FORMS,
   SUPPORTED_FRAMEWORKS,
@@ -137,6 +138,12 @@ interface AssertionFinding {
    * central execution-proof layer (task 7) adjudicates.
    */
   proofCandidate?: LoopProofCandidate;
+  /**
+   * ADR-050 — true when the assertion's truth depends on mock/spy interception
+   * (binding roots at a collected mock construction, or mock-interaction matcher).
+   * Diagnostic context only; does NOT change `established` (assertion executes).
+   */
+  mockDependent?: boolean;
 }
 
 /** One D1 loop-candidate proof (task 5). */
@@ -483,6 +490,26 @@ function supported(
       unestablished_assertions: { count: scannedUnestablishedCount, reasons: scannedUnestablishedReasons },
       evidenceStrength: EvidenceStrength.SYNTAX_OBSERVED,
     });
+    // ADR-050 — subject-level mock_interception_unverified: emitted only when count > 0 (present-only).
+    // Count = mock-dependent recognized assertions; diagnostic reasons from per-declaration findings.
+    const subjectMockDependentCount = scannedRecognizedFindings.filter((f) => f.mockDependent === true).length;
+    if (subjectMockDependentCount > 0) {
+      const reasons = scannedRecognizedFindings
+        .filter((f) => f.mockDependent === true)
+        .map((f) => `${f.syntax} — ${f.reason}`);
+      fileEvidence[EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED] = {
+        type: EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED,
+        value: subjectMockDependentCount,
+        availability: Availability.KNOWN,
+        provenance: Provenance.DIRECT,
+        source: ANALYZER_ID,
+        collector_version: COLLECTOR_VERSION,
+        scope: ANALYSIS_SCOPE,
+        coverage: coverage(coverageStatus),
+        evidenceStrength: EvidenceStrength.SYNTAX_OBSERVED,
+        mock_interception_unverified: { count: subjectMockDependentCount, reasons },
+      };
+    }
   }
 
   return {
@@ -596,6 +623,27 @@ function testScopeResult(filePath: string, declaredType: TestType, entry: Declar
       unestablished_assertions: { count: unestablishedCount, reasons: unestablishedReasons },
       evidenceStrength: EvidenceStrength.SYNTAX_OBSERVED,
     });
+  }
+
+  // ADR-050 — mock_interception_unverified: emitted only when count > 0 (present-only).
+  // Count = mock-dependent recognized assertions (mock binding or mock matcher).
+  // Diagnostic context: the syntax of each mock-dependent assertion.
+  const mockDependentFindings = recognized.filter((finding) => finding.mockDependent === true);
+  const mockDependentCount = mockDependentFindings.length;
+  if (mockDependentCount > 0) {
+    const reasons = mockDependentFindings.map((finding) => `${finding.syntax} — ${finding.reason}`);
+    scopeEvidence[EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED] = {
+      type: EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED,
+      value: mockDependentCount,
+      availability: Availability.KNOWN,
+      provenance: Provenance.DIRECT,
+      source: ANALYZER_ID,
+      collector_version: COLLECTOR_VERSION,
+      scope: ANALYSIS_SCOPE,
+      coverage: coverage(coverageStatus),
+      evidenceStrength: EvidenceStrength.SYNTAX_OBSERVED,
+      mock_interception_unverified: { count: mockDependentCount, reasons },
+    };
   }
   // Plan D.1 (K1/K6) — DIRECT-tier `execution_proof` record for static size
   // proofs. CT-INT-003 admits it only when provenance DIRECT +
@@ -764,6 +812,7 @@ function scanTestBody(
   declarationReason: string | undefined,
   declarations: ReadonlySet<ts.Node>,
   out: AssertionFinding[],
+  mockBindings: ReadonlySet<string>,
 ): void {
   if (ts.isBlock(body)) {
     // Rule 2 — first top-level return/throw ends the straight-line region. A
@@ -795,7 +844,7 @@ function scanTestBody(
     if (declarations.has(node)) {
       return;
     }
-    const finding = describeAssertion(sourceFile, node, reason);
+    const finding = describeAssertion(sourceFile, node, reason, mockBindings);
     if (finding !== null) {
       // Plan D (task 5) — candidate supply only, never `established` (Q1).
       if (candidate !== undefined) {
@@ -1430,7 +1479,8 @@ function collectTestBodyFindings(
         site.gap === 'unsupported-form' || site.gap === 'conditional' || site.gap === 'aliased'
           ? declarationGapReason(site)
           : undefined;
-      scanTestBody(sourceFile, site.body, declarationReason, declarations, findings);
+      const mockBindings = collectMockBindings(site.body);
+      scanTestBody(sourceFile, site.body, declarationReason, declarations, findings, mockBindings);
     }
     const index = perLine.get(site.line) ?? 0;
     perLine.set(site.line, index + 1);
@@ -1439,10 +1489,113 @@ function collectTestBodyFindings(
   return perDeclaration;
 }
 
+const MOCK_INTERACTION_MATCHERS = new Set([
+  'toHaveBeenCalled',
+  'toHaveBeenCalledWith',
+  'toHaveBeenCalledTimes',
+  'toHaveBeenLastCalledWith',
+  'toHaveBeenNthCalledWith',
+  'toBeCalled',
+  'toBeCalledWith',
+]);
+
+function isDirectMockFactoryCall(node: ts.CallExpression): boolean {
+  const callee = node.expression;
+  if (!ts.isPropertyAccessExpression(callee) || !ts.isIdentifier(callee.expression)) return false;
+  const obj = callee.expression.text;
+  const prop = callee.name.text;
+  if ((obj === 'jest' || obj === 'vi') && (prop === 'fn' || prop === 'spyOn' || prop === 'mock')) return true;
+  if (obj === 'mock' && prop === 'module') return true;
+  return false;
+}
+
+function isMockFactoryCall(node: ts.Node): boolean {
+  if (!ts.isCallExpression(node)) return false;
+  if (isDirectMockFactoryCall(node)) return true;
+  const callee = node.expression;
+  if (ts.isPropertyAccessExpression(callee)) {
+    return isMockFactoryCall(callee.expression);
+  }
+  return false;
+}
+
+function rootIdentifierName(node: ts.Node): string | null {
+  let cur: ts.Node = node;
+  while (ts.isPropertyAccessExpression(cur) || ts.isElementAccessExpression(cur)) {
+    cur = cur.expression;
+  }
+  if (ts.isCallExpression(cur)) {
+    return rootIdentifierName(cur.expression);
+  }
+  return ts.isIdentifier(cur) ? cur.text : null;
+}
+
+function collectMockBindings(body: ts.Node): Set<string> {
+  const names = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      if (isMockFactoryCall(node.initializer)) {
+        names.add(node.name.text);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(body);
+  return names;
+}
+
+function findExpectArg(node: ts.CallExpression): ts.Expression | null {
+  let cur: ts.Node = node.expression;
+  // shortcut: defensive descent ceiling for pathological deep expect chains; normal chains resolve in 1-3 hops.
+  for (let i = 0; i < 12; i++) {
+    if (ts.isPropertyAccessExpression(cur) || ts.isElementAccessExpression(cur)) {
+      const recv = cur.expression;
+      if (ts.isCallExpression(recv) && ts.isIdentifier(recv.expression) && recv.expression.text === 'expect') {
+        return recv.arguments[0] ?? null;
+      }
+      cur = recv;
+      continue;
+    }
+    if (ts.isCallExpression(cur)) {
+      if (ts.isIdentifier(cur.expression) && cur.expression.text === 'expect') {
+        return cur.arguments[0] ?? null;
+      }
+      cur = cur.expression;
+      continue;
+    }
+    break;
+  }
+  return null;
+}
+
+function matcherNameOf(node: ts.CallExpression): string | null {
+  const callee = node.expression;
+  if (ts.isPropertyAccessExpression(callee)) return callee.name.text;
+  if (ts.isElementAccessExpression(callee) && ts.isStringLiteral(callee.argumentExpression)) {
+    return callee.argumentExpression.text;
+  }
+  return null;
+}
+
+function isMockDependentAssertion(
+  node: ts.CallExpression,
+  form: string | null,
+  mockBindings: ReadonlySet<string>,
+): boolean {
+  if (form === null) return false;
+  const matcher = matcherNameOf(node);
+  if (matcher !== null && MOCK_INTERACTION_MATCHERS.has(matcher)) return true;
+  const arg = findExpectArg(node);
+  if (arg === null) return false;
+  const root = rootIdentifierName(arg);
+  return root !== null && mockBindings.has(root);
+}
+
 function describeAssertion(
   sourceFile: ts.SourceFile,
   node: ts.Node,
   executability: string | undefined,
+  mockBindings: ReadonlySet<string>,
 ): AssertionFinding | null {
   if (!ts.isCallExpression(node)) {
     return null;
@@ -1458,6 +1611,7 @@ function describeAssertion(
       reason: executability ?? '',
       syntax: shortText(sourceFile, node),
       line,
+      mockDependent: isMockDependentAssertion(node, form, mockBindings),
     };
   }
 

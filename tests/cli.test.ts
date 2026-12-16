@@ -1444,7 +1444,9 @@ describe('CLI explain (Phase 2b)', () => {
   it('explain CT-DEMO-001 exits 1 listing registered ids', () => {
     const code = main(['explain', '--rule', 'CT-DEMO-001']);
     expect(code).toBe(1);
-    expect(stderr).toContain('registered rules: CT-INT-001, CT-INT-003, CT-INT-004, CT-COV-001, CT-MUT-001');
+    expect(stderr).toContain(
+      'registered rules: CT-INT-001, CT-INT-003, CT-INT-004, CT-INT-005, CT-COV-001, CT-MUT-001, CT-FRESH-001',
+    );
   });
 
   it('explain missing --rule exits 1', () => {

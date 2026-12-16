@@ -416,6 +416,35 @@ describe('per-declaration additive evidence fields (Phase 3 Unit A)', () => {
     });
   });
 
+  it('mock_interception_unverified serializes present-only (ADR-050)', () => {
+    const serialize = (rec: EvidenceRecord): Record<string, unknown> => {
+      const output: AnalysisOutput = {
+        subject: { id: 's', name: 'sample', file: 'sample.test.ts', language: 'typescript' },
+        analysis: {
+          status: AnalysisStatus.SUCCESS,
+          completeness: Completeness.COMPLETE,
+          scope: 'test-body',
+          test_type: { value: TestType.UNIT, source: ClassificationSource.EXPLICIT },
+        },
+        evidence: { assertion_count: rec },
+        capabilities: { assertion_count: CapabilityStatus.AVAILABLE },
+      };
+      const json = JSON.parse(
+        toJson(output, {
+          status: EvaluationStatus.FAILED,
+          finding: { rule_id: 'r', result: 'INDETERMINATE' as never, reason: 'x', evidence: [], ruleStatus: 'active' },
+        }),
+      ) as { evidence: { assertion_count: Record<string, unknown> } };
+      return json.evidence.assertion_count;
+    };
+    const signal = { count: 1, reasons: ['mock call intercepted'] };
+    expect(serialize(record({ mock_interception_unverified: signal }))).toHaveProperty(
+      'mock_interception_unverified',
+      signal,
+    );
+    expect(serialize(record())).not.toHaveProperty('mock_interception_unverified');
+  });
+
   it('reason strings match collector constants exactly', () => {
     const REASON_AFTER_HALT =
       'assertion appears after an unconditional return/throw; execution cannot be established statically';

@@ -548,3 +548,106 @@ describe('agent-skill E2E (CAM-8 gap)', () => {
     expect(runCheck().ruleResults[0].result).toBe(verdict);
   });
 });
+
+describe('multi-rule aggregation (splash-gap U1)', () => {
+  it('top-level ruleResults/summary aggregate all rules; per-rule sub-reports intact; single-rule byte-identical', () => {
+    const fixture = join(TMPDIR, 'multi-rule-loop.test.ts');
+    writeFileSync(
+      fixture,
+      [
+        "import { it, expect } from 'vitest';",
+        "it('looped', () => {",
+        '  const items = [1, 2, 3];',
+        '  for (const item of items) {',
+        '    expect(item).toBeGreaterThan(0);',
+        '  }',
+        '});',
+        '',
+      ].join('\n'),
+    );
+
+    const run = (args: string[]) =>
+      execFileSync(process.execPath, [CLI, ...args], { cwd: REPO_ROOT, encoding: 'utf8' });
+
+    // Multi-rule run: CT-INT-003 must FAIL on the nested/loop scope.
+    const multiOut = run([
+      '--test',
+      fixture,
+      '--type',
+      'UNIT',
+      '--rule',
+      'CT-INT-001',
+      '--rule',
+      'CT-INT-003',
+      '--format',
+      'json',
+    ]);
+    const multi = JSON.parse(multiOut);
+
+    // All rule ids present in top-level ruleResults.
+    const topIds = multi.ruleResults.map((r: any) => r.rule_id).sort();
+    expect(topIds).toEqual(['CT-INT-001', 'CT-INT-003']);
+
+    // CT-INT-003 must FAIL (nested/loop scope unestablished assertion).
+    const ct003 = multi.ruleResults.find((r: any) => r.rule_id === 'CT-INT-003');
+    expect(ct003.result).toBe('FAIL');
+
+    // Summary == sum of per-rule summaries.
+    expect(multi.rules).toHaveLength(2);
+    const sum = { total: 0, pass: 0, fail: 0, indeterminate: 0, not_applicable: 0, failed: 0 };
+    for (const r of multi.rules) {
+      for (const k of Object.keys(sum) as (keyof typeof sum)[]) {
+        sum[k] += r.summary[k];
+      }
+    }
+    expect(multi.summary).toEqual(sum);
+
+    // Per-rule sub-reports intact.
+    expect(multi.rules.map((r: any) => r.rule)).toEqual(['CT-INT-001', 'CT-INT-003']);
+    for (const entry of multi.rules) {
+      expect(entry.ruleResults.length).toBeGreaterThan(0);
+      for (const record of entry.ruleResults) {
+        expect(record.rule_id).toBe(entry.rule);
+      }
+      expect(entry.summary).toHaveProperty('total');
+    }
+
+    // Exit 0: execFileSync would throw on non-zero (reached here => 0).
+
+    // Single-rule run byte-identical to golden (deterministic) and matches per-rule sub-report.
+    const singleOut = run(['--test', fixture, '--type', 'UNIT', '--rule', 'CT-INT-001', '--format', 'json']);
+    const singleOut2 = run(['--test', fixture, '--type', 'UNIT', '--rule', 'CT-INT-001', '--format', 'json']);
+    expect(singleOut2).toBe(singleOut);
+    const single = JSON.parse(singleOut);
+    const multiCt001 = multi.rules.find((r: any) => r.rule === 'CT-INT-001');
+    expect(multiCt001.ruleResults).toEqual(single.ruleResults);
+    expect(multiCt001.summary).toEqual(single.summary);
+  });
+
+  it('top summary equals sum of per-rule summaries for file_level_only combos (CT-MUT-001/CT-FRESH-001)', () => {
+    const fixture = join(FIXTURES, 'case-01-standard-assertion', 'sample.test.ts');
+    const run = (args: string[]) =>
+      execFileSync(process.execPath, [CLI, ...args], { cwd: REPO_ROOT, encoding: 'utf8' });
+
+    const combos = [
+      ['CT-INT-001', 'CT-MUT-001'],
+      ['CT-MUT-001', 'CT-INT-001'],
+      ['CT-INT-001', 'CT-FRESH-001'],
+      ['CT-FRESH-001', 'CT-INT-001'],
+    ];
+
+    for (const rules of combos) {
+      const args = ['--test', fixture, '--type', 'UNIT', ...rules.flatMap((r) => ['--rule', r]), '--format', 'json'];
+      const out = run(args);
+      const report = JSON.parse(out);
+      const sum = { total: 0, pass: 0, fail: 0, indeterminate: 0, not_applicable: 0, failed: 0 };
+      for (const r of report.rules) {
+        for (const k of Object.keys(sum) as (keyof typeof sum)[]) {
+          sum[k] += r.summary[k];
+        }
+      }
+      expect(report.summary).toEqual(sum);
+      expect(report.rules.map((r: any) => r.rule).sort()).toEqual([...rules].sort());
+    }
+  });
+});

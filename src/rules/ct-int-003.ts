@@ -90,6 +90,21 @@ function countZeroVerdict(record: EvidenceRecord, count: number): RuleLocalDecis
   };
 }
 
+/**
+ * Absent-signal verdict (ADR-050 hook-invocation path): the engine delivers the
+ * EXISTING assertion_count record when the unestablished_assertion signal
+ * record is absent from the envelope. That record carries no
+ * unestablished_assertions field, so the signal is absent — refuse to guess
+ * (INDETERMINATE) instead of fabricating a count-0 PASS.
+ */
+function absentSignalVerdict(record: EvidenceRecord): RuleLocalDecision {
+  return {
+    result: RuleResult.INDETERMINATE,
+    reason: `${CT_INT_003.id}: required evidence absent — required evidence 'unestablished_assertion' is absent from the analysis envelope`,
+    location: record.location,
+  };
+}
+
 function undecidableSignalVerdict(record: EvidenceRecord, count: number): RuleLocalDecision {
   return {
     result: RuleResult.INDETERMINATE,
@@ -193,6 +208,13 @@ export const CT_INT_003: RuleMetadata = {
   version: '1.0',
   local_decision: (context) => {
     const record = scopeRecord(context);
+    // Hook-invocation absent branch (ADR-050): an absent signal record is
+    // delivered as the assertion_count record, which has no
+    // unestablished_assertions field. Mirror readMockSignal's absent-safe read
+    // (ct-int-005.ts), but absence here is not a clean zero — refuse to guess.
+    if (record.unestablished_assertions === undefined) {
+      return absentSignalVerdict(record);
+    }
     const signal = readUnestablishedSignal(record);
     const count = signal.count;
     const reasons = signal.reasons;

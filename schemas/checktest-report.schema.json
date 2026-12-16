@@ -351,6 +351,10 @@
           "description": "Per-declaration unclassified-construct signal. Present-only on per-declaration records.",
           "$ref": "#/$defs/countReasons"
         },
+        "mock_interception_unverified": {
+          "description": "Per-declaration mock-interception-unverified signal (ADR-050). Present-only: emitted only when the record carries it.",
+          "$ref": "#/$defs/countReasons"
+        },
         "property_based": {
           "type": "boolean",
           "description": "Present-only when the producer detected property-based (@given) cases. Detection-affirmative only; a count is not case-exhaustive."

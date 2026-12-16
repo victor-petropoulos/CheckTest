@@ -1323,3 +1323,203 @@ describe('collectAnalysis — plan D.1 DIRECT static size proof (in-process)', (
     expect(loopTest).toBeUndefined();
   });
 });
+
+describe('ADR-050 — mock_interception_unverified (Python recognizer)', () => {
+  let dir: string | undefined;
+  afterEach(() => {
+    if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
+    dir = undefined;
+  });
+  function writeTest(source: string): string {
+    dir = mkdtempSync(join(tmpdir(), 'py-mock-signal-'));
+    const file = join(dir, 'test_mock_signal.py');
+    writeFileSync(file, source, 'utf8');
+    return file;
+  }
+
+  it('(a) with mock.patch as context-manager binding + assert on mock: record present, count correct', () => {
+    const output = collectAnalysis(
+      writeTest(
+        'from unittest import mock\n' +
+          '\n' +
+          'def test_patch():\n' +
+          "    with mock.patch('mod.f') as m:\n" +
+          '        m()\n' +
+          '        assert m.called\n',
+      ),
+    );
+    const tests = output.tests ?? [];
+    expect(tests).toHaveLength(1);
+    const rec = tests[0].evidence['assertion_count'];
+    expect(rec.value).toBe(1);
+    expect(rec.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+    const mi = tests[0].evidence['mock_interception_unverified'];
+    expect(mi).toBeDefined();
+    expect(mi?.type).toBe('mock_interception_unverified');
+    expect(mi?.value).toBe(1);
+    expect(mi?.availability).toBe(Availability.KNOWN);
+    expect(mi?.provenance).toBe(Provenance.DIRECT);
+    expect(mi?.evidenceStrength).toBe(EvidenceStrength.SYNTAX_OBSERVED);
+  });
+
+  it('(b) plain assert on a local value: record absent', () => {
+    const output = collectAnalysis(writeTest('def test_plain():\n' + '    x = 1\n' + '    assert x == 1\n'));
+    const tests = output.tests ?? [];
+    expect(tests).toHaveLength(1);
+    expect(tests[0].evidence['mock_interception_unverified']).toBeUndefined();
+  });
+
+  it('(c) monkeypatch fixture-arg binding: setattr target recognized, record present', () => {
+    const output = collectAnalysis(
+      writeTest('def test_x(monkeypatch):\n' + "    monkeypatch.setattr(m, 'f', fake)\n" + '    assert m.f is fake\n'),
+    );
+    const tests = output.tests ?? [];
+    expect(tests).toHaveLength(1);
+    const mi = tests[0].evidence['mock_interception_unverified'];
+    expect(mi).toBeDefined();
+    expect(mi?.value).toBe(1);
+  });
+
+  it('(d) mock binding referenced inside loop assert: record present, count correct, no established claim', () => {
+    const output = collectAnalysis(
+      writeTest(
+        'from unittest import mock\n' +
+          '\n' +
+          'def test_loop_mock():\n' +
+          '    m = mock.Mock()\n' +
+          '    for _ in [1]:\n' +
+          '        m()\n' +
+          '        assert m.called\n',
+      ),
+    );
+    const tests = output.tests ?? [];
+    expect(tests).toHaveLength(1);
+    const mi = tests[0].evidence['mock_interception_unverified'];
+    expect(mi).toBeDefined();
+    expect(mi?.value).toBe(1);
+    // M4: Negative assertion — established/direct unchanged (loop context: SYNTAX_OBSERVED)
+    const rec = tests[0].evidence['assertion_count'];
+    expect(rec.evidenceStrength).toBe(EvidenceStrength.SYNTAX_OBSERVED);
+  });
+
+  // Pin: mock.patch without 'as' should NOT record (no binding collected by design)
+  it('mock.patch without as: record absent (no binding)', () => {
+    const output = collectAnalysis(
+      writeTest('from unittest import mock\n\ndef test_no_as():\n    with mock.patch("mod.f"):\n        pass\n'),
+    );
+    const tests = output.tests ?? [];
+    expect(tests[0].evidence['mock_interception_unverified']).toBeUndefined();
+  });
+
+  // Pin: mocker fixture patch.object
+  it('mocker.patch.object: record present', () => {
+    const output = collectAnalysis(
+      writeTest('def test_mocker_obj(mocker):\n' + "    mocker.patch.object(m, 'f')\n" + '    assert m.f is fake\n'),
+    );
+    const tests = output.tests ?? [];
+    const mi = tests[0].evidence['mock_interception_unverified'];
+    expect(mi).toBeDefined();
+    expect(mi?.value).toBe(1);
+  });
+
+  // M3 Fix: Corrected test title — this is patcher.start(), not patch.object
+  // Pin: patcher.start() assignment pattern
+  it('patcher.start() from mock.patch: binding recognized', () => {
+    const output = collectAnalysis(
+      writeTest(
+        'import mock\n\ndef test_patcher_start():\n    patcher = mock.patch("mod.f")\n    m = patcher.start()\n    assert m.called\n',
+      ),
+    );
+    const tests = output.tests ?? [];
+    const mi = tests[0].evidence['mock_interception_unverified'];
+    expect(mi).toBeDefined();
+    expect(mi?.value).toBe(1);
+  });
+
+  // Pin: mocker.patch (attribute call on mocker fixture)
+  // mocker.patch('mod.f') patches mod.f and returns the mock, but in this test pattern
+  // we need to capture that mock. Here we test that the call form is recognized.
+  it('mocker.patch: record absent when mock binding not referenced in assert', () => {
+    const output = collectAnalysis(
+      writeTest('def test_mocker_patch(mocker):\n' + "    mocker.patch('mod.f')\n" + '    assert True\n'),
+    );
+    const tests = output.tests ?? [];
+    // No mock binding is created by mocker.patch alone (it patches in place)
+    // So mock_interception_unverified should be absent
+    expect(tests[0].evidence['mock_interception_unverified']).toBeUndefined();
+  });
+
+  // Pin: patcher.start() assignment pattern
+  it('patcher.start() assignment: binding recognized', () => {
+    const output = collectAnalysis(
+      writeTest(
+        'from unittest import mock\n' +
+          '\n' +
+          'def test_start_assignment():\n' +
+          '    patcher = mock.patch("mod.f")\n' +
+          '    m = patcher.start()\n' +
+          '    assert m.called\n',
+      ),
+    );
+    const tests = output.tests ?? [];
+    const mi = tests[0].evidence['mock_interception_unverified'];
+    expect(mi).toBeDefined();
+    expect(mi?.value).toBe(1);
+  });
+
+  // M2: Non-mock receiver regression — client.patch() and worker.start() should NOT produce mock_interception_unverified
+  // Note: Using assignment + assertion to discriminate: if receiver gating regresses to any-receiver,
+  // the assignment binds r and the assert references it → record present → test fails.
+  it('client.patch() with non-mock receiver: record absent', () => {
+    const output = collectAnalysis(
+      writeTest('def test_client_patch():\n    r = client.patch("/x")\n    assert r.status_code == 200\n'),
+    );
+    const tests = output.tests ?? [];
+    expect(tests[0].evidence['mock_interception_unverified']).toBeUndefined();
+  });
+
+  it('worker.start() with non-mock binding: record absent', () => {
+    const output = collectAnalysis(writeTest('def test_worker_start():\n    w = worker.start()\n    assert w.ready\n'));
+    const tests = output.tests ?? [];
+    expect(tests[0].evidence['mock_interception_unverified']).toBeUndefined();
+  });
+
+  // Pin: unittest.mock.patch (attribute-form receiver)
+  it('unittest.mock.patch: record present', () => {
+    const output = collectAnalysis(
+      writeTest(
+        'from unittest import mock\n\ndef test_unittest_mock_patch():\n    patcher = unittest.mock.patch("mod.f")\n    m = patcher.start()\n    assert m.called\n',
+      ),
+    );
+    const tests = output.tests ?? [];
+    const mi = tests[0].evidence['mock_interception_unverified'];
+    expect(mi).toBeDefined();
+    expect(mi?.value).toBe(1);
+  });
+
+  // Pin: unittest.mock.patch.object (assignment form → hits isObjectPatchOnMockModule helper)
+  it('unittest.mock.patch.object assignment: record present', () => {
+    const output = collectAnalysis(
+      writeTest(
+        'from unittest import mock\n\ndef test_unittest_mock_object_assign():\n    m = unittest.mock.patch.object("mod.f")\n    assert m.called\n',
+      ),
+    );
+    const tests = output.tests ?? [];
+    const mi = tests[0].evidence['mock_interception_unverified'];
+    expect(mi).toBeDefined();
+    expect(mi?.value).toBe(1);
+  });
+
+  // Pin: unittest.mock.patch.object (call form, m in assert)
+  it('unittest.mock.patch.object: record present', () => {
+    const output = collectAnalysis(
+      writeTest(
+        'from unittest import mock\n\ndef test_unittest_mock_object():\n    unittest.mock.patch.object(m, "f")\n    assert m.f is fake\n',
+      ),
+    );
+    const tests = output.tests ?? [];
+    const mi = tests[0].evidence['mock_interception_unverified'];
+    expect(mi).toBeDefined();
+    expect(mi?.value).toBe(1);
+  });
+});

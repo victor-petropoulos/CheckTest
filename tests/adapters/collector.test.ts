@@ -1499,3 +1499,75 @@ describe('collectAnalysis — plan D.1 DIRECT loop-candidate proof (in-process)'
     expect(tests[0].evidence['execution_proof']).toBeUndefined();
   });
 });
+
+describe('ADR-050 — mock_interception_unverified (TS recognizer)', () => {
+  const collectFile = (src: string) => collectAnalysis(writeFixture(src), TestType.UNIT);
+
+  it('(a) spy binding rooted at expect: record present, count correct, established unchanged', () => {
+    const output = collectFile(
+      `import { expect, it, vi } from 'vitest';\nit('spy', () => {\n  const spy = vi.spyOn(console, 'log');\n  console.log('x');\n  expect(spy).toHaveBeenCalled();\n});\n`,
+    );
+    const tests = output.tests ?? [];
+    expect(tests).toHaveLength(1);
+    const rec = tests[0].evidence[EVIDENCE_ASSERTION_COUNT];
+    // established unchanged — the assertion executes; only interception effectiveness is unverified
+    expect(rec.value).toBe(1);
+    expect(rec.evidenceStrength).toBe(EvidenceStrength.EXECUTION_ESTABLISHED);
+    const mi = tests[0].evidence['mock_interception_unverified'];
+    expect(mi).toBeDefined();
+    expect(mi?.type).toBe('mock_interception_unverified');
+    expect(mi?.value).toBe(1);
+    expect(mi?.availability).toBe(Availability.KNOWN);
+    expect(mi?.provenance).toBe(Provenance.DIRECT);
+    expect(mi?.evidenceStrength).toBe(EvidenceStrength.SYNTAX_OBSERVED);
+  });
+
+  it('(b) straight-line expect on a real non-mock object: record absent', () => {
+    const output = collectFile(`${JEST_IMPORT}it('real', () => { expect(1).toBe(1); });\n`);
+    const tests = output.tests ?? [];
+    expect(tests).toHaveLength(1);
+    expect(tests[0].evidence['mock_interception_unverified']).toBeUndefined();
+  });
+
+  it('(c) DI-injected mock (known-noisy): pins actual behavior', () => {
+    // Known-noisy case: mock passed as constructor arg / plain object, NOT created
+    // via jest.fn/vi.fn/spyOn. The mock-specific matcher (toHaveBeenCalled) makes the
+    // assertion mock-dependent under the matcher heuristic, so the record FIRES.
+    // Pinned (not asserted absent) — severity warning + non-claim text absorb noise
+    // (ADR-050 / plan risk). If heuristic changes, update this pin with reason.
+    const output = collectFile(
+      `${JEST_IMPORT}it('di', () => {\n  const dep = { run: () => 1 };\n  expect(dep.run).toHaveBeenCalled();\n});\n`,
+    );
+    const tests = output.tests ?? [];
+    const mi = tests[0].evidence['mock_interception_unverified'];
+    expect(mi).toBeDefined();
+    expect(mi?.value).toBe(1);
+  });
+
+  it('(d) jest.fn binding + mock-interaction matcher: recognized', () => {
+    // Pins: in-test jest.fn() binding + toHaveBeenCalled matcher => mock-dependent.
+    // (A bare file-scoped jest.mock('./dep') without a variable binding is not a
+    // collected name-binding by design; mock-interaction matcher still catches
+    // mock-API assertions. See ADR-050 recognizer notes.)
+    const output = collectFile(
+      `${JEST_IMPORT}it('calls dep', () => {\n  const fn = jest.fn();\n  fn();\n  expect(fn).toHaveBeenCalled();\n});\n`,
+    );
+    const tests = output.tests ?? [];
+    const mi = tests[0].evidence['mock_interception_unverified'];
+    expect(mi).toBeDefined();
+    expect(mi?.value).toBe(1);
+  });
+
+  it('(e) spy binding inside loop: record present with correct count (no established claim)', () => {
+    // Loop body is not straight-line; do not assert EXECUTION_ESTABLISHED.
+    // Pins existing behavior (probe-verified): mock-dependent count is recorded.
+    const output = collectFile(
+      `${JEST_IMPORT}it('loop spy', () => {\n  const obj = { m: (n: number) => n };\n  const spy = jest.spyOn(obj, 'm');\n  for (const n of [1]) {\n    obj.m(n);\n    expect(spy).toHaveBeenCalled();\n  }\n});\n`,
+    );
+    const tests = output.tests ?? [];
+    expect(tests).toHaveLength(1);
+    const mi = tests[0].evidence['mock_interception_unverified'];
+    expect(mi).toBeDefined();
+    expect(mi?.value).toBe(1);
+  });
+});

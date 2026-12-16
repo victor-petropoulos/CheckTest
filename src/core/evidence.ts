@@ -63,6 +63,9 @@ export const EVIDENCE_TYPES = [
   // member per ADR-048 (§1) — appended after `unestablished_assertion`, additive
   // at schema 0.5. Its only consumer is CT-INT-003.local_decision.
   'execution_proof',
+  // ADR-050 / ADR-035 amendment 2026-12-15: gap-vocabulary signal (present-only,
+  // count >= 0, no COVERAGE_RANK). Engine stays type-blind (ADR-035:41-42).
+  'mock_interception_unverified',
 ] as const;
 export type EvidenceType = (typeof EVIDENCE_TYPES)[number];
 
@@ -199,6 +202,13 @@ export interface EvidenceRecord {
    */
   unclassified_constructs?: { count: number; reasons: string[] };
   /**
+   * ADR-050 — mock-interception-unverified evidence (gap-vocabulary signal, present-only).
+   * Additive, optional: absent (undefined) when no assertions depend on mocks whose
+   * interception effectiveness cannot be verified statically; never serialized as
+   * `{count:0, reasons:[]}`. Provenance DIRECT, scope `test-body`.
+   */
+  mock_interception_unverified?: { count: number; reasons: string[] };
+  /**
    * DPC-4 (WP4.1) — provider identity for EXTERNAL provenance records.
    * Only meaningful when `provenance === Provenance.EXTERNAL`; DIRECT and
    * DERIVED records never carry these. Undefined for non-EXTERNAL records and
@@ -283,6 +293,7 @@ export type MakeEvidenceBaseParams = {
   conflicts?: EvidenceConflict[];
   unestablished_assertions?: { count: number; reasons: string[] };
   unclassified_constructs?: { count: number; reasons: string[] };
+  mock_interception_unverified?: { count: number; reasons: string[] };
   evidenceStrength?: EvidenceStrength;
   property_based?: boolean;
   covered_assertion_lines?: number[];
@@ -336,6 +347,9 @@ export function makeEvidenceRecord(params: MakeEvidenceParams): EvidenceRecord {
   }
   if (params.unclassified_constructs !== undefined) {
     record.unclassified_constructs = params.unclassified_constructs;
+  }
+  if (params.mock_interception_unverified !== undefined) {
+    record.mock_interception_unverified = params.mock_interception_unverified;
   }
   if (params.evidenceStrength !== undefined) {
     record.evidenceStrength = params.evidenceStrength;

@@ -9,8 +9,8 @@
  *     The report gains an additive `rules` array ONLY when >1 rule was evaluated
  *     (json.ts:370) — a single entry (even one repeated flag, deduped at
  *     cli.ts:218) keeps the legacy shape byte-for-byte.
- *  2. Top-level `ruleResults`/`summary` mirror the FIRST NAMED rule. That is a
- *     compatibility mirror, NOT an aggregate: per-rule numbers live in
+ *  2. Top-level `ruleResults`/`summary` aggregate ALL named rules (sum/union
+ *     across per-rule results). Per-rule numbers remain available in
  *     `rules[i].ruleResults`/`rules[i].summary`.
  *  3. D6 DRAFT opt-in: the loop iterates ONLY `options.rules` (cli.ts:890-893),
  *     never `allRules()`. A registered DRAFT rule is therefore absent from any
@@ -100,10 +100,22 @@ const DRAFT_RULE: RuleMetadata = { ...CT_INT_003, id: 'CT-DRAFT-902', status: Ru
  *     passes and it decides like its source rule.
  */
 const UNEVALUATED_DRAFT_RULE: RuleMetadata = { ...CT_INT_004, id: 'CT-DRAFT-903', status: RuleStatus.DRAFT };
+/**
+ * Synthetic DEPRECATED rule (F4): a clone of the ACTIVE CT-INT-001 carrying a
+ * `deprecatedSince` version, so the multi-rule vs single-rule envelope can be
+ * compared on the deprecation key without a shipped deprecated rule.
+ */
+const DEPRECATED_RULE: RuleMetadata = {
+  ...CT_INT_001,
+  id: 'CT-DEPR-904',
+  status: RuleStatus.DEPRECATED,
+  deprecatedSince: '0.5.0',
+};
 
 beforeAll(() => {
   registerRule(DRAFT_RULE);
   registerRule(UNEVALUATED_DRAFT_RULE);
+  registerRule(DEPRECATED_RULE);
 });
 
 describe('multi-rule report shape (--rule repeated)', () => {
@@ -134,7 +146,7 @@ describe('multi-rule report shape (--rule repeated)', () => {
     }
   });
 
-  it('top-level ruleResults/summary mirror the FIRST named rule — a compatibility mirror, NOT an aggregate', () => {
+  it('top-level ruleResults/summary aggregate ALL named rules; per-rule sub-reports stay intact', () => {
     // A single ACTIVE rule run gives the shape each rules[] entry must hold.
     const first = runCli(['--test', SUBJECT, '--type', 'UNIT', '--rule', 'CT-INT-001']);
     const single = first.json;
@@ -150,16 +162,21 @@ describe('multi-rule report shape (--rule repeated)', () => {
       'CT-INT-003',
     ]);
     expect(code).toBe(0);
+    // Per-rule sub-reports remain intact and match a single-rule run.
     expect(json.rules[0].ruleResults).toEqual(single.ruleResults);
     expect(json.rules[0].summary).toEqual(single.summary);
-    expect(json.ruleResults).toEqual(json.rules[0].ruleResults);
-    expect(json.summary).toEqual(json.rules[0].summary);
-    // The mirror is NOT the aggregate: the top-level counts cover rule ONE's
-    // per-rule records only, never the other rules' records. CT-COV-001 needs a
-    // `line_coverage` record (ct-cov-001.ts:22) that a bare --test run never
-    // supplies, so it decides INDETERMINATE — its per-rule summary
-    // (indeterminate: 1) is verified-live DIFFERENT from rule one's (pass: 1),
-    // while the top level still mirrors rule one exactly.
+    // Top-level aggregates every rule (not a first-rule mirror).
+    expect(json.ruleResults).toEqual([...json.rules[0].ruleResults, ...json.rules[1].ruleResults]);
+    const expectedSummary = { total: 0, pass: 0, fail: 0, indeterminate: 0, not_applicable: 0, failed: 0 };
+    for (const entry of json.rules) {
+      for (const k of Object.keys(expectedSummary) as (keyof typeof expectedSummary)[]) {
+        expectedSummary[k] += entry.summary[k];
+      }
+    }
+    expect(json.summary).toEqual(expectedSummary);
+
+    // Mixed case: CT-COV-001 decides INDETERMINATE (no line_coverage record) while
+    // CT-INT-001 passes — top-level summary is the sum of both per-rule summaries.
     stdout = '';
     const mixed = runCli(['--test', SUBJECT, '--type', 'UNIT', '--rule', 'CT-INT-001', '--rule', 'CT-COV-001']);
     expect(mixed.code).toBe(0);
@@ -173,11 +190,83 @@ describe('multi-rule report shape (--rule repeated)', () => {
       not_applicable: 0,
       failed: 0,
     });
-    // The top level equals rule one's bucket, NOT the sum of both buckets: an
-    // aggregate would read total 2 here, the mirror reads total 1.
-    expect(mixed.json.summary).toEqual(json.rules[0].summary);
-    expect(mixed.json.summary.total).toBe(1);
-    expect(mixed.json.summary).not.toEqual(mixed.json.rules[1].summary);
+    expect(mixed.json.summary).toEqual({
+      total: 2,
+      pass: 1,
+      fail: 0,
+      indeterminate: 1,
+      not_applicable: 0,
+      failed: 0,
+    });
+    expect(mixed.json.ruleResults.map((r: any) => r.rule_id).sort()).toEqual(['CT-COV-001', 'CT-INT-001']);
+  });
+
+  it('testResults carries ALL named rules per test (F2 regression)', () => {
+    const { code, json } = runCli([
+      '--test',
+      SUBJECT,
+      '--type',
+      'UNIT',
+      '--rule',
+      'CT-INT-001',
+      '--rule',
+      'CT-INT-003',
+    ]);
+    expect(code).toBe(0);
+    expect(json.testResults).toHaveLength(1);
+    const entry = json.testResults[0];
+    // Every named rule's verdict for this declaration is present, in rule order.
+    expect(entry.ruleResults.map((r: any) => r.rule_id)).toEqual(['CT-INT-001', 'CT-INT-003']);
+    for (const record of entry.ruleResults) {
+      expect(record.test_id).toBe(entry.test.id);
+    }
+    // Same findings as the authoritative top-level slice for this test.
+    expect(entry.ruleResults).toEqual(json.ruleResults.filter((r: any) => r.test_id === entry.test.id));
+  });
+
+  it('testResults with a file-level-only rule (CT-MUT-001): one entry per test, no index shift, no mislabel (F1 regression)', () => {
+    const twoTests = fixture('case-16-per-test-mixed');
+    const { code, json } = runCli([
+      '--test',
+      twoTests,
+      '--type',
+      'UNIT',
+      '--rule',
+      'CT-MUT-001',
+      '--rule',
+      'CT-INT-001',
+    ]);
+    expect(code).toBe(0);
+    // Pre-fix positional pairing dropped the first test and mislabeled the
+    // second under the synthesized CT-MUT-001 subject scope (testResults 1).
+    expect(json.testResults).toHaveLength(2);
+    const ids = json.testResults.map((t: any) => t.test.id);
+    expect(new Set(ids).size).toBe(2);
+    for (const entry of json.testResults) {
+      expect(entry.ruleResults.length).toBeGreaterThan(0);
+      for (const record of entry.ruleResults) {
+        // Each finding belongs to the declaration of its own entry.
+        expect(record.test_id).toBe(entry.test.id);
+        expect(record.rule_id).toBe('CT-INT-001');
+      }
+      expect(entry.ruleResults).toEqual(json.ruleResults.filter((r: any) => r.test_id === entry.test.id));
+    }
+    // The file-level-only verdict stays at the subject level, never on a test.
+    expect(json.ruleResults.some((r: any) => r.rule_id === 'CT-MUT-001' && r.test_id === undefined)).toBe(true);
+    expect(JSON.stringify(json.testResults)).not.toContain('CT-MUT-001');
+  });
+
+  it('multi-rule top-level omits deprecatedSince while single-rule carries it (F4)', () => {
+    const single = runCli(['--test', SUBJECT, '--type', 'UNIT', '--rule', DEPRECATED_RULE.id]);
+    expect(single.code).toBe(0);
+    expect(single.json.deprecatedSince).toBe('0.5.0');
+    stdout = '';
+    const multi = runCli(['--test', SUBJECT, '--type', 'UNIT', '--rule', 'CT-INT-001', '--rule', DEPRECATED_RULE.id]);
+    expect(multi.code).toBe(0);
+    expect(multi.json.rules).toHaveLength(2);
+    // No single evaluated rule exists in a multi-rule run: the top-level key is
+    // omitted deliberately (per-rule identity lives in rules[]).
+    expect(multi.json).not.toHaveProperty('deprecatedSince');
   });
 
   it('the same --rule repeated twice is deduped: single entry, no rules key (legacy shape)', () => {
@@ -372,19 +461,25 @@ describe('multi-rule exit code (decided = any rule decided)', () => {
     expect(parsed.rules).toHaveLength(2);
     expect(parsed.rules.every((r: any) => r.ruleResults.length === 0)).toBe(true);
     // Aborted scopes ARE counted as failed per rule (json.ts:242-246, the
-    // existing contract): the multi-rule FAILED analysis mirrors the
-    // single-rule one exactly, and the multi-rule mirror does not inflate the
-    // count beyond what a single rule run reports (verified live: single run
-    // → summary.failed 1, exit 2).
-    expect(parsed.summary.failed).toBe(1);
+    // existing contract): each per-rule sub-report counts its own abort, and the
+    // top-level summary aggregates across all rules (sum of per-rule summaries).
     expect(parsed.rules.every((r: any) => r.summary.failed === 1)).toBe(true);
+    expect(parsed.rules.every((r: any) => r.summary.total === 1)).toBe(true);
+    const expectedFailed = { total: 0, pass: 0, fail: 0, indeterminate: 0, not_applicable: 0, failed: 0 };
+    for (const r of parsed.rules) {
+      for (const k of Object.keys(expectedFailed) as (keyof typeof expectedFailed)[]) {
+        expectedFailed[k] += r.summary[k];
+      }
+    }
+    expect(parsed.summary).toEqual(expectedFailed);
+    expect(parsed.summary.failed).toBe(2);
   });
 
-  it('a rule that produces NO per-test verdict (CT-MUT-001, file-level C4) alongside a deciding rule -> exit 0 (OR across rules)', () => {
-    // CT-MUT-001 is the file-level-only rule (cli.ts:938 C4 special case): with
-    // no --mutation-report its subject-level evaluation is still decided
-    // (INDETERMINATE is a verdict), while the per-test buckets stay empty —
-    // verified live. The OR in anyDecided is what keeps the run at exit 0.
+  it('a file-level-only rule (CT-MUT-001, no per-test scopes) alongside a deciding rule -> exit 0 and per-rule sub-report carries its subject verdict', () => {
+    // CT-MUT-001 is file-level-only: with no --mutation-report its subject-level
+    // evaluation is still decided (INDETERMINATE is a verdict). The per-rule
+    // sub-report must serialize that subject scope so its total matches the
+    // top-level aggregate (splash-gap U1 fix).
     const { code, json } = runCli([
       '--test',
       SUBJECT,
@@ -398,13 +493,18 @@ describe('multi-rule exit code (decided = any rule decided)', () => {
     expect(code).toBe(0);
     expect(json.rules).toHaveLength(2);
     expect(json.evaluationStatus).toBe('EVALUATED');
+    expect(json.rules[1].rule).toBe('CT-MUT-001');
     expect(json.rules[1].summary).toEqual({
-      total: 0,
+      total: 1,
       pass: 0,
       fail: 0,
-      indeterminate: 0,
+      indeterminate: 1,
       not_applicable: 0,
       failed: 0,
     });
+    expect(json.rules[1].ruleResults).toHaveLength(1);
+    expect(json.rules[1].ruleResults[0].result).toBe('INDETERMINATE');
+    // Top-level aggregate includes the file-level-only subject scope.
+    expect(json.summary.total).toBe(json.rules[0].summary.total + json.rules[1].summary.total);
   });
 });
