@@ -35,12 +35,20 @@ serializes byte-identically (`src/reporters/json.ts:369-432`).
 | `schemaVersion`    | required | `"0.6"`                                           | Wire version (`REPORT_SCHEMA_VERSION` in `src/reporters/json.ts`, emitted in `toJson`).                        |
 | `testResults`      | required | array of per-test records                         | One record per evaluated declaration (`json.ts:361`); see §4.2.                                                |
 | `summary`          | required | object of counters                                | Verdict counts across scopes (`json.ts:234-259`, `:430`); see §4.7.                                            |
+| `rules`            | optional | array of per-rule sub-reports                     | Multi-rule sub-reports (`toJson` in `json.ts`, built by `buildRuleReports` in `cli.ts`); see below.             |
 | `adapter`          | optional | string                                            | Id of the adapter that produced the analysis (`json.ts:422`, ADR-035).                                         |
 | `decidedBy`        | optional | `flag` \| `manifest` \| `extension`               | Dispatch layer that selected the adapter (`json.ts:423`, `analysis.ts:126`).                                   |
 | `deprecatedSince`  | optional | string                                            | Version in which the evaluated rule was deprecated (`json.ts:428`); present-only.                              |
 | `kind`             | optional | string                                            | Present only on the no-adapter envelope variant, value `"check"`; a normal check report omits it.              |
 | `reasonCode`       | optional | string                                            | Present only on the no-adapter envelope, value `"NO_ADAPTER_MATCHED"`.                                         |
 | `reason`           | optional | string                                            | Human-readable no-adapter explanation; findings carry their own reasons.                                       |
+
+`rules[]` is present only when more than one rule was evaluated (`toJson` in
+`src/reporters/json.ts`, entries built by `buildRuleReports` in `src/cli.ts`).
+Each entry pins its own rule — `{rule, ruleResults, summary}` — plus a
+present-only per-rule `deprecatedSince` (the rule's deprecation version, omitted
+when the rule declares none, never an empty string). Top-level `deprecatedSince`
+is omitted on multi-rule runs because no single evaluated rule exists.
 
 Optional keys are **present-only**: the key is omitted when the underlying value
 is absent — never `null`, never an empty string, never a default. Unknown keys

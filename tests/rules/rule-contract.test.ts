@@ -42,14 +42,26 @@ import { CT_INT_004 } from '../../src/rules/ct-int-004';
 import { CT_COV_001 } from '../../src/rules/ct-cov-001';
 import { CT_MUT_001 } from '../../src/rules/ct-mut-001';
 import { CT_DEMO_001 } from '../../src/rules/ct-demo-001';
+import { CT_INT_005 } from '../../src/rules/ct-int-005';
+import { CT_FRESH_001 } from '../../src/rules/ct-fresh-001';
 import { derivedAppliesTo, getRule, registerRule, validateRule } from '../../src/rules/registry';
 
-/** Every rule in this repo's rule set. CT-DEMO-001 is demo-only; CT-INT-001 is
- * the only rule src/cli.ts registers into the production CLI. */
+/** Representative contract rule set: CT-INT-001 is one of the seven rules the
+ * CLI registers (`registerRule` calls in `main()`, src/cli.ts). CT-DEMO-001 is
+ * demo-only and never registered; SHIPPED_RULES below covers the full fleet. */
 const CONTRACT_RULES: RuleMetadata[] = [CT_INT_001];
 
-/** Every rule shipped in src/rules — all six must pass validateRule. */
-const SHIPPED_RULES: RuleMetadata[] = [CT_INT_001, CT_INT_003, CT_INT_004, CT_COV_001, CT_MUT_001, CT_DEMO_001];
+/** Every rule shipped in src/rules — all eight must pass validateRule. */
+const SHIPPED_RULES: RuleMetadata[] = [
+  CT_INT_001,
+  CT_INT_003,
+  CT_INT_004,
+  CT_INT_005,
+  CT_COV_001,
+  CT_MUT_001,
+  CT_DEMO_001,
+  CT_FRESH_001,
+];
 
 const FIXTURE = join(__dirname, '..', 'fixtures', 'ct-int-001', 'case-01-standard-assertion', 'sample.test.ts');
 

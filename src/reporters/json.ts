@@ -300,6 +300,9 @@ function summarize(scopes: readonly TestEvaluation[]): Json {
  */
 export interface RuleReport {
   rule: string;
+  // D7 present-only: the rule this sub-report pins; omitted when the rule
+  // declares none (never an empty string).
+  deprecatedSince?: string;
   ruleResults: Json[];
   summary: Json;
 }
@@ -376,9 +379,23 @@ export function toJson(
   // testResults base and dropped/mislabeled declarations (F1/F2). Subject
   // scopes match no declaration id and are excluded here by construction: the
   // subject-level fallback is never copied onto a declaration (plan D1).
+  //
+  // Triage debt U1: one-pass grouping is O(R·N) over the R·N evaluations,
+  // replacing the per-declaration `evaluations.filter` (O(R·N²)). Output is
+  // byte-identical: the Map's per-id lists are built in evaluation iteration
+  // order — the original order, i.e. rule order — and declarations are still
+  // visited in `tests` order. Null-test (subject) evaluations are skipped by
+  // construction, same predicate as the old filter.
+  const evaluationsByTestId = new Map<string, TestEvaluation[]>();
+  for (const e of evaluations) {
+    if (e.test === null) continue;
+    const bucket = evaluationsByTestId.get(e.test.id);
+    if (bucket !== undefined) bucket.push(e);
+    else evaluationsByTestId.set(e.test.id, [e]);
+  }
   const testResults = tests.flatMap((scope) => {
-    const perTest = evaluations.filter((e) => e.test !== null && e.test.id === scope.test.id);
-    return perTest.length > 0 ? [serializeTestResult(scope, perTest)] : [];
+    const perTest = evaluationsByTestId.get(scope.test.id);
+    return perTest !== undefined && perTest.length > 0 ? [serializeTestResult(scope, perTest)] : [];
   });
 
   const report: Json = {

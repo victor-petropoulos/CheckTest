@@ -61,7 +61,7 @@ const FIXTURE_IDS = [COV, MUT] as const;
 /** Ruling D-WP6-1: sidecar framework lines expect concrete-type verdicts → UNIT. */
 const UNIT_OPTIONS = { declaredType: TestType.UNIT };
 const TS_ADAPTER_ID = 'typescript-jest-adapter';
-/** The five registered rules (cli.ts:589-593 / harness.ts:126-132). */
+/** The five conformance-evaluated rules (local REGISTERED_RULES map; harness.ts ALLOWED_RULE_IDS; cli.ts registerRule composition). */
 const REGISTERED_RULES: Record<string, RuleMetadata> = {
   'CT-INT-001': CT_INT_001,
   'CT-INT-003': CT_INT_003,
@@ -341,7 +341,7 @@ describe('GROUP A: harness-independent invariants (external evidence)', () => {
   });
 
   describe('§B cat 12 / §D step 4 — rule-id subset', () => {
-    it('rule ids in these cells are a subset of the five registered rules (non-vacuous)', () => {
+    it('rule ids in these cells are a subset of the five conformance-evaluated rules (non-vacuous)', () => {
       const seen = new Set<string>();
       for (const run of [covWired, mutWired]) {
         for (const ev of run.evals.values()) {

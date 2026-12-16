@@ -1210,7 +1210,7 @@ export function runOneRule(
 export function buildRuleReports(
   runs: RuleRun[],
   analysis: AnalysisOutput,
-): { rule: string; ruleResults: unknown; summary: unknown }[] {
+): { rule: string; ruleResults: unknown; summary: unknown; deprecatedSince?: string }[] {
   return runs.map((r) => {
     // File-level-only rules (CT-MUT-001/CT-FRESH-001) carry their verdict on the
     // subject evaluation and produce no per-test scopes. Serialize that subject
@@ -1231,7 +1231,14 @@ export function buildRuleReports(
       ruleResults: unknown;
       summary: unknown;
     };
-    return { rule: r.rule.id, ruleResults: single.ruleResults, summary: single.summary };
+    // D7 present-only: each sub-report pins its own rule's deprecation version,
+    // omitted when the rule declares none (never an empty string).
+    return {
+      rule: r.rule.id,
+      ruleResults: single.ruleResults,
+      summary: single.summary,
+      ...(r.rule.deprecatedSince !== undefined ? { deprecatedSince: r.rule.deprecatedSince } : {}),
+    };
   });
 }
 
@@ -1552,7 +1559,8 @@ function serializeReport(options: Options, analysis: AnalysisOutput, runs: RuleR
     // No single evaluated rule exists in a multi-rule run, so the top-level
     // `deprecatedSince` ("the evaluated rule" per the schema) is deliberately
     // omitted — a per-rule deprecation cannot be stated for the whole report.
-    // Per-rule identity lives in `rules[]` (each sub-report pins its own rule).
+    // Per-rule identity lives in `rules[]` (each sub-report pins its own rule);
+    // per-rule deprecation lives on `rules[].deprecatedSince` (multi-rule runs).
     const mergedEvaluation = {
       status: anyEvaluated ? EvaluationStatus.EVALUATED : EvaluationStatus.FAILED,
       finding: null,

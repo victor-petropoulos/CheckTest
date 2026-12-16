@@ -1720,7 +1720,7 @@ function isBindingContextReceiver(obj: StNode | null, objText: string, currentBi
 }
 
 /** Checks if inner receiver of .patch.object is mock/mocker/unittest.mock. */
-function isObjectPatchOnMockModule(innerAttr: StNode | null, innerObj: StNode | null, innerObjText: string): boolean {
+function isObjectPatchOnMockModule(innerObj: StNode | null, innerObjText: string): boolean {
   // Check if inner receiver is mocker/mock (identifier)
   if (innerObj?.type === 'identifier' && (innerObjText === 'mock' || innerObjText === 'mocker')) {
     return true;
@@ -1753,8 +1753,7 @@ function hasPatchOrObjectAncestor(fn: StNode, currentBindings: Set<string>): boo
   // Also: patcher.start() where patcher is a known mock binding
   if (name === 'object') {
     const innerObj = obj?.childForFieldName('object') ?? null;
-    const innerAttr = obj?.childForFieldName('attribute') ?? null;
-    if (isObjectPatchOnMockModule(innerAttr, innerObj, innerObj?.text ?? '')) {
+    if (isObjectPatchOnMockModule(innerObj, innerObj?.text ?? '')) {
       return true;
     }
     // patcher.start() where patcher is a known mock binding
@@ -1780,7 +1779,7 @@ function isPythonMockFactoryCall(node: StNode, currentBindings: Set<string> = ne
   return false;
 }
 
-function getAsPatternAlias(node: StNode, asPat: StNode): StNode | null {
+function getAsPatternAlias(asPat: StNode): StNode | null {
   return asPat.childForFieldName('alias') ?? (asPat.children ?? []).find((c) => c.type === 'as_pattern_target') ?? null;
 }
 
@@ -1793,7 +1792,7 @@ function collectMockFromWithItem(node: StNode, names: Set<string>): void {
   if (asPat !== null) {
     const innerCall = (asPat.children ?? []).find((c) => c.type === 'call') ?? null;
     if (innerCall !== null && isPythonMockFactoryCall(innerCall, names)) {
-      const alias = getAsPatternAlias(node, asPat);
+      const alias = getAsPatternAlias(asPat);
       if (alias !== null) collectPatternIdentifiers(alias, names);
     }
   } else if (isPythonMockFactoryCall(value, names)) {
@@ -1831,10 +1830,9 @@ function collectMockFromCall(node: StNode, names: Set<string>): void {
 
   // mocker.patch.object/unittest.mock.patch.object
   if (attr.text === 'object' && obj.type === 'attribute') {
-    const innerAttr = obj.childForFieldName('attribute');
     const innerRecv = obj.childForFieldName('object');
     const innerRecvText = innerRecv?.text ?? '';
-    if (isObjectPatchOnMockModule(innerAttr, innerRecv, innerRecvText)) {
+    if (isObjectPatchOnMockModule(innerRecv, innerRecvText)) {
       addFirstArgAsTarget();
     }
   }
@@ -1860,6 +1858,9 @@ function collectPythonMockBindings(body: StNode, paramNames: readonly string[]):
     if (node.type === 'call') {
       collectMockFromCall(node, names);
     }
+    // Intentional asymmetry: bindings skip nested defs (bindings do not cross a def boundary —
+    // Python scoping), while collectMockDependentAssertions attributes assertions anywhere in
+    // the body (a nested-def assertion referencing a body-level binding depends on it). By design.
     if (PYTHON_NESTED_DEF_TYPES.has(node.type) && node !== body) return;
     for (let i = 0; i < node.childCount; i += 1) {
       const child = node.child(i);

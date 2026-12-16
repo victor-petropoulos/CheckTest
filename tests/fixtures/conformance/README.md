@@ -2,7 +2,7 @@
 
 **Type:** Reference (Diátaxis). **Audience:** conformance-harness implementer and adapter implementers. **Spec:** [docs/adapter-conformance.md](../../docs/adapter-conformance.md). **Wire contract:** [docs/reporting-contract.md](../../docs/reporting-contract.md) at `schemaVersion: 0.5`.
 
-Shared, hand-checkable fixtures for the conformance-harness scope (§5.3–5.4; Baseline:1806-1844). Each entry has a stable ID, one source example per supported language where semantics permit, and a `<ID>.expected.json` sidecar. Sidecars describe expected normalized evidence, verdicts and diagnostics; they are **expectations**, not reports, and no sidecar claims to be a valid 0.5 report. Any value they carry uses the 0.5 vocabulary and field names (`schemas/checktest-report.schema.json:287-357,361-426`). No fixture introduces a new rule: applicability is limited to the five registered rules CT-INT-001, CT-INT-003, CT-INT-004, CT-COV-001, CT-MUT-001 (`docs/rules/catalog.md:24,179-183`).
+Shared, hand-checkable fixtures for the conformance-harness scope (§5.3–5.4; Baseline:1806-1844). Each entry has a stable ID, one source example per supported language where semantics permit, and a `<ID>.expected.json` sidecar. Sidecars describe expected normalized evidence, verdicts and diagnostics; they are **expectations**, not reports, and no sidecar claims to be a valid 0.5 report. Any value they carry uses the 0.5 vocabulary and field names (`schemas/checktest-report.schema.json:287-357,361-426`). No fixture introduces a new rule: applicability is limited to the five conformance-evaluated rules CT-INT-001, CT-INT-003, CT-INT-004, CT-COV-001, CT-MUT-001 (`docs/rules/catalog.md` Rule Catalog; rule metadata in `src/rules/ct-*.ts`).
 
 Evidence shorthand: **AC** = `assertion_count`; **UA** = the `unestablished_assertions` signal on the per-declaration AC record; **UC** = the `unclassified_constructs` signal on that record. Every expected evidence record carries the required 0.5 fields `value`, `availability`, `provenance`, `source`, `collector_version`, `scope`, `coverage` (`schemas/checktest-report.schema.json:290`). Source/version constants: TS `typescript-jest-adapter` / `0.1.0` (`src/adapters/typescript/support.ts:33-37`), Python `python-pytest-adapter` / `0.1.0` (`src/adapters/python/support.ts:23-27`). Verdict vocabulary: `PASS | FAIL | INDETERMINATE | N/A` (`schemas/checktest-report.schema.json:197-200`); an aborted scope has **no** verdict and `evaluationStatus: FAILED` (`schemas/checktest-report.schema.json:163-166`).
 
@@ -160,7 +160,7 @@ Twin policy: TS (jest/vitest) and Python (pytest) twins exist for scenarios whos
 - **Language + framework:** TypeScript/vitest; Python/pytest twin.
 - **Expected discovery:** 0 declarations.
 - **Expected normalized evidence:** empty envelope and per-test evidence maps; no diagnostics invented.
-- **Expected applicability:** `[]`. All five registered rules apply to all five concrete types, so N/A is unreachable in shipped registrations (`docs/rules/catalog.md:24`); CT-DEMO-001 is an unregistered test-only stub and is not used (`docs/rules/catalog.md:179-183`).
+- **Expected applicability:** `[]`. Six of the seven registered rules (CT-INT-001, CT-INT-003, CT-INT-004, CT-INT-005, CT-COV-001, CT-FRESH-001) apply to all five concrete types (UNIT, COMPONENT, INTEGRATION, CONTRACT, E2E) and CT-MUT-001 applies to UNIT + COMPONENT, so at least one registered rule applies to every concrete type and N/A is unreachable in shipped registrations (`docs/rules/catalog.md` Rule Catalog; `applies_to` in `src/rules/ct-*.ts`); CT-DEMO-001 is an unregistered test-only stub and is not used (`docs/rules/catalog.md` CT-DEMO-001 entry).
 - **Expected verdict:** none (`null`); zero scopes, `evaluationStatus: FAILED`, `ruleResults: []`, `testResults: []`.
 - **Expected explanation:** absence of declarations is absence of evaluation, not a PASS or FAIL (`docs/reporting-contract.md:92-97`).
 - **Expected diagnostics:** no-adapter path is NOT used here: the file is supported, it simply yields zero scopes.
@@ -213,7 +213,7 @@ Twin policy: TS (jest/vitest) and Python (pytest) twins exist for scenarios whos
 | CF-COV-001 | external coverage | CT-COV-001 PASS, file-level only |
 | CF-MUT-001 | external mutation | CT-MUT-001 PASS, file-level only |
 
-All 13 scenarios from Baseline:1828-1842 are represented; CF-DISC-001 adds explicit discovery/identity coverage. No sidecar uses a rule outside the five registered rules and none changes `schemaVersion` from `0.5`.
+All 13 scenarios from Baseline:1828-1842 are represented; CF-DISC-001 adds explicit discovery/identity coverage. No sidecar uses a rule outside the five conformance-evaluated rules (CT-INT-001, CT-INT-003, CT-INT-004, CT-COV-001, CT-MUT-001) and none changes `schemaVersion` from `0.5`.
 
 ## Sidecar placeholder convention
 

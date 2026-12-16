@@ -64,6 +64,67 @@
         "$ref": "#/$defs/finding"
       }
     },
+    "rules": {
+      "type": "array",
+      "description": "Per-rule sub-reports, present only when more than one rule was evaluated (multi-rule run). Each entry pins its own rule: `rule`, `ruleResults`, `summary`, and optional present-only `deprecatedSince`. Absent on single-rule runs so the legacy envelope stays byte-identical.",
+      "items": {
+        "type": "object",
+        "required": ["rule", "ruleResults", "summary"],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "description": "Rule id this sub-report pins."
+          },
+          "deprecatedSince": {
+            "type": "string",
+            "description": "Version in which this rule was deprecated. Present only when the rule declares one; omitted, never an empty string."
+          },
+          "ruleResults": {
+            "type": "array",
+            "description": "This rule's findings in scope order.",
+            "items": {
+              "$ref": "#/$defs/finding"
+            }
+          },
+          "summary": {
+            "type": "object",
+            "description": "This rule's verdict counters (total, pass, fail, indeterminate, not_applicable, failed), same shape as the top-level `summary`.",
+            "required": ["total", "pass", "fail", "indeterminate", "not_applicable", "failed"],
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Number of evaluation scopes for this rule."
+              },
+              "pass": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "fail": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Scopes whose rule verdict is FAIL. Does not include aborted scopes."
+              },
+              "indeterminate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "not_applicable": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Scopes that did not end in a clean PASS: FAIL verdicts plus aborted scopes."
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
     "schemaVersion": {
       "const": "0.6",
       "description": "Wire-contract version. 0.6 adds the OPTIONAL per-declaration advisory flaky-signal evidence record (ADR-049), continuing the 0.5 additive lineage (0.5 added the OPTIONAL adapter/decidedBy envelope fields and the JSON-only no-adapter envelope); nothing removed or renamed. Bumped only when the report shape changes meaningfully, never per run."

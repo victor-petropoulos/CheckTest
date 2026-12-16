@@ -269,6 +269,29 @@ describe('multi-rule report shape (--rule repeated)', () => {
     expect(multi.json).not.toHaveProperty('deprecatedSince');
   });
 
+  it('per-rule deprecatedSince: rules[] entry for a deprecated rule carries it, non-deprecated entries omit the key (L-4)', () => {
+    const multi = runCli(['--test', SUBJECT, '--type', 'UNIT', '--rule', 'CT-INT-001', '--rule', DEPRECATED_RULE.id]);
+    expect(multi.code).toBe(0);
+    expect(multi.json.rules).toHaveLength(2);
+    const active = multi.json.rules.find((r: any) => r.rule === 'CT-INT-001');
+    const deprecated = multi.json.rules.find((r: any) => r.rule === DEPRECATED_RULE.id);
+    expect(deprecated.deprecatedSince).toBe('0.5.0');
+    // Present-only: a rule that declares none omits the key (never an empty string).
+    expect(active).not.toHaveProperty('deprecatedSince');
+    // Top-level stays absent in a multi-rule run (F4 preserved).
+    expect(multi.json).not.toHaveProperty('deprecatedSince');
+  });
+
+  it('single-rule DEPRECATED_RULE run keeps the legacy shape: no rules key (rules[] length>1 gate)', () => {
+    // Top-level `deprecatedSince` for this single-rule path is pinned by the F4
+    // test above; here only the rules-key absence is pinned.
+    const { code, json } = runCli(['--test', SUBJECT, '--type', 'UNIT', '--rule', DEPRECATED_RULE.id]);
+    expect(code).toBe(0);
+    expect(json).not.toHaveProperty('rules');
+    expect(json.ruleResults).toHaveLength(1);
+    expect(json.ruleResults[0].rule_id).toBe(DEPRECATED_RULE.id);
+  });
+
   it('the same --rule repeated twice is deduped: single entry, no rules key (legacy shape)', () => {
     const { code, json } = runCli([
       '--test',

@@ -1437,8 +1437,8 @@ describe('ADR-050 — mock_interception_unverified (Python recognizer)', () => {
   });
 
   // Pin: mocker.patch (attribute call on mocker fixture)
-  // mocker.patch('mod.f') patches mod.f and returns the mock, but in this test pattern
-  // we need to capture that mock. Here we test that the call form is recognized.
+  // mocker.patch patches in place and creates no mock binding —
+  // mock_interception_unverified stays absent.
   it('mocker.patch: record absent when mock binding not referenced in assert', () => {
     const output = collectAnalysis(
       writeTest('def test_mocker_patch(mocker):\n' + "    mocker.patch('mod.f')\n" + '    assert True\n'),

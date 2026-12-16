@@ -11,7 +11,7 @@
  *
  * Pinned against the implementer's landed `src/cli.ts` (tasks 2-4), not a global
  * pre-task-2 RED. The zero-ACTIVE branch (activeRules.length === 0 → stderr
- * warning + `rules: []`) is unreachable through `main()`, which registers six
+ * warning + `rules: []`) is unreachable through `main()`, which registers seven
  * ACTIVE rules before dispatch; it is asserted as "unreachable" here, never
  * claimed exercised.
  */
@@ -271,7 +271,7 @@ describe('CLI plan: read-only (writes no report file, embeds no report)', () => 
 });
 
 describe('CLI plan: zero-ACTIVE branch is unreachable via main() (NOT exercised)', () => {
-  // main() registers six ACTIVE rules BEFORE dispatching to runPlan, so
+  // main() registers seven ACTIVE rules BEFORE dispatching to runPlan, so
   // allRules().filter(status === ACTIVE) is never empty on the CLI path. The
   // zero-ACTIVE branch (activeRules.length === 0 → stderr warning + rules: [])
   // therefore cannot be reached through `checktest plan` and is NOT evaluated

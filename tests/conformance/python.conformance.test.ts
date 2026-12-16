@@ -68,7 +68,7 @@ const NOT_APPLICABLE_IDS = ['CF-COV-001', 'CF-MUT-001'] as const;
 /** Ruling D-WP6-1: sidecar framework lines expect concrete-type verdicts → UNIT. */
 const UNIT_OPTIONS = { declaredType: TestType.UNIT };
 const PY_ADAPTER_ID = 'python-pytest-adapter'; // src/adapters/python/support.ts:24
-/** §D step 4 / README: the five registered rules only. */
+/** §D step 4 / README: the five conformance-evaluated rules only (ALLOWED_RULE_IDS). */
 const ALLOWED_RULE_IDS = new Set(['CT-INT-001', 'CT-INT-003', 'CT-INT-004', 'CT-COV-001', 'CT-MUT-001']);
 /** §B cat 6 (schemas/checktest-report.schema.json:290): required per-record fields. */
 const REQUIRED_AC_FIELDS = [
@@ -871,7 +871,7 @@ describe('GROUP A: harness-independent conformance invariants (python)', () => {
   });
 
   describe('§B cat 12 — no new rules', () => {
-    it('rule ids in actual findings are a subset of the five registered rules', () => {
+    it('rule ids in actual findings are a subset of the five conformance-evaluated rules', () => {
       const seen = new Set<string>();
       for (const r of unitResults.values()) for (const f of r.actual.findings) seen.add(f.rule_id);
       expect(seen.size).toBeGreaterThan(0); // non-vacuous: findings were produced

@@ -87,6 +87,18 @@ describe('config parsing', () => {
     );
   });
 
+  it('rejects a non-boolean execution_proof value', () => {
+    expect(() =>
+      parseConfig(JSON.stringify({ rules: { 'CT-INT-003': { execution_proof: 'yes' } } }), KNOWN_RULE_IDS),
+    ).toThrow(UsageError);
+  });
+
+  it('rejects a non-boolean mock_dependency_flag value', () => {
+    expect(() =>
+      parseConfig(JSON.stringify({ rules: { 'CT-INT-001': { mock_dependency_flag: 1 } } }), KNOWN_RULE_IDS),
+    ).toThrow(UsageError);
+  });
+
   it('rejects a non-object config', () => {
     expect(() => parseConfig('42', KNOWN_RULE_IDS)).toThrow(UsageError);
   });
