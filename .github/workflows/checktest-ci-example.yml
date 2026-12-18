@@ -1,0 +1,412 @@
+# Example consumer integration — NOT a gate for this repository.
+# Thin orchestration around the public `checktest` CLI (P4.3/P4.4,
+# docs/integrations/ci.md): pinned CLI version, config validation, explicit
+# scope, machine-readable report, optional read-only baseline comparison,
+# concise PR summary answering the roadmap §4.5 questions, reliable-location
+# annotations only (file-level on the explicit scope file; never line/column),
+# exit per CLI-evaluated policy, artifacts preserved, tool vs analysis
+# failures distinct.
+#
+# Consumer usage: copy this file to .github/workflows/checktest.yml, set the
+# env inputs below, and change `on:` to `pull_request` (plain pull_request,
+# never pull_request_target). `permissions: contents: read` and no secrets keep
+# untrusted fork PR code unprivileged. Analysis runs never create or update a
+# baseline (docs/baseline-contract.md §2.4); updating is a separate,
+# intentionally authorized job.
+#
+# Action pins follow the repository convention (major version tags); pin to
+# immutable commit SHAs if your repository requires that.
+name: checktest-ci-example
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: 'Optional baseline path to compare against (read-only; empty = no baseline)'
+        required: false
+        default: ''
+
+jobs:
+  checktest:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      # Wrapper steps: 1) validate config via `doctor --config --json`;
+      # 2) optional `baseline validate` + `baseline compare` (read-only);
+      # 3) `check --format json --no-log` with the policy config; 4) summary +
+      # result.env. The CLI owns the 0/1/2 exit code; the wrapper never
+      # recomputes policy.
+      - name: Run CheckTest CI wrapper
+        id: checktest
+        env:
+          CHECKTEST_CLI_VERSION: '2.8.0'
+          CHECKTEST_CONFIG: examples/ci/checktest.config.json
+          CHECKTEST_TEST: examples/ci/fixtures/sample.ts
+          CHECKTEST_TYPE: UNIT
+          CHECKTEST_BASELINE: ${{ inputs.baseline }}
+          CHECKTEST_REPOSITORY_ID: ${{ github.repository }}
+          CHECKTEST_OUT_DIR: checktest-artifacts
+        run: |
+          bash examples/ci/run-checktest-ci.sh
+
+      # Concise PR summary (roadmap §4.5): answers all nine questions from the
+      # machine-readable artifacts, never inlines the full report, and links to
+      # the artifact/run evidence. Writes pr-summary.md into the uploaded
+      # artifact directory and appends it to the job summary.
+      - name: Build CheckTest PR summary
+        if: always()
+        env:
+          CHECKTEST_OUT_DIR: checktest-artifacts
+          CHECKTEST_TEST: examples/ci/fixtures/sample.ts
+          CHECKTEST_TYPE: UNIT
+          CHECKTEST_ARTIFACT_NAME: checktest-artifacts
+          CHECKTEST_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -u
+          OUT_DIR="${CHECKTEST_OUT_DIR:-checktest-artifacts}"
+          REPORT="$OUT_DIR/report.json"
+          COMPARE="$OUT_DIR/baseline-compare.json"
+          RESULT_ENV="$OUT_DIR/result.env"
+          CHECK_STDERR="$OUT_DIR/check.stderr"
+          SUMMARY_OUT="$OUT_DIR/pr-summary.md"
+          mkdir -p "$OUT_DIR"
+
+          is_safe_path() {
+            case "$1" in
+              '' | /* | *$'\n'* | *$'\r'*) return 1 ;;
+            esac
+            printf '%s' "$1" | grep -Eq '^[A-Za-z0-9._/-]+$' || return 1
+            printf '%s' "$1" | grep -Eq '(^|/)\.\.(/|$)' && return 1
+            return 0
+          }
+          is_safe_token() {
+            case "$1" in
+              '' | *$'\n'* | *$'\r'*) return 1 ;;
+            esac
+            printf '%s' "$1" | grep -Eq '^[A-Za-z0-9_-]+$'
+          }
+          sanitize_num() {
+            case "$1" in
+              '' | *[!0-9]*) printf '0' ;;
+              *) printf '%s' "$1" ;;
+            esac
+          }
+          clean_text() {
+            printf '%s' "${1:-}" | tr -d '\r\n`' | cut -c1-240
+          }
+          envval() {
+            if [ -f "$RESULT_ENV" ]; then
+              awk -F= -v k="$1" '$1==k {sub(/^[^=]*=/,""); print; exit}' "$RESULT_ENV"
+            fi
+          }
+
+          STATUS="$(envval status)"
+          is_safe_token "$STATUS" || STATUS="unknown"
+          EXIT_CODE="$(envval exit_code)"
+          case "$EXIT_CODE" in
+            '' | *[!0-9]*) EXIT_CODE="?" ;;
+          esac
+          DISPOSITION="$(envval disposition)"
+          case "$DISPOSITION" in
+            BLOCKED | WARNED | CLEAR | NONE) ;;
+            *) DISPOSITION="NONE" ;;
+          esac
+          ENV_COMPLETENESS="$(envval completeness)"
+
+          REPORT_VALID=0
+          if [ -f "$REPORT" ] && jq -e '.schemaVersion' "$REPORT" >/dev/null 2>&1; then
+            REPORT_VALID=1
+          fi
+
+          if [ "$REPORT_VALID" -eq 1 ]; then
+            ANALYSIS_STATUS="$(jq -r '.analysisStatus // "unknown"' "$REPORT" 2>/dev/null || printf 'unknown')"
+            EVALUATION_STATUS="$(jq -r '.evaluationStatus // "unknown"' "$REPORT" 2>/dev/null || printf 'unknown')"
+            COMPLETENESS="$(jq -r '.completeness // "unknown"' "$REPORT" 2>/dev/null || printf 'unknown')"
+            REPORT_FILE="$(jq -r '.test.file // ""' "$REPORT" 2>/dev/null || true)"
+            REPORT_TYPE="$(jq -r '(.test.type // .test_type.value // "unknown")' "$REPORT" 2>/dev/null || printf 'unknown')"
+          else
+            ANALYSIS_STATUS="$(envval analysis_status)"
+            EVALUATION_STATUS="$(envval evaluation_status)"
+            COMPLETENESS="$ENV_COMPLETENESS"
+            REPORT_FILE=""
+            REPORT_TYPE=""
+          fi
+          is_safe_token "$ANALYSIS_STATUS" || ANALYSIS_STATUS="unknown"
+          is_safe_token "$EVALUATION_STATUS" || EVALUATION_STATUS="unknown"
+          is_safe_token "$COMPLETENESS" || COMPLETENESS="unknown"
+
+          if is_safe_path "$REPORT_FILE"; then
+            SCOPE_DISPLAY="$REPORT_FILE"
+          elif is_safe_path "${CHECKTEST_TEST:-}"; then
+            SCOPE_DISPLAY="$CHECKTEST_TEST"
+          else
+            SCOPE_DISPLAY="(unavailable)"
+          fi
+          if is_safe_token "$REPORT_TYPE"; then
+            TYPE_DISPLAY="$REPORT_TYPE"
+          elif is_safe_token "${CHECKTEST_TYPE:-}"; then
+            TYPE_DISPLAY="$CHECKTEST_TYPE"
+          else
+            TYPE_DISPLAY="unknown"
+          fi
+
+          case "$STATUS" in
+            success)
+              RUN_ANSWER="Yes — analysis ran (analysisStatus ${ANALYSIS_STATUS}, evaluationStatus ${EVALUATION_STATUS}; CLI exit ${EXIT_CODE}); no policy condition matched."
+              ;;
+            policy-clear)
+              RUN_ANSWER="Yes — analysis ran (analysisStatus ${ANALYSIS_STATUS}, evaluationStatus ${EVALUATION_STATUS}; CLI exit ${EXIT_CODE}); policy CLEAR; CLEAR is not a rule PASS."
+              ;;
+            policy-warned)
+              RUN_ANSWER="Yes — analysis ran with a visible policy warning (analysisStatus ${ANALYSIS_STATUS}, evaluationStatus ${EVALUATION_STATUS}; CLI exit ${EXIT_CODE}); success is not a rule PASS."
+              ;;
+            policy-blocked)
+              RUN_ANSWER="Yes — analysis ran; policy BLOCKED the CI job (analysisStatus ${ANALYSIS_STATUS}, evaluationStatus ${EVALUATION_STATUS}; CLI exit ${EXIT_CODE})."
+              ;;
+            no-verdict)
+              RUN_ANSWER="No — no verdict reached (CLI exit ${EXIT_CODE}); analysis incomplete or no adapter matched; never a silent pass."
+              ;;
+            baseline-failure)
+              RUN_ANSWER="No — baseline validation failed (CLI exit ${EXIT_CODE}); missing/invalid baseline is an error path, not a policy condition."
+              ;;
+            tool-failure)
+              RUN_ANSWER="No — tool/config failure before or during analysis (CLI exit ${EXIT_CODE}); see check.stderr."
+              ;;
+            *)
+              RUN_ANSWER="Unknown — no wrapper result.env (CLI exit ${EXIT_CODE}); see artifacts."
+              ;;
+          esac
+
+          case "$COMPLETENESS" in
+            COMPLETE) COMPLETE_ANSWER="Yes — completeness COMPLETE." ;;
+            INCOMPLETE) COMPLETE_ANSWER="No — completeness INCOMPLETE (disclosed regardless of policy action)." ;;
+            NOT_APPLICABLE) COMPLETE_ANSWER="Not applicable — completeness NOT_APPLICABLE." ;;
+            *) COMPLETE_ANSWER="Unknown — completeness unavailable." ;;
+          esac
+
+          CMP_VALID=0
+          if [ -f "$COMPARE" ] && jq -e '.counts' "$COMPARE" >/dev/null 2>&1; then
+            CMP_VALID=1
+          fi
+
+          if [ "$CMP_VALID" -eq 1 ]; then
+            CMP_STATUS="$(jq -r '.status // "unknown"' "$COMPARE" 2>/dev/null || printf 'unknown')"
+            case "$CMP_STATUS" in
+              COMPARABLE | PARTIAL | NOT_COMPARABLE) ;;
+              *) CMP_STATUS="unknown" ;;
+            esac
+            C_NEW="$(sanitize_num "$(jq -r '.counts.new // 0' "$COMPARE" 2>/dev/null || true)")"
+            C_RESOLVED="$(sanitize_num "$(jq -r '.counts.resolved // 0' "$COMPARE" 2>/dev/null || true)")"
+            C_PERSISTENT="$(sanitize_num "$(jq -r '.counts.persistent // 0' "$COMPARE" 2>/dev/null || true)")"
+            C_CHANGED="$(sanitize_num "$(jq -r '.counts.changed // 0' "$COMPARE" 2>/dev/null || true)")"
+            C_NEWIND="$(sanitize_num "$(jq -r '.counts.newly_indeterminate // 0' "$COMPARE" 2>/dev/null || true)")"
+            BASE_COMPLETE="$(jq -r '.baseline.completeness // "unknown"' "$COMPARE" 2>/dev/null || printf 'unknown')"
+            CUR_COMPLETE="$(jq -r '.current.completeness // "unknown"' "$COMPARE" 2>/dev/null || printf 'unknown')"
+            is_safe_token "$BASE_COMPLETE" || BASE_COMPLETE="unknown"
+            is_safe_token "$CUR_COMPLETE" || CUR_COMPLETE="unknown"
+
+            if [ "$CMP_STATUS" = "NOT_COMPARABLE" ]; then
+              NEW_ANSWER="Not comparable — no delta forced; new vs existing cannot be confirmed (new_failures inert)."
+              RESOLVED_ANSWER="Not comparable — no resolution claimed; newly indeterminate=${C_NEWIND} is not counted as resolved."
+              if [ "$BASE_COMPLETE" = "COMPLETE" ] && [ "$CUR_COMPLETE" != "COMPLETE" ]; then
+                EVIDENCE_ANSWER="Not comparable, but completeness fell from ${BASE_COMPLETE} to ${CUR_COMPLETE}; newly indeterminate=${C_NEWIND} is not resolved."
+              else
+                EVIDENCE_ANSWER="Not comparable — completeness ${BASE_COMPLETE} -> ${CUR_COMPLETE}; newly indeterminate=${C_NEWIND} is not resolved."
+              fi
+            else
+              NEW_ANSWER="new=${C_NEW}, changed=${C_CHANGED} (baseline comparison ${CMP_STATUS})."
+              RESOLVED_ANSWER="resolved=${C_RESOLVED}, persistent=${C_PERSISTENT}, changed=${C_CHANGED}, newly indeterminate=${C_NEWIND}. Newly indeterminate is not counted as resolved."
+              if [ "$BASE_COMPLETE" = "COMPLETE" ] && [ "$CUR_COMPLETE" != "COMPLETE" ]; then
+                EVIDENCE_ANSWER="Yes — completeness fell from ${BASE_COMPLETE} to ${CUR_COMPLETE}; newly indeterminate=${C_NEWIND} (not resolved)."
+              elif [ "$C_NEWIND" -gt 0 ]; then
+                EVIDENCE_ANSWER="Yes — newly indeterminate=${C_NEWIND} (not resolved); completeness ${BASE_COMPLETE} -> ${CUR_COMPLETE}."
+              elif [ "$BASE_COMPLETE" != "$CUR_COMPLETE" ]; then
+                EVIDENCE_ANSWER="Changed — completeness ${BASE_COMPLETE} -> ${CUR_COMPLETE}; newly indeterminate=0."
+              else
+                EVIDENCE_ANSWER="No — completeness unchanged (${CUR_COMPLETE}); newly indeterminate=0."
+              fi
+            fi
+
+            CHANGES="$(jq -r '
+              (.comparability.context // {}) as $c |
+              ( [] +
+                (if ($c.configChanged // false) then ["configuration changed"] else [] end) +
+                (if ((($c.ruleChanges // {}).added // []) | length) > 0 then ["rules added"] else [] end) +
+                (if ((($c.ruleChanges // {}).removed // []) | length) > 0 then ["rules removed"] else [] end) +
+                (if ((($c.ruleChanges // {}).versionChanged // []) | length) > 0 then ["rule versions changed"] else [] end) +
+                (if ((($c.ruleChanges // {}).statusChanged // []) | length) > 0 then ["rule statuses changed"] else [] end) +
+                (if (($c.adapterChanges // []) | length) > 0 then ["adapters changed"] else [] end) +
+                (if (($c.capabilityChanges // []) | length) > 0 then ["capabilities changed"] else [] end) +
+                (if ($c.checktestVersionChanged // false) then ["CheckTest version changed"] else [] end) +
+                (if (($c.scopeAddedFiles // []) | length) > 0 then ["scope files added"] else [] end) +
+                (if (($c.scopeRemovedFiles // []) | length) > 0 then ["scope files removed"] else [] end)
+              ) | join("; ")' "$COMPARE" 2>/dev/null || true)"
+            if [ -n "$CHANGES" ]; then
+              CHANGE_ANSWER="Yes — ${CHANGES}."
+            elif [ "$CMP_STATUS" = "NOT_COMPARABLE" ]; then
+              CHANGE_ANSWER="Not comparable — no rule/configuration change context found."
+            else
+              CHANGE_ANSWER="No — rule set and configuration unchanged (fingerprint match)."
+            fi
+          else
+            NEW_ANSWER="Not evaluated — no baseline configured; new vs existing cannot be confirmed (new_failures inert)."
+            RESOLVED_ANSWER="Not evaluated — no baseline configured; no resolution claims (newly indeterminate is never resolved)."
+            EVIDENCE_ANSWER="Not compared — no baseline configured."
+            CHANGE_ANSWER="Not compared — no baseline configured."
+          fi
+
+          case "$DISPOSITION" in
+            BLOCKED) POLICY_ANSWER="Yes — policy blocked the job (disposition BLOCKED)." ;;
+            WARNED) POLICY_ANSWER="Yes — policy warned (disposition WARNED; job continues)." ;;
+            CLEAR) POLICY_ANSWER="No — disposition CLEAR with disclosed ignored condition(s) or exception(s); CLEAR is not a rule PASS." ;;
+            *)
+              case "$STATUS" in
+                success) POLICY_ANSWER="No — no policy condition matched (or no policy configured)." ;;
+                no-verdict | tool-failure | baseline-failure)
+                  POLICY_ANSWER="Not evaluated — ${STATUS} error/analysis path; policy ignore never covers it."
+                  ;;
+                *) POLICY_ANSWER="No policy disposition recorded." ;;
+              esac
+              ;;
+          esac
+
+          POLICY_LINE="$(grep -m1 -E '^checktest: policy: ' "$CHECK_STDERR" 2>/dev/null || true)"
+          POLICY_LINE_SAFE="$(clean_text "$POLICY_LINE")"
+          if [ -z "$POLICY_LINE_SAFE" ]; then
+            POLICY_LINE_SAFE="none"
+          fi
+
+          ARTIFACT_NAME="${CHECKTEST_ARTIFACT_NAME:-checktest-artifacts}"
+          is_safe_token "$ARTIFACT_NAME" || ARTIFACT_NAME="checktest-artifacts"
+          RUN_URL_SAFE=""
+          if [ -n "${CHECKTEST_RUN_URL:-}" ]; then
+            case "$CHECKTEST_RUN_URL" in
+              https://*)
+                if printf '%s' "$CHECKTEST_RUN_URL" | grep -Eq '^https://[A-Za-z0-9._~:/?#@!$&*+;=%-]+$'; then
+                  RUN_URL_SAFE="$CHECKTEST_RUN_URL"
+                fi
+                ;;
+            esac
+          fi
+          if [ -n "$RUN_URL_SAFE" ]; then
+            WHERE_ANSWER="Artifact \`${ARTIFACT_NAME}\` (report.json, baseline-compare.json, doctor.json, summary.md, pr-summary.md, result.env); [workflow run and artifacts](${RUN_URL_SAFE}). Full reports are not inlined."
+          else
+            WHERE_ANSWER="Artifact \`${ARTIFACT_NAME}\` (report.json, baseline-compare.json, doctor.json, summary.md, pr-summary.md, result.env) on this workflow run. Full reports are not inlined."
+          fi
+
+          {
+            printf '## CheckTest PR summary\n'
+            printf '\n'
+            printf -- '- **Did CheckTest run successfully?** %s\n' "$RUN_ANSWER"
+            printf -- '- **Was the analysis complete?** %s\n' "$COMPLETE_ANSWER"
+            printf -- '- **What scope was analyzed?** `%s` (type `%s`)\n' "$SCOPE_DISPLAY" "$TYPE_DISPLAY"
+            printf -- '- **Were there new findings?** %s\n' "$NEW_ANSWER"
+            printf -- '- **Were findings resolved?** %s\n' "$RESOLVED_ANSWER"
+            printf -- '- **Did evidence become less complete?** %s\n' "$EVIDENCE_ANSWER"
+            printf -- '- **Did the rule set or configuration change?** %s\n' "$CHANGE_ANSWER"
+            printf -- '- **Did policy block or warn?** %s\n' "$POLICY_ANSWER"
+            printf -- '- **Policy disclosure (CLI):** `%s`\n' "$POLICY_LINE_SAFE"
+            printf -- '- **Where can the full report be inspected?** %s\n' "$WHERE_ANSWER"
+          } > "$SUMMARY_OUT"
+
+          cat "$SUMMARY_OUT"
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            cat "$SUMMARY_OUT" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Annotations only on reliable locations. Job-level annotations always
+      # use the fixed status vocabulary. A file-level annotation is added ONLY
+      # when the explicit CHECKTEST_TEST scope is a safe repo-relative path AND
+      # matches the report's own test.file exactly; no line/column is attached
+      # (CheckTest source line locations are not guaranteed reliable, docs/
+      # limitations.md) and no report text is interpolated into a message.
+      - name: Report CheckTest annotations
+        if: always()
+        env:
+          CHECKTEST_OUT_DIR: checktest-artifacts
+          CHECKTEST_TEST: examples/ci/fixtures/sample.ts
+        run: |
+          set -u
+          OUT_DIR="${CHECKTEST_OUT_DIR:-checktest-artifacts}"
+          RESULT_ENV="$OUT_DIR/result.env"
+          REPORT="$OUT_DIR/report.json"
+
+          is_safe_scope() {
+            case "$1" in
+              '' | /* | *$'\n'* | *$'\r'*) return 1 ;;
+            esac
+            printf '%s' "$1" | grep -Eq '^[A-Za-z0-9._/-]+$' || return 1
+            printf '%s' "$1" | grep -Eq '(^|/)\.\.(/|$)' && return 1
+            return 0
+          }
+
+          LOCATION=""
+          SCOPE="${CHECKTEST_TEST:-}"
+          if is_safe_scope "$SCOPE" && [ -f "$REPORT" ] && jq -e --arg f "$SCOPE" '.test.file == $f' "$REPORT" >/dev/null 2>&1; then
+            LOCATION="file=$SCOPE"
+          fi
+
+          emit() {
+            local level="$1" title="$2" message="$3"
+            if [ -n "$LOCATION" ]; then
+              printf '::%s %s,title=%s::%s\n' "$level" "$LOCATION" "$title" "$message"
+            else
+              printf '::%s title=%s::%s\n' "$level" "$title" "$message"
+            fi
+          }
+
+          if [ ! -f "$RESULT_ENV" ]; then
+            emit warning "CheckTest" "wrapper produced no result.env (tool failure)"
+            exit 0
+          fi
+          STATUS="$(awk -F= '$1=="status" {sub(/^[^=]*=/,""); print; exit}' "$RESULT_ENV" 2>/dev/null || true)"
+          EXIT_CODE="$(awk -F= '$1=="exit_code" {sub(/^[^=]*=/,""); print; exit}' "$RESULT_ENV" 2>/dev/null || true)"
+          DISPOSITION="$(awk -F= '$1=="disposition" {sub(/^[^=]*=/,""); print; exit}' "$RESULT_ENV" 2>/dev/null || true)"
+          case "$EXIT_CODE" in
+            '' | *[!0-9]*) EXIT_CODE="?" ;;
+          esac
+          case "$DISPOSITION" in
+            BLOCKED | WARNED | CLEAR) ;;
+            *) DISPOSITION="NONE" ;;
+          esac
+
+          case "$STATUS" in
+            policy-blocked)
+              emit error "CheckTest policy" "CI result BLOCKED (disposition ${DISPOSITION}, exit ${EXIT_CODE}) — configured policy blocked this run; see the CheckTest summary and artifacts"
+              ;;
+            policy-warned)
+              emit warning "CheckTest policy" "CI result WARNED (disposition ${DISPOSITION}) — job continues per policy; see the CheckTest summary and artifacts"
+              ;;
+            no-verdict)
+              emit error "CheckTest analysis" "no verdict reached (exit ${EXIT_CODE}) — analysis incomplete or no adapter matched; this is not a pass"
+              ;;
+            policy-clear)
+              emit notice "CheckTest policy" "CI result CLEAR with disclosed ignored condition(s) or exception(s); CLEAR is not a rule PASS"
+              ;;
+            success)
+              emit notice "CheckTest" "analysis complete; no policy condition matched (not a rule PASS — read the report artifact)"
+              ;;
+            baseline-failure)
+              emit error "CheckTest baseline" "baseline validation failed (exit ${EXIT_CODE}) — missing or invalid baseline is an error path, not a policy condition"
+              ;;
+            *)
+              emit error "CheckTest tool" "CheckTest or the CI wrapper failed before policy evaluation (exit ${EXIT_CODE}) — see artifacts"
+              ;;
+          esac
+          exit 0
+
+      - name: Upload CheckTest artifacts
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: checktest-artifacts
+          path: checktest-artifacts/
+          retention-days: 14
+          if-no-files-found: warn

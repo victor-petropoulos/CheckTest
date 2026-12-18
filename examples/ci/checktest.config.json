@@ -1,0 +1,10 @@
+{
+  "policy": {
+    "new_failures": "block",
+    "existing_failures": "warn",
+    "indeterminate": "warn",
+    "incomplete_analysis": "warn",
+    "unsupported_capability": "warn",
+    "not_applicable": "ignore"
+  }
+}

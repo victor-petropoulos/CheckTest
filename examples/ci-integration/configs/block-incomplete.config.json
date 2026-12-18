@@ -1,0 +1,6 @@
+{
+  "policy": {
+    "indeterminate": "ignore",
+    "incomplete_analysis": "block"
+  }
+}

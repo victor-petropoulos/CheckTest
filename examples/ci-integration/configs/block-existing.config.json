@@ -1,0 +1,5 @@
+{
+  "policy": {
+    "existing_failures": "block"
+  }
+}

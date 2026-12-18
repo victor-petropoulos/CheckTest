@@ -1,0 +1,89 @@
+{
+  "baselineFormatVersion": 1,
+  "checktestVersion": "2.8.0",
+  "schemaVersion": "0.6",
+  "repository": {
+    "id": "victor-petropoulos/CheckTest"
+  },
+  "timestamp": "2026-12-17T19:37:52.971Z",
+  "config": {
+    "fingerprint": "sha256:c374d038a2c4c449e7edd99effbae3116520c58c1d56fe9c02f3cf764e337aff",
+    "summary": {
+      "rules": [
+        "CT-INT-001"
+      ],
+      "type": "UNIT",
+      "adapter": "typescript-jest-adapter"
+    }
+  },
+  "rules": [
+    {
+      "id": "CT-INT-001",
+      "version": "1.0",
+      "status": "active"
+    }
+  ],
+  "adapters": [
+    {
+      "id": "typescript-jest-adapter",
+      "version": "0.1.0",
+      "collectors": [
+        "0.1.0"
+      ]
+    }
+  ],
+  "scope": {
+    "files": [
+      "examples/ci/fixtures/sample.ts"
+    ],
+    "test_type": {
+      "value": "UNIT",
+      "source": "EXPLICIT"
+    },
+    "construct": "test-body",
+    "capabilities": {
+      "assertion_forms": "AVAILABLE",
+      "custom_helper_resolution": "UNAVAILABLE",
+      "framework_detection": "PARTIAL",
+      "runtime_execution": "UNAVAILABLE"
+    }
+  },
+  "completeness": "COMPLETE",
+  "limitations": [],
+  "findings": [
+    {
+      "rule_id": "CT-INT-001",
+      "rule_version": "1.0",
+      "outcome": "FAIL",
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|examples%2Fci%2Ffixtures%2Fsample.ts|mocha|it||runs%20without%20verifying%20anything|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "examples/ci/fixtures/sample.ts",
+          "framework": "mocha",
+          "kind": "it",
+          "name": "runs without verifying anything"
+        }
+      },
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_NOT_SATISFIED"
+      },
+      "evidence": [
+        {
+          "evidence_id": "examples/ci/fixtures/sample.ts#it@6:0:assertion_count",
+          "type": "assertion_count",
+          "availability": "KNOWN",
+          "provenance": "DIRECT",
+          "origin": "static_collector",
+          "collector_version": "0.1.0",
+          "evidence_strength": "EXECUTION_ESTABLISHED"
+        }
+      ]
+    }
+  ]
+}
