@@ -1,6 +1,6 @@
 {
   "name": "checktest-cli",
-  "version": "2.9.0",
+  "version": "2.9.1",
   "description": "Static test-quality analysis: deterministic evidence collector + rule engine",
   "license": "MIT",
   "repository": {
@@ -24,7 +24,8 @@
     "docs/evaluation-model.md",
     "docs/exit-codes.md",
     "docs/reporting-contract.md",
-    "schemas/checktest-report.schema.json"
+    "schemas/checktest-report.schema.json",
+    "schemas/baseline.schema.json"
   ],
   "engines": {
     "node": ">=18"
