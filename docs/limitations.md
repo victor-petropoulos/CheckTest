@@ -329,7 +329,7 @@ at merge time, not on master. No delta means no changed functions to gate agains
 Update (checkchange 0.5.0): docs-only diffs now report
 `analysisStatus: "UNSUPPORTED"` with `gateReason: "no-supported-file-extensions"`
 and `completeness: "INCOMPLETE"` alongside `gate: NOT_EVALUATED` — the reason is
-now explicit instead of implicit. Exit code remains 0; semantics unchanged. (This repository currently pins `checkchange@0.5.6` — `package.json` gate script and `.github/workflows/ci.yml`; the historical `0.5.0` update label above is retained.)
+now explicit instead of implicit. Exit code remains 0; semantics unchanged. (This repository resolves the checkchange version at runtime via `scripts/gate-checkchange.sh` — called from the `package.json` gate script and `.github/workflows/ci.yml`; no hardcoded version pin. Set `CHECKCHANGE_VERSION` to pin a version for a run. The historical `0.5.0` update label above is retained.)
 
 **Source:** `npx checkchange check --base <ref>` output semantics; `docs/ci-contract.md`; `.github/workflows/ci.yml` (gate-key handling).
 
