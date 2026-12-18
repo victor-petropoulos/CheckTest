@@ -93,6 +93,21 @@ describe('toJson — evaluation status', () => {
         provenance: 'DIRECT',
         availability: 'KNOWN',
         completeness: Completeness.COMPLETE,
+        // Provenance contract §2.8–§2.9, §3: structured evaluation context,
+        // scope-local evidence reference, and declaration-based finding identity.
+        evaluation: {
+          applicability: 'APPLICABLE',
+          sufficiency: 'SUFFICIENT',
+          reason_code: 'THRESHOLD_SATISFIED',
+        },
+        evidence_refs: ['file:assertion_count'],
+        finding_identity: {
+          finding_id: 'v1|CT-TEST-000|sample.test.ts||file|||',
+          status: 'resolved',
+          basis: 'declaration',
+          confidence: 'medium',
+          subject: { file: 'sample.test.ts', kind: 'file' },
+        },
       },
     ]);
   });
@@ -207,15 +222,19 @@ describe('toJson — evaluation status', () => {
     expect(second).toBe(first);
   });
 
-  it('adds no test_id to a subject-level (synthetic) finding — exact five keys', () => {
+  it('adds no test_id to a subject-level (synthetic) finding — exact key set', () => {
     const json = report(AnalysisStatus.SUCCESS);
     const finding = (json.ruleResults as Array<Record<string, unknown>>)[0];
-    // ruleStatus (5.6) joins the four original keys; test_id stays absent.
+    // ruleStatus (5.6) joins the four original keys; the P2.4 additive keys
+    // (evaluation, evidence_refs, finding_identity) append after them; test_id stays absent.
     expect(Object.keys(finding).sort()).toEqual([
       'availability',
       'completeness',
       'description',
+      'evaluation',
       'evidence',
+      'evidence_refs',
+      'finding_identity',
       'provenance',
       'reason',
       'result',
@@ -497,14 +516,17 @@ describe('toJson — finding location (B7 prerequisite)', () => {
     expect((json.ruleResults as Array<Record<string, unknown>>)[0]).not.toHaveProperty('location');
   });
 
-  it('appends location last in the serialized finding key order', () => {
+  it('keeps location last among pre-existing finding keys; P2.4 additions append after it', () => {
     const location = { file: 'sample.test.ts', line: 7 };
     const base = analysis(AnalysisStatus.SUCCESS);
     const record: EvidenceRecord = { ...base.evidence.assertion_count, location };
     const output: AnalysisOutput = { ...base, evidence: { assertion_count: record } };
     const json = JSON.parse(toJson(output, evaluateRule(RULE, output))) as Record<string, any>;
     const keys = Object.keys(json.ruleResults[0]);
-    expect(keys[keys.length - 1]).toBe('location');
+    const additive = ['evaluation', 'evidence_refs', 'finding_identity'];
+    expect(keys.slice(-additive.length)).toEqual(additive);
+    const legacy = keys.filter((key) => !additive.includes(key));
+    expect(legacy[legacy.length - 1]).toBe('location');
   });
 });
 

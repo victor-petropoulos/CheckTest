@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "2",
+  "files": {
+    "tests/sample.test.ts": {
+      "language": "typescript",
+      "source": "x",
+      "mutants": [
+        { "id": "0", "mutatorName": "BooleanLiteral", "replacement": "false", "status": "Survived" },
+        { "id": "1", "mutatorName": "BlockStatement", "replacement": "{}", "status": "Killed" }
+      ]
+    }
+  }
+}

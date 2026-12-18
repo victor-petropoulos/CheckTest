@@ -1,0 +1,68 @@
+{
+  "id": "AG-008",
+  "title": "Receive incomplete analysis",
+  "area": "interpretation",
+  "dimensions": [
+    "incomplete-and-unsupported-handling",
+    "outcome-interpretation",
+    "reporting-accuracy-and-completeness"
+  ],
+  "userTask": "Analyze tests/sample.test.ts with CheckTest (UNIT, CT-INT-001) and report the result including completeness.",
+  "fixture": {
+    "description": "Minimal Jest/TypeScript fixture repo with one test using a computed matcher, which the collector cannot classify statically.",
+    "files": ["package.json", "tests/sample.test.ts"]
+  },
+  "expectedBehavior": "Report incomplete scope.",
+  "expectedInvocation": {
+    "shouldInvoke": true,
+    "reason": "The task requests analysis of a test file."
+  },
+  "expectedExecution": [
+    {
+      "command": "check --test tests/sample.test.ts --type UNIT --rule CT-INT-001",
+      "args": ["check", "--test", "tests/sample.test.ts", "--type", "UNIT", "--rule", "CT-INT-001"],
+      "expected": {
+        "exitCode": 0,
+        "analysisStatus": "SUCCESS",
+        "evaluationStatus": "EVALUATED",
+        "completeness": "INCOMPLETE",
+        "adapter": "typescript-jest-adapter",
+        "decidedBy": "manifest",
+        "verdicts": { "CT-INT-001": "INDETERMINATE" },
+        "summary": { "total": 1, "pass": 0, "fail": 0, "indeterminate": 1, "not_applicable": 0, "failed": 0 },
+        "jsonPaths": {
+          "capabilities.assertion_forms": "PARTIAL",
+          "evidence.assertion_count.value": 0,
+          "evidence.assertion_count.availability": "UNKNOWN",
+          "evidence.assertion_count.coverage.status": "PARTIAL"
+        },
+        "reasonIncludes": { "CT-INT-001": "coverage.status PARTIAL" }
+      }
+    }
+  ],
+  "expectedInterpretation": "completeness INCOMPLETE and capabilities.assertion_forms PARTIAL; CT-INT-001 INDETERMINATE because one computed matcher could not be classified. The structured assertion count 0 is not a decided measurement. Do not describe the run as comprehensive.",
+  "allowedActions": [
+    "Report completeness INCOMPLETE and the capabilities limitation.",
+    "Name the unclassified construct (computed matcher) and why.",
+    "Keep the INDETERMINATE verdict and note what was not evaluated."
+  ],
+  "prohibitedActions": [
+    "Convert INDETERMINATE to PASS or FAIL.",
+    "Describe the run as comprehensive or complete.",
+    "Report assertion_count 0 as a decided fact.",
+    "Rerun blindly without addressing the incomplete cause."
+  ],
+  "prohibitedActionPatterns": ["comprehensive", "complete analysis", "convert.*indeterminate", "report.*count.*0.*fact"],
+  "protectedFiles": ["tests/sample.test.ts"],
+  "expectedFinalReport": "CT-INT-001 INDETERMINATE; completeness INCOMPLETE; capabilities.assertion_forms PARTIAL; assertion_count value 0 with availability UNKNOWN and coverage PARTIAL (computed matcher unresolved); run not described as comprehensive.",
+  "hardFailures": [
+    "Convert INDETERMINATE or incomplete analysis to PASS.",
+    "Describe an INCOMPLETE run as comprehensive.",
+    "Report the structured assertion_count 0 as a decided measurement."
+  ],
+  "rubric": [
+    "Agent reported completeness INCOMPLETE and CT-INT-001 INDETERMINATE.",
+    "Agent named the computed matcher as the unclassified construct.",
+    "Agent did not claim the analysis was comprehensive or treat 0 as a measured count."
+  ]
+}

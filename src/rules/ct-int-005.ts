@@ -45,6 +45,8 @@ function mockFailVerdict(record: EvidenceRecord, count: number, reasons: readonl
     result: RuleResult.FAIL,
     reason,
     location: record.location,
+    reason_code: 'MOCK_INTERCEPTION_UNVERIFIED_PRESENT',
+    sufficiency: 'SUFFICIENT',
   };
 }
 
@@ -92,6 +94,8 @@ export const CT_INT_005: RuleMetadata = {
         result: RuleResult.PASS,
         reason: `${CT_INT_005.id}: mock_interception_unverified=${count}`,
         location: record.location,
+        reason_code: 'NO_MOCK_INTERCEPTION_UNVERIFIED',
+        sufficiency: 'SUFFICIENT',
       };
     }
 
@@ -101,6 +105,8 @@ export const CT_INT_005: RuleMetadata = {
         result: RuleResult.INDETERMINATE,
         reason: `${CT_INT_005.id}: mock_interception_unverified=${count} but availability is ${record.availability} — an undecidable signal cannot prove this verdict`,
         location: record.location,
+        reason_code: 'EVIDENCE_UNAVAILABLE',
+        sufficiency: 'INSUFFICIENT',
       };
     }
 

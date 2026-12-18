@@ -1,0 +1,14 @@
+TN:
+SF:/virtual/a.ts
+FN:1,foo
+FNDA:1,foo
+FNF:1
+FNH:1
+BRDA:1,0,0,1
+BRF:1
+BRH:1
+DA:1,1
+DA:2,0
+LF:2
+LH:1
+end_of_record

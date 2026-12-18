@@ -87,6 +87,8 @@ function countZeroVerdict(record: EvidenceRecord, count: number): RuleLocalDecis
     result: RuleResult.PASS,
     reason: `${CT_INT_003.id}: unestablished_assertions=${count}`,
     location: record.location,
+    reason_code: 'NO_UNESTABLISHED_ASSERTIONS',
+    sufficiency: 'SUFFICIENT',
   };
 }
 
@@ -102,6 +104,8 @@ function absentSignalVerdict(record: EvidenceRecord): RuleLocalDecision {
     result: RuleResult.INDETERMINATE,
     reason: `${CT_INT_003.id}: required evidence absent — required evidence 'unestablished_assertion' is absent from the analysis envelope`,
     location: record.location,
+    reason_code: 'REQUIRED_EVIDENCE_MISSING',
+    sufficiency: 'INSUFFICIENT',
   };
 }
 
@@ -110,6 +114,8 @@ function undecidableSignalVerdict(record: EvidenceRecord, count: number): RuleLo
     result: RuleResult.INDETERMINATE,
     reason: `${CT_INT_003.id}: unestablished_assertions=${count} but availability is ${record.availability} — an undecidable signal cannot prove this verdict`,
     location: record.location,
+    reason_code: 'EVIDENCE_UNAVAILABLE',
+    sufficiency: 'INSUFFICIENT',
   };
 }
 
@@ -119,6 +125,8 @@ function proofNotAdmissibleVerdict(proof: EvidenceRecord, record: EvidenceRecord
     result: RuleResult.INDETERMINATE,
     reason: `${CT_INT_003.id}: execution_proof present but not admissible (availability ${proof.availability}, provenance ${proof.provenance})${why}`,
     location: record.location,
+    reason_code: 'EXECUTION_PROOF_NOT_ADMISSIBLE',
+    sufficiency: 'INSUFFICIENT',
   };
 }
 
@@ -128,6 +136,8 @@ function executionProofPassVerdict(proof: EvidenceRecord, count: number, record:
     result: RuleResult.PASS,
     reason: `${CT_INT_003.id}: ${count} unestablished assertion(s) established by execution_proof (provenance ${proof.provenance}, source ${proof.source}${rev})`,
     location: record.location,
+    reason_code: 'EXECUTION_PROOF_ESTABLISHED',
+    sufficiency: 'SUFFICIENT',
   };
 }
 
@@ -140,6 +150,8 @@ function legacyFailVerdict(record: EvidenceRecord, count: number, reasons: reado
     result: RuleResult.FAIL,
     reason: `${CT_INT_003.id}: unestablished_assertions=${count}: ${detail}`,
     location: record.location,
+    reason_code: 'UNESTABLISHED_ASSERTIONS_PRESENT',
+    sufficiency: 'SUFFICIENT',
   };
 }
 

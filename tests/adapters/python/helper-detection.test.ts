@@ -9,6 +9,7 @@
  */
 
 import { join } from 'path';
+import { AnalysisOutput } from '../../../src/core/analysis';
 import { collectAnalysis, type SubstrateProbe } from '../../../src/adapters/python/collector';
 
 const FIXTURES = join(__dirname, 'fixtures');
@@ -19,6 +20,30 @@ const NO_NATIVE: SubstrateProbe = {
     throw new Error(`simulated prebuild miss for ${id}`);
   },
 };
+
+/**
+ * D-20261217-2 (P5.4 ruling B): the python3-ast fallback cannot establish the
+ * mock signal (mockDependentCount omitted), so its per-test evidence carries an
+ * UNKNOWN `mock_interception_unverified` record where the native substrate has
+ * none. Substrate parity therefore compares everything EXCEPT that fallback-only
+ * missing-evidence record, whose own shape is pinned here.
+ */
+function withoutFallbackMockSignal(output: AnalysisOutput): unknown {
+  return (output.tests ?? []).map((scope) => {
+    const evidence = { ...scope.evidence };
+    delete evidence['mock_interception_unverified'];
+    return { ...scope, evidence };
+  });
+}
+
+function expectFallbackMockSignalUnavailable(output: AnalysisOutput): void {
+  for (const scope of output.tests ?? []) {
+    const record = scope.evidence['mock_interception_unverified'];
+    expect(record).toBeDefined();
+    expect(record.availability).toBe('UNKNOWN');
+    expect(record.value).toBeUndefined();
+  }
+}
 
 /* ── GAP-PY-1: Custom assertion-helper detection ───────────────────────────── */
 
@@ -48,7 +73,9 @@ describe('C11: GAP-PY-1 custom assertion-helper detection', () => {
     const fallback = collectAnalysis(join(FIXTURES, 'pytest_helper.py'), {
       substrateProbe: NO_NATIVE,
     });
-    expect(JSON.stringify(fallback.tests)).toBe(JSON.stringify(native.tests));
+    // Ruling B: fallback adds ONE missing-evidence record (mock signal UNKNOWN).
+    expectFallbackMockSignalUnavailable(fallback);
+    expect(JSON.stringify(withoutFallbackMockSignal(fallback))).toBe(JSON.stringify(native.tests));
   });
 });
 
@@ -97,7 +124,8 @@ describe('C11: GAP-PY-5 unresolved-call mismatch', () => {
     const fallback = collectAnalysis(join(FIXTURES, 'pytest_unresolved_call.py'), {
       substrateProbe: NO_NATIVE,
     });
-    expect(JSON.stringify(fallback.tests)).toBe(JSON.stringify(native.tests));
+    expectFallbackMockSignalUnavailable(fallback);
+    expect(JSON.stringify(withoutFallbackMockSignal(fallback))).toBe(JSON.stringify(native.tests));
   });
 });
 
@@ -199,6 +227,7 @@ describe('P2-17: in-file helper body resolution', () => {
     const fallback = collectAnalysis(join(FIXTURES, 'pytest_helper_body.py'), {
       substrateProbe: NO_NATIVE,
     });
-    expect(JSON.stringify(fallback.tests)).toBe(JSON.stringify(native.tests));
+    expectFallbackMockSignalUnavailable(fallback);
+    expect(JSON.stringify(withoutFallbackMockSignal(fallback))).toBe(JSON.stringify(native.tests));
   });
 });

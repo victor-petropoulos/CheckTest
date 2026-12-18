@@ -42,6 +42,17 @@ With `--format sarif` the no-adapter path writes no stdout.
 `explain` has **no exit-2 case**: it never analyzes a file, so it cannot reach
 the no-verdict bucket. `--help` and `--version` exit 0 (`src/cli.ts:475-482`).
 
+## `baseline` (create / validate / compare / update)
+
+| Code | Condition                                                                                                                                                                                                 | Source                                                                       |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `0`  | Operation succeeded, including `compare`'s explicit `COMPARABLE` / `PARTIAL` / `NOT_COMPARABLE` classification (a comparison classification, not an operational error) and `--help`/`--version`.          | `src/baseline/cli.ts` (`runBaseline`)                                        |
+| `1`  | Usage error: missing/unknown subcommand, missing flag value, unknown check-style argument, `--test <path>` missing, unknown/disabled rule, `--repository-id` on `validate`, or `--format`/`--provenance`. | `src/baseline/cli.ts` (`parseBaselineArgs`, `runBaseline`)                   |
+| `2`  | Operational failure: baseline missing, unreadable, malformed JSON, schema-invalid, or unsupported `baselineFormatVersion`; no adapter matched; write failure (prior baseline preserved).                  | `src/baseline/storage.ts`, `src/baseline/validate.ts`, `src/baseline/cli.ts` |
+
+No baseline command writes run logs or edits `.gitignore`. `check` exit codes
+are unchanged.
+
 ## Reading exit 2 correctly
 
 Exit 2 says "the run produced no verdict", not "the code is wrong" and not

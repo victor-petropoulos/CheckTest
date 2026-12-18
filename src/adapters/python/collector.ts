@@ -220,6 +220,8 @@ const PYTHON_BUILTINS: ReadonlySet<string> = new Set([
 /** Minimal surface of the tree-sitter API the collector uses. */
 interface StNode {
   readonly type: string;
+  /** tree-sitter sets this on the root when any ERROR/MISSING node was recovered. */
+  readonly hasError?: boolean;
   readonly startPosition: { readonly row: number };
   /** End of the node: the last row it spans (0-based). */
   readonly endPosition: { readonly row: number };
@@ -247,6 +249,13 @@ interface TreeSitterModule {
 interface ParsedPython {
   tests: PythonTest[];
   totalAsserts: number;
+  /**
+   * D-20261217-2 (P5.4 ruling B): true when the python3-ast fallback produced
+   * this parse. The fallback omits/flattens signals (unestablished/candidate
+   * fields, mockDependentCount), so omission there is MISSING EVIDENCE
+   * (unavailable), never verified absence.
+   */
+  fallbackSubstrate?: boolean;
 }
 
 export interface ParsedPythonCoverage {
@@ -749,7 +758,8 @@ function parseWithPythonAst(filePath: string, probe: SubstrateProbe): ParsedPyth
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
-  return JSON.parse(stdout) as ParsedPython;
+  const parsed = JSON.parse(stdout) as ParsedPython;
+  return { ...parsed, fallbackSubstrate: true };
 }
 
 /* ------------------------------------------------------------------ *
@@ -2611,8 +2621,28 @@ function testEvidence(
   // ADR-050 — mock_interception_unverified: emitted only when count > 0 (present-only).
   // Count = mock-dependent recognized assertions (mock/monkeypatch binding).
   // Diagnostic context only; never changes `established`. When count = 0, the signal records PASS in the rule's local_decision.
-  const mockDependent = test.asserts.mockDependentCount ?? { count: 0, reasons: [] };
-  if (mockDependent.count > 0) {
+  //
+  // D-20261217-2 (P5.4 ruling B): `mockDependentCount === undefined` means the
+  // substrate could NOT establish the signal (the python3-ast fallback omits
+  // it) — MISSING EVIDENCE, not verified absence. Emit an UNKNOWN record so
+  // CT-INT-005 degrades to INDETERMINATE instead of reading absent-as-zero PASS.
+  // Native count = 0 keeps the absent → PASS (genuine negative) path.
+  const mockDependent = test.asserts.mockDependentCount;
+  if (mockDependent === undefined) {
+    evidence[EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED] = {
+      type: EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED,
+      value: undefined,
+      availability: Availability.UNKNOWN,
+      provenance: Provenance.DIRECT,
+      source: ANALYZER_ID,
+      collector_version: COLLECTOR_VERSION,
+      scope: ANALYSIS_SCOPE,
+      coverage: coverageBlock(testCoverageStatus(test)),
+      reason:
+        'python3-ast fallback substrate cannot establish mock_interception_unverified ' +
+        '(mockDependentCount omitted) — missing evidence, not verified absent',
+    };
+  } else if (mockDependent.count > 0) {
     evidence[EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED] = {
       type: EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED,
       value: mockDependent.count,
@@ -2710,6 +2740,13 @@ function parsePythonSource(sourceText: string, filePath: string, probe: Substrat
       const root: StNode | undefined = native(sourceText);
       if (root === undefined) {
         throw new Error('tree-sitter returned an unusable tree (undefined rootNode)');
+      }
+      // P5.4: tree-sitter recovers from syntax errors and still returns a tree;
+      // root.hasError marks that recovery. Never walk a recovered tree as if it
+      // were valid source — route to the python3-ast fallback instead, and when
+      // both substrates reject the source the analysis is FAILED (never PASS).
+      if (root.hasError === true) {
+        throw new Error('tree-sitter reported a syntax error (rootNode.hasError)');
       }
       return walkNative(root);
     } catch (error) {
@@ -2924,7 +2961,23 @@ export function collectAnalysis(
       reason: gapReason('no-mutation-report'),
     }),
   };
-  if (subjectMockDependentCount > 0) {
+  if (parsed.fallbackSubstrate === true) {
+    // D-20261217-2 (ruling B): the fallback could not establish the mock
+    // signal — missing evidence, never verified absence (subject scope).
+    fileEvidence[EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED] = {
+      type: EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED,
+      value: undefined,
+      availability: Availability.UNKNOWN,
+      provenance: Provenance.DIRECT,
+      source: ANALYZER_ID,
+      collector_version: COLLECTOR_VERSION,
+      scope: ANALYSIS_SCOPE,
+      coverage: coverageBlock(coverageStatus),
+      reason:
+        'python3-ast fallback substrate cannot establish mock_interception_unverified ' +
+        '(mockDependentCount omitted) — missing evidence, not verified absent',
+    };
+  } else if (subjectMockDependentCount > 0) {
     fileEvidence[EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED] = {
       type: EVIDENCE_MOCK_INTERCEPTION_UNVERIFIED,
       value: subjectMockDependentCount,

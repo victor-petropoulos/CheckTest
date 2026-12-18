@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "0.6",
+  "repository": { "id": "example/cart-service", "revision": "abc123" },
+  "completeness": "COMPLETE",
+  "test": { "file": "tests/unit/cart.test.ts" },
+  "test_type": { "value": "UNIT", "source": "EXPLICIT" },
+  "scope": "test-body",
+  "capabilities": { "assertion_recognition": "AVAILABLE" },
+  "config": {
+    "fingerprint": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "summary": { "rules": ["CT-INT-001"], "type": "UNIT", "adapter": "typescript-jest-adapter" }
+  },
+  "adapter": "typescript-jest-adapter",
+  "evidence": {
+    "assertion_count": {
+      "evidence_id": "tests/unit/cart.test.ts#file@0:0:assertion_count",
+      "availability": "KNOWN",
+      "provenance": "DIRECT",
+      "origin": "static_collector",
+      "collector_version": "0.1.0",
+      "evidenceStrength": "EXECUTION_ESTABLISHED"
+    }
+  },
+  "ruleResults": [
+    {
+      "rule_id": "CT-INT-001",
+      "ruleVersion": "1.0",
+      "ruleStatus": "active",
+      "result": "FAIL",
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Funit%2Fcart.test.ts|jest|file|cart.test.ts|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": { "file": "tests/unit/cart.test.ts" }
+      },
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "ASSERTION_COUNT_ZERO"
+      },
+      "evidence_refs": ["tests/unit/cart.test.ts#file@0:0:assertion_count"]
+    }
+  ]
+}

@@ -85,7 +85,9 @@
           "should-to-equal"
         ]
       },
-      "evidenceStrength": "EXECUTION_ESTABLISHED"
+      "evidenceStrength": "EXECUTION_ESTABLISHED",
+      "evidence_id": "file:assertion_count",
+      "origin": "static_collector"
     }
   },
   "ruleResults": [
@@ -106,7 +108,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<fixture-root>/case-27-k15-describe-fail/sample.test.ts#it@12:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_NOT_SATISFIED"
+      },
+      "evidence_refs": [
+        "<fixture-root>/case-27-k15-describe-fail/sample.test.ts#it@12:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ffixtures%2Fct-int-001%2Fcase-27-k15-describe-fail%2Fsample.test.ts|jest|it||y|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<fixture-root>/case-27-k15-describe-fail/sample.test.ts",
+          "framework": "jest",
+          "kind": "it",
+          "name": "y"
+        }
+      }
     }
   ],
   "schemaVersion": "0.6",
@@ -116,6 +138,16 @@
   },
   "adapter": "typescript-jest-adapter",
   "decidedBy": "manifest",
+  "config": {
+    "fingerprint": "sha256:c374d038a2c4c449e7edd99effbae3116520c58c1d56fe9c02f3cf764e337aff",
+    "summary": {
+      "rules": [
+        "CT-INT-001"
+      ],
+      "type": "UNIT",
+      "adapter": "typescript-jest-adapter"
+    }
+  },
   "testResults": [
     {
       "test": {
@@ -192,7 +224,9 @@
               "should-to-equal"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<fixture-root>/case-27-k15-describe-fail/sample.test.ts#it@12:0:assertion_count",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -213,7 +247,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<fixture-root>/case-27-k15-describe-fail/sample.test.ts#it@12:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_NOT_SATISFIED"
+          },
+          "evidence_refs": [
+            "<fixture-root>/case-27-k15-describe-fail/sample.test.ts#it@12:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ffixtures%2Fct-int-001%2Fcase-27-k15-describe-fail%2Fsample.test.ts|jest|it||y|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<fixture-root>/case-27-k15-describe-fail/sample.test.ts",
+              "framework": "jest",
+              "kind": "it",
+              "name": "y"
+            }
+          }
         }
       ]
     }

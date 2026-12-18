@@ -42,6 +42,11 @@ export interface RunLogSummary {
  * the `ts` and the `reportPath` framing (it owns the filename), so a caller
  * never builds a path scheme.
  */
+export interface RunLogIdentity {
+  id: string;
+  revPinned: boolean;
+}
+
 export interface RunLogIndexFields {
   test: string;
   rules: string[];
@@ -53,6 +58,14 @@ export interface RunLogIndexFields {
   /** Present only on the no-adapter path (e.g. `NO_ADAPTER_MATCHED`). */
   reasonCode?: string;
   summary: RunLogSummary;
+  /**
+   * Provenance contract §2.10 (C10): additive linkage to the report's run
+   * identity, declared source revision, and configuration fingerprint.
+   * Present-only — omitted when the report does not carry the value.
+   */
+  runIdentity?: RunLogIdentity;
+  sourceRevision?: string;
+  configFingerprint?: string;
 }
 
 /** Full index-line input for the pure builder: caller fields + writer framing. */
@@ -107,7 +120,7 @@ export function buildRunFileName(now: Date = new Date(), rand6: string = randomB
  */
 export function buildIndexLine(input: RunLogIndexInput): string {
   const line: Record<string, unknown> = {
-    logSchemaVersion: 1,
+    logSchemaVersion: 2,
     ts: input.ts,
     test: input.test,
     rules: input.rules,
@@ -120,6 +133,11 @@ export function buildIndexLine(input: RunLogIndexInput): string {
   if (input.reasonCode !== undefined) line.reasonCode = input.reasonCode;
   line.summary = input.summary;
   line.reportPath = input.reportPath;
+  if (input.runIdentity !== undefined) {
+    line.run_identity = { id: input.runIdentity.id, revPinned: input.runIdentity.revPinned };
+  }
+  if (input.sourceRevision !== undefined) line.source_revision = input.sourceRevision;
+  if (input.configFingerprint !== undefined) line.config_fingerprint = input.configFingerprint;
   return JSON.stringify(line);
 }
 

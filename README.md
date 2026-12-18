@@ -4,6 +4,8 @@ Static test-quality analysis: deterministic evidence collector + rule engine.
 
 CheckTest inspects a single test file without running it. It collects assertion evidence from the AST, classifies each declaration, and evaluates rules against the collected evidence. Output is machine-readable (JSON or SARIF 2.1.0) with structured verdicts.
 
+Use it to check whether a test contains the evidence a configured rule requires — for example, whether it makes a countable assertion at all. The engine is deterministic: the same input and configuration produce the same report, and no LLM decides a verdict. It is not a test runner, a coverage or mutation tool, a general test-quality score, a test rewriter, or a merge gate; CI policy on top of its output is a separate decision (see [docs/evaluation-model.md](./docs/evaluation-model.md) and [docs/ci-contract.md](./docs/ci-contract.md)).
+
 ## Install
 
 ```sh
@@ -17,10 +19,55 @@ npm install
 npm run build
 ```
 
+## Quick start
+
+Analyze one test file (`check` is the default subcommand):
+
+```sh
+checktest check --test path/to/your.test.ts --type UNIT
+```
+
+The report is written to stdout as JSON (add `--format sarif` for SARIF 2.1.0). `--type` is declared by you and never inferred from the file; the default `UNKNOWN` leaves applicability undecided and yields `INDETERMINATE`.
+
+From a clone of this repository, the same command against a fixture is:
+
+```sh
+checktest check --test examples/agent-workflow/fixtures/sample.ts --type UNIT
+```
+
+Read-only probes help before or after a run:
+
+```sh
+checktest plan --test path/to/your.test.ts --type UNIT   # which rules can run, and what external evidence they need
+checktest doctor --test path/to/your.test.ts             # how the adapter is dispatched
+```
+
+See [Example Output](#example-output) for a full report and [Discoverability](#discoverability) for `doctor`, `plan`, and `explain`.
+
+## Understanding results
+
+Each rule result is one of four verdicts ([docs/evaluation-model.md](./docs/evaluation-model.md) §2; `docs/product-contract.md` §5.1):
+
+| Verdict         | Meaning                                                                                                                                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PASS`          | Sufficient evidence was evaluated and the rule condition was satisfied.                                                                                                                                                   |
+| `FAIL`          | Sufficient evidence was evaluated and the rule condition was not satisfied. A FAIL requires complete evidence for the rule's declared scope; a sub-threshold count from an incomplete scan is a floor, not a measurement. |
+| `INDETERMINATE` | The rule applies, but the available evidence is missing, incomplete, ambiguous, stale, or unsupported — a conclusive PASS or FAIL is prevented.                                                                           |
+| `N/A`           | The rule does not apply to the test being evaluated — a mismatch between two concrete test types.                                                                                                                         |
+
+Analysis conditions are separate from verdicts and are never collapsed into one status:
+
+- `analysisStatus` — `SUCCESS`, `UNSUPPORTED`, or `FAILED`.
+- `evaluationStatus` — `EVALUATED` or `FAILED`; `FAILED` means no verdict was reached and is never a rule FAIL.
+- `completeness` — `COMPLETE`, `INCOMPLETE`, or `NOT_APPLICABLE`.
+- Evidence records carry `availability` (`KNOWN`, `UNKNOWN`, `NOT_APPLICABLE`), `coverage.status` (`COMPLETE`, `PARTIAL`, `UNAVAILABLE`), and `evidenceStrength` (`EXECUTION_ESTABLISHED`, `SYNTAX_OBSERVED`, `UNSUPPORTED`).
+
+Missing, partial, stale, ambiguous, or unsupported evidence is never presented as a positive finding: it produces `INDETERMINATE` (or the rule's declared policy), never a fabricated zero or PASS. An omitted `evidenceStrength` must not be read as `EXECUTION_ESTABLISHED`. Exit code `0` means a verdict was reached — not that the verdict was `PASS` (a `FAIL` also exits `0`). Full semantics: [docs/evaluation-model.md](./docs/evaluation-model.md) and [docs/reporting-contract.md](./docs/reporting-contract.md).
+
 ## Usage
 
 ```
-checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--framework <name>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--jest-report <path>] [--jest-source-revision <rev>] [--config <path>] [--no-log] [--log-max <bytes>] [--log-retention <N>]
+checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--framework <name>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--jest-report <path>] [--jest-source-revision <rev>] [--provenance <path>] [--no-log] [--log-max <bytes>] [--log-retention <N>] [--config <path>]
 ```
 
 Full `--help` output (verified live):
@@ -32,6 +79,7 @@ Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--format <
   --type <TYPE>   declared test type: UNIT | COMPONENT | INTEGRATION | CONTRACT | E2E | UNKNOWN
                   (default UNKNOWN; never inferred from the file)
   --adapter <id>  adapter to dispatch with (default: resolved via flag > manifest > extension, ADR-034)
+  --framework <name>  declared framework for the analyzed file, beating detection (§10; default: detected; unknown values fail closed as UNSUPPORTED)
   --rule <id>     rule to evaluate (repeatable; default CT-INT-001); DRAFT rules are opt-in via --rule; DEPRECATED rules run by default
   --all-rules     evaluate every ACTIVE registered rule (sugar for repeating --rule); DRAFT rules stay opt-in
   --format <fmt>  report format: 'json' | 'sarif' (default json)
@@ -96,6 +144,28 @@ Usage: checktest mutation-sandbox init [--dir <path>] [--json]
 
 Prepares a safe working area for external Stryker mutation testing. CheckTest
 never runs Stryker. Exits 0 on success, 1 on usage error.
+
+Usage: checktest baseline create --test <path> [check flags] [--baseline <path>] [--repository-id <id>] [--json]
+       checktest baseline update --test <path> [check flags] [--baseline <path>] [--repository-id <id>] [--json]
+       checktest baseline validate [--baseline <path>] [--json]
+       checktest baseline compare --test <path> [check flags] [--baseline <path>] [--repository-id <id>] [--json]
+
+  --baseline <path>     baseline file (default .checktest/baseline.json; no implicit discovery)
+  --repository-id <id>  caller-supplied repository id (recorded by create/update; current-side id for compare)
+  --json                emit machine-readable JSON (kind: baseline)
+
+create writes a new baseline and refuses to overwrite an existing target.
+update replaces an existing valid baseline atomically (temp file -> validate ->
+rename); the prior baseline stays byte-identical on any failure. validate and
+compare are strictly read-only. No baseline command writes run logs or edits
+.gitignore, and check never updates a baseline. .checktest/ is auto-gitignored
+by run logging, so committing a baseline at the default path needs an explicit
+negation (e.g. !.checktest/baseline.json) or --baseline <path>.
+compare validates the baseline and the current run, evaluates the eight
+comparability inputs, and reports the nine comparison categories
+(COMPARABLE / PARTIAL / NOT_COMPARABLE; no delta is forced or fabricated).
+Exits 0 on success (including NOT_COMPARABLE), 1 on usage error, 2 on a
+missing/invalid baseline or operational failure.
 ```
 
 ### Flags
@@ -128,7 +198,7 @@ never runs Stryker. Exits 0 on success, 1 on usage error.
 
 Config is explicit-only: pass `--config <path>`; there is no implicit discovery of `checktest.config.json`.
 
-Top-level keys are `rules` and `sourceRevision` (`src/core/config.ts:23-28`); `sourceRevision` must be a string and unknown top-level keys are rejected (`src/core/config.ts:65-72`). Each rule entry is an override shaped `{ enabled?, thresholds?: { passAtLeast?, failAtMost? }, severity?: 'error'|'warning'|'info' }` (`src/core/config.ts:12-21`).
+Top-level keys are `rules`, `sourceRevision`, and `frameworkOverride` (`CheckTestConfig` in `src/core/config.ts:34-47`). `sourceRevision` and `frameworkOverride` must be strings, and unknown top-level keys are rejected (`parseJsonTopLevel` in `src/core/config.ts:87-97`). The explicit `--framework` CLI flag beats `frameworkOverride`. Each rule entry is an override with the keys `enabled`, `thresholds` (`{ passAtLeast?, failAtMost? }`), `severity` (`'error'|'warning'|'info'`), `execution_proof` (ADR-048), and `mock_dependency_flag` (ADR-050) (`ConfigRuleOverride` in `src/core/config.ts:17-32`, `RULE_OVERRIDE_KEYS` at `src/core/config.ts:49`).
 
 ```json
 {
@@ -195,13 +265,46 @@ checktest check --test tests/core/coverage-math.test.ts --type UNIT --rule CT-MU
 
 ### Run logs
 
-Every `check` run that produces a report (the verdict path, exit 0 or 2, and the no-adapter exit-2 envelope) is logged by default: the full report JSON is written byte-for-byte to `.checktest/runs/<UTC-compact>-<pid>-<rand6>.json` and one pointer line is appended to `.checktest/index.jsonl` (`{ logSchemaVersion: 1, ts, test, rules, exitCode, analysisStatus, evaluationStatus, completeness, adapter, reasonCode?, summary, reportPath }` — `reasonCode` only on the no-adapter path). On the first logged run, `.checktest/` is appended to the repo-root `.gitignore` (idempotently, with the `# CheckTest run logs (per-run, gitignored)` marker comment), so the log directory stays out of versioned history. Usage-error and crash exits (exit 1) never log — no report exists on those paths.
+Every `check` run that produces a report (the verdict path, exit 0 or 2, and the no-adapter exit-2 envelope) is logged by default: the full report JSON is written byte-for-byte to `.checktest/runs/<UTC-compact>-<pid>-<rand6>.json` and one pointer line is appended to `.checktest/index.jsonl` (`{ logSchemaVersion: 2, ts, test, rules, exitCode, analysisStatus, evaluationStatus, completeness, adapter, reasonCode?, summary, reportPath, run_identity?, source_revision?, config_fingerprint? }` — `reasonCode` only on the no-adapter path; the trailing three linkage fields are present-only and mirror the report's `run_identity`, `repository.revision`, and `config.fingerprint`). On the first logged run, `.checktest/` is appended to the repo-root `.gitignore` (idempotently, with the `# CheckTest run logs (per-run, gitignored)` marker comment), so the log directory stays out of versioned history. Usage-error and crash exits (exit 1) never log — no report exists on those paths.
 
 Logging is on by default. `--no-log` opts out of both the run write and the `.gitignore` append for that invocation; it does not affect `--provenance`, which stays independent — an explicit `--provenance <path>` sidecar is still written even with `--no-log`. The log root is the invocation directory; set `CHECKTEST_LOG_DIR` to an absolute path to log elsewhere (tests, CI, read-only file systems).
 
 Log writes are best-effort: a write or prune failure emits a `checktest: warning: ...` line on stderr and leaves the run's exit code, verdict, stdout and report schema unchanged. Retention is unlimited by default; opt in to bounding the directory with `--log-retention <N>` (keep the newest N runs) or bound one file with `--log-max <bytes>` (oversized reports log a truncation stub). Both flags are opt-in — an invocation without them writes byte-identical logs. See [docs/limitations.md](./docs/limitations.md) §46.
 
 Inspect the effective log dir with `checktest doctor --json` (env mode): its `logDir` object reports `path`, `exists`, `runCount` (the number of `index.jsonl` lines) and `lastRunAt`, resolved against `CHECKTEST_LOG_DIR` when set.
+
+### Baselines
+
+`checktest baseline <create|validate|compare|update>` manages a saved, versioned reference artifact (baseline format v1; contract v1 in [docs/baseline-contract.md](./docs/baseline-contract.md), [ADR-053](./docs/adr/ADR-053-baseline-contract.md)). A baseline is a separate local JSON file — not a run log and not a report variant; the existing report wire stays `schemaVersion: 0.6`. A baseline is an intentional reference point: `check` never creates or updates one.
+
+| Operation  | Behavior                                                                                                                                                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create`   | Analyze `--test <path>` (+ check flags) and write a new baseline. Refuses an existing target (exit 2; the existing file stays byte-identical).                                                                             |
+| `validate` | Read-only: validates format version, schema, required fields, and portability/privacy rules. Never creates, modifies, truncates, or deletes any file.                                                                      |
+| `compare`  | Read-only: validates the baseline and the current run, runs the 8-input comparability gate (COMPARABLE / PARTIAL / NOT_COMPARABLE), and classifies findings into the 9 comparison categories. Never modifies the baseline. |
+| `update`   | Explicitly replaces an existing **valid** baseline atomically (temp file → validate → rename). A missing or invalid target is rejected unchanged.                                                                          |
+
+```sh
+checktest baseline create   --test <file> --type UNIT [--baseline <path>] [--repository-id <id>]
+checktest baseline validate [--baseline <path>]
+checktest baseline compare  --test <file> --type UNIT [--baseline <path>] [--repository-id <id>]
+checktest baseline update   --test <file> --type UNIT [--baseline <path>] [--repository-id <id>]
+```
+
+- `--baseline <path>` — baseline file. Default `.checktest/baseline.json`; no implicit discovery or scanning, and a missing file at the selected path is an explicit error (never an empty baseline).
+- `--repository-id <id>` — caller-supplied `repository.id` (never inferred from git, clock, or filesystem): recorded by `create`/`update`, supplies the current-side identity for `compare`; rejected for `validate` (exit 1). When absent on either side, repository identity is `unknown` → `PARTIAL` (never assumed equal).
+- `--json` — machine-readable payload (`kind: "baseline"`).
+- Check flags (`--test`, `--type`, `--rule`, `--config`, …) pass through to the analysis for `create`/`update`/`compare`; `--config` is the existing explicit-path flag (a `checktest.config.json` in the working directory is never auto-loaded by baseline commands). `--format` and `--provenance` are rejected (exit 1).
+
+Exit codes: `0` on success — including `compare`'s explicit `NOT_COMPARABLE` classification (a comparison classification, not an operational error); `1` on usage error (unknown flag/subcommand, missing value, bad `--test`/`--rule`); `2` on a missing/unreadable/invalid/unsupported baseline, no adapter matched, or a write failure.
+
+Atomic writes: validate the generated content → write a temp file in the target's directory → read it back and validate → place it atomically (no-clobber link for `create`, rename for `update`). On any failure the prior baseline stays byte-identical and the temp file is removed; the target is never truncated in place. No baseline command writes run logs (`.checktest/runs/`, `.checktest/index.jsonl`), and none edits `.gitignore`.
+
+**`.gitignore` note.** Run logging auto-appends `.checktest/` to the repository `.gitignore`, so a baseline at the default path `.checktest/baseline.json` is ignored by git unless the repository adds an explicit negation (for example `!.checktest/baseline.json`) or you pass `--baseline <path>` outside `.checktest/`. Baseline operations never edit `.gitignore` or the git index. The artifact is portable and safe to commit; where it is stored (committed file, CI artifact, user path) is the caller's choice.
+
+Comparison results: `compare` reports a status (`COMPARABLE`, `PARTIAL`, or `NOT_COMPARABLE`), category counts, and deterministic per-finding entries with before → after outcomes and a reason. Any incompatible comparability input yields `NOT_COMPARABLE` with no finding delta; any unknown input (e.g. absent `repository.id`, incomplete analysis, rule/adapter/config changes) yields `PARTIAL` and never `resolved`. `FAIL → INDETERMINATE` is `newly indeterminate`, never `resolved`. Comparison reporting is rendered by `src/baseline/report.ts`: JSON and human output are produced from the same result and agree on counts and entries; human output shows the comparability breakdown (non-compatible inputs with reasons) and lists every entry by category with before → after and reason.
+
+Current limits: a `resolved` entry requires a file-scoped finding (per-declaration disappearances are `unmatched/ambiguous` — deleted/renamed tests are indistinguishable from fixes); `update` requires an existing valid baseline; `create` refuses an existing target; `repository.id` is caller-supplied. See [docs/limitations.md](./docs/limitations.md) §50.
 
 ### Coverage
 
@@ -228,15 +331,15 @@ Repeating `--rule` evaluates several rules against one test file in a single run
 checktest --test file.test.ts --rule CT-INT-001 --rule CT-COV-001
 ```
 
-Scope: one `--test` file only (single-file scope; multi-file is deferred). JSON output only.
+Scope: one `--test` file only (single-file scope; multi-file is deferred).
 
 Report shape — the envelope keeps all single-rule keys, plus:
 
 ```json
 {
   ...
-  "ruleResults": [ ...first named rule's findings only... ],
-  "summary": { ...first named rule's summary only... },
+  "ruleResults": [ ...findings from every named rule, in named order... ],
+  "summary": { ...verdict counts across all named rules... },
   "rules": [
     { "rule": "CT-INT-001", "ruleResults": [...], "summary": {...} },
     { "rule": "CT-COV-001", "ruleResults": [...], "summary": {...} }
@@ -245,8 +348,8 @@ Report shape — the envelope keeps all single-rule keys, plus:
 ```
 
 - `rules` is present **only** when more than one rule was named; a single `--rule` (or the default) keeps the legacy byte-identical envelope with no `rules` key.
-- The top-level `ruleResults` and `summary` mirror the **first named rule** only — they are **not** an aggregate across rules. Each `rules[]` entry carries one rule's own `ruleResults`/`summary`.
-- With `--format sarif`, a multi-rule run reports the **first named rule only** (SARIF carries one rule descriptor per run); the `rules` array is JSON-only.
+- The top-level `ruleResults` and `summary` aggregate across **all** named rules (one finding list and verdict count across the run). Each `rules[]` entry carries one rule's own `ruleResults`/`summary` (`buildRuleReports` in `src/cli.ts`).
+- With `--format sarif`, a multi-rule run emits one SARIF `run` per named rule, in named order (`toSarifRuns` in `src/reporters/sarif.ts`); the `rules` array is JSON-only.
 - **D6 opt-in:** DRAFT rules stay excluded by default; naming a rule id via `--rule` is the opt-in. `--all-rules` evaluates every ACTIVE registered rule (DRAFT rules stay excluded unless also named via `--rule`). There is no `--ruleset`.
 
 ### Exit Codes
@@ -257,7 +360,7 @@ Report shape — the envelope keeps all single-rule keys, plus:
 | `1`  | Usage error or runtime crash                                                                                                                 |
 | `2`  | No verdict — engine reached no conclusion (e.g. file declares no tests, or no adapter matched the file)                                      |
 
-`doctor` uses `0` = diagnostic success, `1` = usage error (unknown flag / id), `2` = unresolvable dispatch (`doctor --test <path>` with no matching adapter). `explain` uses `0` = rule printed and `1` = missing/unregistered `--rule`; it has no exit-2 case.
+`doctor` uses `0` = diagnostic success, `1` = usage error (unknown flag / id), `2` = unresolvable dispatch (`doctor --test <path>` with no matching adapter). `explain` uses `0` = rule printed and `1` = missing/unregistered `--rule`; it has no exit-2 case. `baseline` uses `0` = success (including `compare`'s explicit `NOT_COMPARABLE` classification), `1` = usage error, `2` = missing/unreadable/invalid/unsupported baseline, no adapter matched, or write failure.
 
 Exit 2 is the no-verdict bucket, not an error severity. When `check` cannot dispatch an adapter (dispatch throws `UnsupportedDispatchError`), it exits 2 with a diagnostic on stderr. In the default JSON format it also writes a stable no-verdict envelope to stdout (additive, `schemaVersion` 0.6 — no rule verdicts are invented). A file that resolves an adapter but declares no tests also exits 2; its report is the normal FAILED-evaluation envelope with empty verdict lists. Live inventory in this checkout resolves most paths via `package.json` (verify with `doctor --test <path>`):
 
@@ -322,19 +425,36 @@ Adapter: typescript-jest-adapter (manifest) resolved
       "id": "typescript-jest-adapter",
       "version": "0.1.0",
       "language": "typescript",
-      "extensions": [".ts", ".tsx", ".js", ".jsx"],
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".cjs"],
       "manifestSignatures": ["package.json"],
       "providerHints": ["istanbul", "c8", "stryker"],
       "capabilities": {
-        "frameworks": ["jest", "vitest", "mocha"],
+        "frameworks": ["jest", "vitest", "mocha", "bun"],
         "assertionForms": ["expect-to-be", "expect-to-equal"]
+      }
+    },
+    {
+      "id": "python-pytest-adapter",
+      "version": "0.1.0",
+      "language": "python",
+      "extensions": [".py"],
+      "manifestSignatures": ["pyproject.toml", "setup.py", "requirements.txt"],
+      "providerHints": ["coverage-py", "pytest-cov", "mutmut"],
+      "capabilities": {
+        "frameworks": ["pytest", "unittest"],
+        "assertionForms": ["assert", "pytest.raises", "self.assertEqual"]
       }
     }
   ],
   "config": { "supplied": false, "status": "not-supplied" },
-  "supported": { "extensions": [".ts", ".tsx", ".js", ".jsx"], "frameworks": ["jest", "vitest", "mocha"] }
+  "supported": {
+    "extensions": [".ts", ".tsx", ".js", ".jsx", ".cjs", ".py"],
+    "frameworks": ["jest", "vitest", "mocha", "bun", "pytest", "unittest"]
+  }
 }
 ```
+
+Excerpt (arrays abbreviated for readability; live output lists 46 TypeScript assertion forms and 9 Python forms, plus `logDir` and `config.effective`):
 
 **`explain`** — print a registered rule's full `RuleMetadata` (meaning, applicability, required evidence, evaluation, severity, status, rationale, limitations, docs URL) without analyzing any file. Add `--json` for machine-readable output.
 
@@ -398,7 +518,7 @@ Integrity and coverage rules declare all five concrete types; CT-MUT-001 declare
 
 ### Running all seven rules on one file
 
-`--rule` is repeatable: `checktest --test path/to/file.test.ts --rule CT-INT-001 --rule CT-COV-001` evaluates both named rules in one run, deduplicated, in first-occurrence order. There is also an `--all-rules` flag that evaluates every ACTIVE registered rule (DRAFT rules stay excluded unless also named via `--rule`). There is no `--ruleset`. To run the full seven-rule battery against one test file, repeat `--rule` once per id, or loop over the ids:
+`--all-rules` evaluates every ACTIVE registered rule in one run (DRAFT rules stay excluded unless also named via `--rule`; there is no `--ruleset`). To emit a separate single-rule report per rule instead, loop over the ids:
 
 ```sh
 for rule in CT-INT-001 CT-INT-003 CT-INT-004 CT-INT-005 CT-COV-001 CT-MUT-001 CT-FRESH-001; do
@@ -409,7 +529,7 @@ for rule in CT-INT-001 CT-INT-003 CT-INT-004 CT-INT-005 CT-COV-001 CT-MUT-001 CT
 done
 ```
 
-Separate invocations each emit their own single-rule report with its own summary; verdicts are not aggregated across rules. One invocation with several `--rule` flags emits one report whose top-level `ruleResults`/`summary` mirror the **first named rule** only (not an aggregate) and gains an additive `rules` array — one `{ rule, ruleResults, summary }` entry per named rule — present only when more than one rule was named. See [Multi-rule reports](#multi-rule-reports).
+Separate invocations each emit their own single-rule report with its own summary; verdicts are not aggregated across runs. One invocation with several `--rule` flags emits one report whose top-level `ruleResults`/`summary` aggregate across all named rules, with per-rule sub-reports under `rules[]` — see [Multi-rule reports](#multi-rule-reports).
 
 ## Supported Frameworks
 
@@ -422,7 +542,7 @@ Jest, Vitest and Bun are supported natively. Mocha-class bare-global derivations
 - **Supertest chains**: `request(app).<method>(...).expect(...)` → `supertest-expect-status` / `supertest-expect-body` ([supported-syntax](./docs/supported-syntax.md#supertest-http-assertion-chains))
 - **JSX in `.js`**: files with JSX tags parse via `ts.ScriptKind.JSX` with TS fallback on diagnostics
 
-- **Framework-unknown (`analysisStatus: UNSUPPORTED`, reason `framework 'unknown' is outside the supported framework list [jest, vitest, mocha, bun]`)**: the framework boundary was reversed (`bun` added to `SUPPORTED_FRAMEWORKS`; `bun:test` imports resolve to framework `bun` via `detectFrameworkDetail()` in `src/adapters/typescript/support.ts`). Action: run the file under a supported runner manifest/import (jest, vitest, mocha, bun); other frameworks are reported UNSUPPORTED and are not auto-detected or adapted. See [limitations §42](./docs/limitations.md).
+- **Framework-unknown (`analysisStatus: UNSUPPORTED`, reason `framework 'unknown' is outside the supported framework list [jest, vitest, mocha, bun]`)**: run the file under a supported runner manifest/import (jest, vitest, mocha, bun); other frameworks are reported UNSUPPORTED and are not auto-detected or adapted. See [limitations §42](./docs/limitations.md).
 
 - **Python**: `pytest` and `unittest`, statically collected (the file is never executed) → adapter id `python-pytest-adapter` ([supported-syntax Python section](./docs/supported-syntax.md#python); [limitations §23](./docs/limitations.md)). The native `tree-sitter` + `tree-sitter-python` parser is declared under `optionalDependencies` in package.json and may be skipped at install; when absent the adapter falls back to the `python3` stdlib-ast earned fallback ([limitations §23](./docs/limitations.md)). Example: `checktest check --test test_sample.py --adapter python-pytest-adapter`
 - **Python pytest depth (v1.21.0)**: literal `@pytest.mark.parametrize` lists expand additively to `parametrize_case_count` / `parametrize_cases` on the declaration's `assertion_count` record (identity unchanged; stacked literal decorators multiply). Same-file custom assertion helpers are counted `+1` and classified (`custom assertion helper call`); an unknown simple-name call emits an `unresolved call` signal instead of a fabricated assertion. See [supported-syntax Python depth](./docs/supported-syntax.md#parametrization-helper-detection--unresolved-calls) and [limitations §44/§45](./docs/limitations.md).
@@ -439,12 +559,14 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
 
 ## Example Output
 
+Real output of `checktest check --test examples/agent-workflow/fixtures/sample.ts --type UNIT` (exit `0`):
+
 ```json
 {
   "test": {
-    "id": "tests/example.test.ts",
-    "name": "example.test.ts",
-    "file": "tests/example.test.ts",
+    "id": "examples/agent-workflow/fixtures/sample.ts",
+    "name": "sample.ts",
+    "file": "examples/agent-workflow/fixtures/sample.ts",
     "language": "typescript",
     "framework": "jest",
     "type": "UNIT"
@@ -460,7 +582,8 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
   "capabilities": {
     "assertion_forms": "AVAILABLE",
     "custom_helper_resolution": "UNAVAILABLE",
-    "runtime_execution": "UNAVAILABLE"
+    "runtime_execution": "UNAVAILABLE",
+    "framework_detection": "PARTIAL"
   },
   "evidence": {
     "assertion_count": {
@@ -472,7 +595,7 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
       "scope": "test-body",
       "coverage": {
         "status": "COMPLETE",
-        "supported_frameworks": ["jest", "vitest"],
+        "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
         "supported_assertion_forms": [
           "expect-to-be",
           "expect-to-equal",
@@ -484,13 +607,115 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
           "expect-to-contain",
           "expect-matcher-utils",
           "expect-to-match-object",
-          "expect-to-have-been-called-times"
+          "expect-to-have-been-called-times",
+          "expect-to-be-undefined",
+          "expect-to-have-property",
+          "expect-to-be-defined",
+          "expect-to-have-length",
+          "expect-to-be-greater-than",
+          "expect-to-be-null",
+          "expect-to-match",
+          "expect-to-have-been-called",
+          "expect-to-have-been-called-with",
+          "expect-to-match-inline-snapshot",
+          "expect-to-be-greater-than-or-equal",
+          "expect-to-be-less-than",
+          "expect-to-be-less-than-or-equal",
+          "expect-to-be-close-to",
+          "expect-to-be-instance-of",
+          "expect-to-strict-equal",
+          "expect-to-be-type-of",
+          "expect-to-have-been-last-called-with",
+          "expect-to-have-been-nth-called-with",
+          "expect-not-to-be-less-than",
+          "expect-not-to-be-less-than-or-equal",
+          "expect-not-to-be-close-to",
+          "expect-not-to-be-instance-of",
+          "expect-not-to-strict-equal",
+          "expect-not-to-be-type-of",
+          "expect-not-to-have-been-called",
+          "expect-not-to-be",
+          "expect-not-to-contain",
+          "expect-not-to-have-property",
+          "expect-not-to-be-null",
+          "expect-not-to-throw",
+          "supertest-expect-status",
+          "supertest-expect-body",
+          "chai-to-equal",
+          "should-to-equal"
         ]
       },
+      "reason": "framework 'jest' derived from bare-global test declarations and expect() usage with no framework import; bare globals cannot distinguish jest from mocha/chai/jasmine, so assertions are counted only when the matcher matches a supported form",
       "location": {
-        "file": "tests/example.test.ts",
-        "line": 9
-      }
+        "file": "examples/agent-workflow/fixtures/sample.ts",
+        "line": 5
+      },
+      "evidenceStrength": "EXECUTION_ESTABLISHED"
+    },
+    "unestablished_assertion": {
+      "value": 0,
+      "availability": "KNOWN",
+      "provenance": "DIRECT",
+      "source": "typescript-jest-adapter",
+      "collector_version": "0.1.0",
+      "scope": "test-body",
+      "coverage": {
+        "status": "COMPLETE",
+        "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
+        "supported_assertion_forms": [
+          "expect-to-be",
+          "expect-to-equal",
+          "expect-to-be-truthy",
+          "expect-to-be-falsy",
+          "expect-to-throw",
+          "expect-rejects-to-throw",
+          "expect-to-match-snapshot",
+          "expect-to-contain",
+          "expect-matcher-utils",
+          "expect-to-match-object",
+          "expect-to-have-been-called-times",
+          "expect-to-be-undefined",
+          "expect-to-have-property",
+          "expect-to-be-defined",
+          "expect-to-have-length",
+          "expect-to-be-greater-than",
+          "expect-to-be-null",
+          "expect-to-match",
+          "expect-to-have-been-called",
+          "expect-to-have-been-called-with",
+          "expect-to-match-inline-snapshot",
+          "expect-to-be-greater-than-or-equal",
+          "expect-to-be-less-than",
+          "expect-to-be-less-than-or-equal",
+          "expect-to-be-close-to",
+          "expect-to-be-instance-of",
+          "expect-to-strict-equal",
+          "expect-to-be-type-of",
+          "expect-to-have-been-last-called-with",
+          "expect-to-have-been-nth-called-with",
+          "expect-not-to-be-less-than",
+          "expect-not-to-be-less-than-or-equal",
+          "expect-not-to-be-close-to",
+          "expect-not-to-be-instance-of",
+          "expect-not-to-strict-equal",
+          "expect-not-to-be-type-of",
+          "expect-not-to-have-been-called",
+          "expect-not-to-be",
+          "expect-not-to-contain",
+          "expect-not-to-have-property",
+          "expect-not-to-be-null",
+          "expect-not-to-throw",
+          "supertest-expect-status",
+          "supertest-expect-body",
+          "chai-to-equal",
+          "should-to-equal"
+        ]
+      },
+      "unestablished_assertions": {
+        "count": 0,
+        "reasons": []
+      },
+      "evidenceStrength": "SYNTAX_OBSERVED"
     }
   },
   "ruleResults": [
@@ -499,22 +724,36 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
       "result": "PASS",
       "reason": "CT-INT-001: assertion_count=1 >= 1",
       "evidence": ["assertion_count"],
-      "test_id": "tests/example.test.ts#it@8",
+      "ruleStatus": "active",
+      "description": "A test should contain at least one executable verification of an observable outcome.",
+      "rationale": "A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence.",
+      "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
+      "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
+      "evidenceStrength": "EXECUTION_ESTABLISHED",
+      "ruleVersion": "1.0",
+      "provenance": "DIRECT",
+      "availability": "KNOWN",
+      "test_id": "examples/agent-workflow/fixtures/sample.ts#it@2:0",
+      "completeness": "COMPLETE",
       "location": {
-        "file": "tests/example.test.ts",
-        "line": 9
+        "file": "examples/agent-workflow/fixtures/sample.ts",
+        "line": 5
       }
     }
   ],
   "schemaVersion": "0.6",
+  "run_identity": {
+    "id": "run:c79554d73ea3e12d",
+    "revPinned": false
+  },
   "adapter": "typescript-jest-adapter",
   "decidedBy": "manifest",
   "testResults": [
     {
       "test": {
-        "id": "tests/example.test.ts#it@8",
-        "name": "adds two numbers",
-        "line": 8,
+        "id": "examples/agent-workflow/fixtures/sample.ts#it@2:0",
+        "name": "adds tax to the subtotal",
+        "line": 2,
         "declaration": "it"
       },
       "analysisStatus": "SUCCESS",
@@ -530,7 +769,7 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
           "scope": "test-body",
           "coverage": {
             "status": "COMPLETE",
-            "supported_frameworks": ["jest", "vitest"],
+            "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
             "supported_assertion_forms": [
               "expect-to-be",
               "expect-to-equal",
@@ -542,13 +781,114 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
               "expect-to-contain",
               "expect-matcher-utils",
               "expect-to-match-object",
-              "expect-to-have-been-called-times"
+              "expect-to-have-been-called-times",
+              "expect-to-be-undefined",
+              "expect-to-have-property",
+              "expect-to-be-defined",
+              "expect-to-have-length",
+              "expect-to-be-greater-than",
+              "expect-to-be-null",
+              "expect-to-match",
+              "expect-to-have-been-called",
+              "expect-to-have-been-called-with",
+              "expect-to-match-inline-snapshot",
+              "expect-to-be-greater-than-or-equal",
+              "expect-to-be-less-than",
+              "expect-to-be-less-than-or-equal",
+              "expect-to-be-close-to",
+              "expect-to-be-instance-of",
+              "expect-to-strict-equal",
+              "expect-to-be-type-of",
+              "expect-to-have-been-last-called-with",
+              "expect-to-have-been-nth-called-with",
+              "expect-not-to-be-less-than",
+              "expect-not-to-be-less-than-or-equal",
+              "expect-not-to-be-close-to",
+              "expect-not-to-be-instance-of",
+              "expect-not-to-strict-equal",
+              "expect-not-to-be-type-of",
+              "expect-not-to-have-been-called",
+              "expect-not-to-be",
+              "expect-not-to-contain",
+              "expect-not-to-have-property",
+              "expect-not-to-be-null",
+              "expect-not-to-throw",
+              "supertest-expect-status",
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "location": {
-            "file": "tests/example.test.ts",
-            "line": 9
-          }
+            "file": "examples/agent-workflow/fixtures/sample.ts",
+            "line": 5
+          },
+          "evidenceStrength": "EXECUTION_ESTABLISHED"
+        },
+        "unestablished_assertion": {
+          "value": 0,
+          "availability": "KNOWN",
+          "provenance": "DIRECT",
+          "source": "typescript-jest-adapter",
+          "collector_version": "0.1.0",
+          "scope": "test-body",
+          "coverage": {
+            "status": "COMPLETE",
+            "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
+            "supported_assertion_forms": [
+              "expect-to-be",
+              "expect-to-equal",
+              "expect-to-be-truthy",
+              "expect-to-be-falsy",
+              "expect-to-throw",
+              "expect-rejects-to-throw",
+              "expect-to-match-snapshot",
+              "expect-to-contain",
+              "expect-matcher-utils",
+              "expect-to-match-object",
+              "expect-to-have-been-called-times",
+              "expect-to-be-undefined",
+              "expect-to-have-property",
+              "expect-to-be-defined",
+              "expect-to-have-length",
+              "expect-to-be-greater-than",
+              "expect-to-be-null",
+              "expect-to-match",
+              "expect-to-have-been-called",
+              "expect-to-have-been-called-with",
+              "expect-to-match-inline-snapshot",
+              "expect-to-be-greater-than-or-equal",
+              "expect-to-be-less-than",
+              "expect-to-be-less-than-or-equal",
+              "expect-to-be-close-to",
+              "expect-to-be-instance-of",
+              "expect-to-strict-equal",
+              "expect-to-be-type-of",
+              "expect-to-have-been-last-called-with",
+              "expect-to-have-been-nth-called-with",
+              "expect-not-to-be-less-than",
+              "expect-not-to-be-less-than-or-equal",
+              "expect-not-to-be-close-to",
+              "expect-not-to-be-instance-of",
+              "expect-not-to-strict-equal",
+              "expect-not-to-be-type-of",
+              "expect-not-to-have-been-called",
+              "expect-not-to-be",
+              "expect-not-to-contain",
+              "expect-not-to-have-property",
+              "expect-not-to-be-null",
+              "expect-not-to-throw",
+              "supertest-expect-status",
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
+            ]
+          },
+          "unestablished_assertions": {
+            "count": 0,
+            "reasons": []
+          },
+          "evidenceStrength": "SYNTAX_OBSERVED"
         }
       },
       "ruleResults": [
@@ -557,10 +897,20 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
           "result": "PASS",
           "reason": "CT-INT-001: assertion_count=1 >= 1",
           "evidence": ["assertion_count"],
-          "test_id": "tests/example.test.ts#it@8",
+          "ruleStatus": "active",
+          "description": "A test should contain at least one executable verification of an observable outcome.",
+          "rationale": "A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence.",
+          "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
+          "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "ruleVersion": "1.0",
+          "provenance": "DIRECT",
+          "availability": "KNOWN",
+          "test_id": "examples/agent-workflow/fixtures/sample.ts#it@2:0",
+          "completeness": "COMPLETE",
           "location": {
-            "file": "tests/example.test.ts",
-            "line": 9
+            "file": "examples/agent-workflow/fixtures/sample.ts",
+            "line": 5
           }
         }
       ]
@@ -577,7 +927,7 @@ The repo ships the `using-checktest` skill — the operating guide for using Che
 }
 ```
 
-**schemaVersion 0.6.** The report envelope optionally carries `adapter` and `decidedBy` keys between `schemaVersion` and `testResults`; `decidedBy` records the dispatch layer (`flag`/`manifest`/`extension`/`unsupported`, ADR-034). The example block above already shows `0.6` + `adapter` + `decidedBy`.
+**schemaVersion 0.6.** The report envelope carries `run_identity` (`{ id, revPinned }`), optional `adapter`, and optional `decidedBy` keys between `schemaVersion` and `testResults`; `decidedBy` records the dispatch layer (`flag`/`manifest`/`extension`/`unsupported`, ADR-034). Each finding carries `ruleVersion` alongside `evidenceStrength` and `provenance`. The example block above is the full live envelope for this fixture.
 
 ### Richer example: evidence strength and unestablished assertions
 
@@ -625,7 +975,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
       "scope": "test-body",
       "coverage": {
         "status": "PARTIAL",
-        "supported_frameworks": ["jest", "vitest", "mocha"],
+        "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
         "supported_assertion_forms": [
           "expect-to-be",
           "expect-to-equal",
@@ -637,13 +987,113 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
           "expect-to-contain",
           "expect-matcher-utils",
           "expect-to-match-object",
-          "expect-to-have-been-called-times"
+          "expect-to-have-been-called-times",
+          "expect-to-be-undefined",
+          "expect-to-have-property",
+          "expect-to-be-defined",
+          "expect-to-have-length",
+          "expect-to-be-greater-than",
+          "expect-to-be-null",
+          "expect-to-match",
+          "expect-to-have-been-called",
+          "expect-to-have-been-called-with",
+          "expect-to-match-inline-snapshot",
+          "expect-to-be-greater-than-or-equal",
+          "expect-to-be-less-than",
+          "expect-to-be-less-than-or-equal",
+          "expect-to-be-close-to",
+          "expect-to-be-instance-of",
+          "expect-to-strict-equal",
+          "expect-to-be-type-of",
+          "expect-to-have-been-last-called-with",
+          "expect-to-have-been-nth-called-with",
+          "expect-not-to-be-less-than",
+          "expect-not-to-be-less-than-or-equal",
+          "expect-not-to-be-close-to",
+          "expect-not-to-be-instance-of",
+          "expect-not-to-strict-equal",
+          "expect-not-to-be-type-of",
+          "expect-not-to-have-been-called",
+          "expect-not-to-be",
+          "expect-not-to-contain",
+          "expect-not-to-have-property",
+          "expect-not-to-be-null",
+          "expect-not-to-throw",
+          "supertest-expect-status",
+          "supertest-expect-body",
+          "chai-to-equal",
+          "should-to-equal"
         ]
       },
       "reason": "framework 'jest' derived from bare-global test declarations and expect() usage with no framework import; bare globals cannot distinguish jest from mocha/chai/jasmine, so assertions are counted only when the matcher matches a supported form | 1 of 2 recognized assertion(s) have unestablished executability: expect(20).toBe(20) — assertion is inside a callback; callback execution cannot be established statically",
       "location": {
         "file": "tests/fixtures/int003-probes/probe-mixed.test.ts",
         "line": 2
+      },
+      "evidenceStrength": "SYNTAX_OBSERVED"
+    },
+    "unestablished_assertion": {
+      "value": 1,
+      "availability": "KNOWN",
+      "provenance": "DIRECT",
+      "source": "typescript-jest-adapter",
+      "collector_version": "0.1.0",
+      "scope": "test-body",
+      "coverage": {
+        "status": "PARTIAL",
+        "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
+        "supported_assertion_forms": [
+          "expect-to-be",
+          "expect-to-equal",
+          "expect-to-be-truthy",
+          "expect-to-be-falsy",
+          "expect-to-throw",
+          "expect-rejects-to-throw",
+          "expect-to-match-snapshot",
+          "expect-to-contain",
+          "expect-matcher-utils",
+          "expect-to-match-object",
+          "expect-to-have-been-called-times",
+          "expect-to-be-undefined",
+          "expect-to-have-property",
+          "expect-to-be-defined",
+          "expect-to-have-length",
+          "expect-to-be-greater-than",
+          "expect-to-be-null",
+          "expect-to-match",
+          "expect-to-have-been-called",
+          "expect-to-have-been-called-with",
+          "expect-to-match-inline-snapshot",
+          "expect-to-be-greater-than-or-equal",
+          "expect-to-be-less-than",
+          "expect-to-be-less-than-or-equal",
+          "expect-to-be-close-to",
+          "expect-to-be-instance-of",
+          "expect-to-strict-equal",
+          "expect-to-be-type-of",
+          "expect-to-have-been-last-called-with",
+          "expect-to-have-been-nth-called-with",
+          "expect-not-to-be-less-than",
+          "expect-not-to-be-less-than-or-equal",
+          "expect-not-to-be-close-to",
+          "expect-not-to-be-instance-of",
+          "expect-not-to-strict-equal",
+          "expect-not-to-be-type-of",
+          "expect-not-to-have-been-called",
+          "expect-not-to-be",
+          "expect-not-to-contain",
+          "expect-not-to-have-property",
+          "expect-not-to-be-null",
+          "expect-not-to-throw",
+          "supertest-expect-status",
+          "supertest-expect-body",
+          "chai-to-equal",
+          "should-to-equal"
+        ]
+      },
+      "unestablished_assertions": {
+        "count": 1,
+        "reasons": ["assertion is inside a callback; callback execution cannot be established statically"]
       },
       "evidenceStrength": "SYNTAX_OBSERVED"
     }
@@ -660,6 +1110,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
       "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
       "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
       "evidenceStrength": "EXECUTION_ESTABLISHED",
+      "ruleVersion": "1.0",
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "tests/fixtures/int003-probes/probe-mixed.test.ts#test@1:0",
@@ -680,6 +1131,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
       "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
       "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
       "evidenceStrength": "SYNTAX_OBSERVED",
+      "ruleVersion": "1.0",
       "provenance": "DIRECT",
       "availability": "UNKNOWN",
       "test_id": "tests/fixtures/int003-probes/probe-mixed.test.ts#test@5:0",
@@ -691,6 +1143,10 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
     }
   ],
   "schemaVersion": "0.6",
+  "run_identity": {
+    "id": "run:46443facbaec700a",
+    "revPinned": false
+  },
   "adapter": "typescript-jest-adapter",
   "decidedBy": "manifest",
   "testResults": [
@@ -714,7 +1170,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
           "scope": "test-body",
           "coverage": {
             "status": "COMPLETE",
-            "supported_frameworks": ["jest", "vitest", "mocha"],
+            "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
             "supported_assertion_forms": [
               "expect-to-be",
               "expect-to-equal",
@@ -726,7 +1182,42 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
               "expect-to-contain",
               "expect-matcher-utils",
               "expect-to-match-object",
-              "expect-to-have-been-called-times"
+              "expect-to-have-been-called-times",
+              "expect-to-be-undefined",
+              "expect-to-have-property",
+              "expect-to-be-defined",
+              "expect-to-have-length",
+              "expect-to-be-greater-than",
+              "expect-to-be-null",
+              "expect-to-match",
+              "expect-to-have-been-called",
+              "expect-to-have-been-called-with",
+              "expect-to-match-inline-snapshot",
+              "expect-to-be-greater-than-or-equal",
+              "expect-to-be-less-than",
+              "expect-to-be-less-than-or-equal",
+              "expect-to-be-close-to",
+              "expect-to-be-instance-of",
+              "expect-to-strict-equal",
+              "expect-to-be-type-of",
+              "expect-to-have-been-last-called-with",
+              "expect-to-have-been-nth-called-with",
+              "expect-not-to-be-less-than",
+              "expect-not-to-be-less-than-or-equal",
+              "expect-not-to-be-close-to",
+              "expect-not-to-be-instance-of",
+              "expect-not-to-strict-equal",
+              "expect-not-to-be-type-of",
+              "expect-not-to-have-been-called",
+              "expect-not-to-be",
+              "expect-not-to-contain",
+              "expect-not-to-have-property",
+              "expect-not-to-be-null",
+              "expect-not-to-throw",
+              "supertest-expect-status",
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "location": {
@@ -744,7 +1235,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
           "scope": "test-body",
           "coverage": {
             "status": "COMPLETE",
-            "supported_frameworks": ["jest", "vitest", "mocha"],
+            "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
             "supported_assertion_forms": [
               "expect-to-be",
               "expect-to-equal",
@@ -756,7 +1247,42 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
               "expect-to-contain",
               "expect-matcher-utils",
               "expect-to-match-object",
-              "expect-to-have-been-called-times"
+              "expect-to-have-been-called-times",
+              "expect-to-be-undefined",
+              "expect-to-have-property",
+              "expect-to-be-defined",
+              "expect-to-have-length",
+              "expect-to-be-greater-than",
+              "expect-to-be-null",
+              "expect-to-match",
+              "expect-to-have-been-called",
+              "expect-to-have-been-called-with",
+              "expect-to-match-inline-snapshot",
+              "expect-to-be-greater-than-or-equal",
+              "expect-to-be-less-than",
+              "expect-to-be-less-than-or-equal",
+              "expect-to-be-close-to",
+              "expect-to-be-instance-of",
+              "expect-to-strict-equal",
+              "expect-to-be-type-of",
+              "expect-to-have-been-last-called-with",
+              "expect-to-have-been-nth-called-with",
+              "expect-not-to-be-less-than",
+              "expect-not-to-be-less-than-or-equal",
+              "expect-not-to-be-close-to",
+              "expect-not-to-be-instance-of",
+              "expect-not-to-strict-equal",
+              "expect-not-to-be-type-of",
+              "expect-not-to-have-been-called",
+              "expect-not-to-be",
+              "expect-not-to-contain",
+              "expect-not-to-have-property",
+              "expect-not-to-be-null",
+              "expect-not-to-throw",
+              "supertest-expect-status",
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "unestablished_assertions": {
@@ -778,6 +1304,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
           "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
           "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
           "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "ruleVersion": "1.0",
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "tests/fixtures/int003-probes/probe-mixed.test.ts#test@1:0",
@@ -809,7 +1336,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
           "scope": "test-body",
           "coverage": {
             "status": "PARTIAL",
-            "supported_frameworks": ["jest", "vitest", "mocha"],
+            "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
             "supported_assertion_forms": [
               "expect-to-be",
               "expect-to-equal",
@@ -821,7 +1348,42 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
               "expect-to-contain",
               "expect-matcher-utils",
               "expect-to-match-object",
-              "expect-to-have-been-called-times"
+              "expect-to-have-been-called-times",
+              "expect-to-be-undefined",
+              "expect-to-have-property",
+              "expect-to-be-defined",
+              "expect-to-have-length",
+              "expect-to-be-greater-than",
+              "expect-to-be-null",
+              "expect-to-match",
+              "expect-to-have-been-called",
+              "expect-to-have-been-called-with",
+              "expect-to-match-inline-snapshot",
+              "expect-to-be-greater-than-or-equal",
+              "expect-to-be-less-than",
+              "expect-to-be-less-than-or-equal",
+              "expect-to-be-close-to",
+              "expect-to-be-instance-of",
+              "expect-to-strict-equal",
+              "expect-to-be-type-of",
+              "expect-to-have-been-last-called-with",
+              "expect-to-have-been-nth-called-with",
+              "expect-not-to-be-less-than",
+              "expect-not-to-be-less-than-or-equal",
+              "expect-not-to-be-close-to",
+              "expect-not-to-be-instance-of",
+              "expect-not-to-strict-equal",
+              "expect-not-to-be-type-of",
+              "expect-not-to-have-been-called",
+              "expect-not-to-be",
+              "expect-not-to-contain",
+              "expect-not-to-have-property",
+              "expect-not-to-be-null",
+              "expect-not-to-throw",
+              "supertest-expect-status",
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "reason": "1 of 1 recognized assertion(s) have unestablished executability: expect(20).toBe(20) — assertion is inside a callback; callback execution cannot be established statically",
@@ -844,7 +1406,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
           "scope": "test-body",
           "coverage": {
             "status": "PARTIAL",
-            "supported_frameworks": ["jest", "vitest", "mocha"],
+            "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
             "supported_assertion_forms": [
               "expect-to-be",
               "expect-to-equal",
@@ -856,7 +1418,42 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
               "expect-to-contain",
               "expect-matcher-utils",
               "expect-to-match-object",
-              "expect-to-have-been-called-times"
+              "expect-to-have-been-called-times",
+              "expect-to-be-undefined",
+              "expect-to-have-property",
+              "expect-to-be-defined",
+              "expect-to-have-length",
+              "expect-to-be-greater-than",
+              "expect-to-be-null",
+              "expect-to-match",
+              "expect-to-have-been-called",
+              "expect-to-have-been-called-with",
+              "expect-to-match-inline-snapshot",
+              "expect-to-be-greater-than-or-equal",
+              "expect-to-be-less-than",
+              "expect-to-be-less-than-or-equal",
+              "expect-to-be-close-to",
+              "expect-to-be-instance-of",
+              "expect-to-strict-equal",
+              "expect-to-be-type-of",
+              "expect-to-have-been-last-called-with",
+              "expect-to-have-been-nth-called-with",
+              "expect-not-to-be-less-than",
+              "expect-not-to-be-less-than-or-equal",
+              "expect-not-to-be-close-to",
+              "expect-not-to-be-instance-of",
+              "expect-not-to-strict-equal",
+              "expect-not-to-be-type-of",
+              "expect-not-to-have-been-called",
+              "expect-not-to-be",
+              "expect-not-to-contain",
+              "expect-not-to-have-property",
+              "expect-not-to-be-null",
+              "expect-not-to-throw",
+              "supertest-expect-status",
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
             ]
           },
           "unestablished_assertions": {
@@ -878,6 +1475,7 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
           "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
           "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
           "evidenceStrength": "SYNTAX_OBSERVED",
+          "ruleVersion": "1.0",
           "provenance": "DIRECT",
           "availability": "UNKNOWN",
           "test_id": "tests/fixtures/int003-probes/probe-mixed.test.ts#test@5:0",
@@ -903,12 +1501,24 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
 
 ## Documentation
 
-| Doc                                                        | Content                                                                                         |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [docs/supported-syntax.md](./docs/supported-syntax.md)     | Assertion forms, declaration types, straight-line body rule                                     |
-| [docs/limitations.md](./docs/limitations.md)               | Known gaps and intentional boundaries                                                           |
-| [docs/architecture.md](./docs/architecture.md)             | Evaluation lifecycle, adapter/evidence/rule/reporting model                                     |
-| [docs/evaluation-model.md](./docs/evaluation-model.md)     | Verdict, evidence and analysis-condition semantics                                              |
-| [docs/reporting-contract.md](./docs/reporting-contract.md) | Wire contract: envelope, evidence, findings, testResults, summary, SARIF mapping, compatibility |
-| [docs/exit-codes.md](./docs/exit-codes.md)                 | Exit-code matrix per command, with source anchors                                               |
-| [docs/rules/catalog.md](./docs/rules/catalog.md)           | Per-rule data, applicability, evidence and limitations                                          |
+| Doc                                                                                              | Content                                                                                                   |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| [docs/supported-syntax.md](./docs/supported-syntax.md)                                           | Assertion forms, declaration types, straight-line body rule                                               |
+| [docs/evaluation-model.md](./docs/evaluation-model.md)                                           | Verdict, evidence and analysis-condition semantics                                                        |
+| [docs/reporting-contract.md](./docs/reporting-contract.md)                                       | Wire contract: envelope, evidence, findings, testResults, summary, SARIF mapping, compatibility           |
+| [docs/product-contract.md](./docs/product-contract.md)                                           | Product contract baseline: what CheckTest promises and what it refuses to become                          |
+| [docs/error-taxonomy.md](./docs/error-taxonomy.md)                                               | Error categories, code paths, exit codes, report fields, cleanup                                          |
+| [docs/exit-codes.md](./docs/exit-codes.md)                                                       | Exit-code matrix per command, with source anchors                                                         |
+| [docs/ci-contract.md](./docs/ci-contract.md)                                                     | CI contract: packaged CLI invocation, artifact retention, exit handling, gate semantics                   |
+| [docs/agent-workflow.md](./docs/agent-workflow.md)                                               | Agent workflow: triggers, evaluation, result handling, dispositions (supports judgment; not a merge gate) |
+| [docs/agent-role-matrix.md](./docs/agent-role-matrix.md)                                         | Agent roles and responsibilities around evaluation                                                        |
+| [docs/agent-invocation-triggers.md](./docs/agent-invocation-triggers.md)                         | Invocation triggers, workflow dispositions, and rerun rules                                               |
+| [docs/rules/catalog.md](./docs/rules/catalog.md)                                                 | Per-rule data, applicability, evidence and limitations                                                    |
+| [docs/adapter-capability-matrix.md](./docs/adapter-capability-matrix.md)                         | What the TypeScript and Python adapters declare as supported, per capability                              |
+| [docs/adapter-conformance.md](./docs/adapter-conformance.md)                                     | Observable conformance requirements for a CheckTest adapter at wire schema `0.6`                          |
+| [docs/conformance/justified-differences.md](./docs/conformance/justified-differences.md)         | Per-fixture justified differences across adapters                                                         |
+| [docs/providers/coverage-provider-landscape.md](./docs/providers/coverage-provider-landscape.md) | Coverage provider landscape for CT-COV-001 and per-test attribution                                       |
+| [docs/architecture.md](./docs/architecture.md)                                                   | Evaluation lifecycle, adapter/evidence/rule/reporting model                                               |
+| [docs/limitations.md](./docs/limitations.md)                                                     | Known gaps and intentional boundaries                                                                     |
+| [docs/ADAPTER_EXTENSION.md](./docs/ADAPTER_EXTENSION.md)                                         | Internal guide: how to add a language/framework adapter                                                   |
+| [docs/adr/README.md](./docs/adr/README.md)                                                       | Architecture Decision Record index                                                                        |

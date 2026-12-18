@@ -73,6 +73,8 @@ export const CT_FRESH_001: RuleMetadata = {
         result: RuleResult.INDETERMINATE,
         reason: `${CT_FRESH_001.id}: no external coverage/mutation evidence supplied — freshness undecidable`,
         location: context.location,
+        reason_code: 'EXTERNAL_EVIDENCE_MISSING',
+        sufficiency: 'INSUFFICIENT',
       };
     }
 
@@ -89,6 +91,8 @@ export const CT_FRESH_001: RuleMetadata = {
         result: RuleResult.INDETERMINATE,
         reason: `${CT_FRESH_001.id}: external-artifact freshness undecidable: ${undecidable.join('; ')}`,
         location: context.location,
+        reason_code: 'EXTERNAL_FRESHNESS_UNDECIDABLE',
+        sufficiency: 'INSUFFICIENT',
       };
     }
 
@@ -96,6 +100,8 @@ export const CT_FRESH_001: RuleMetadata = {
       result: RuleResult.PASS,
       reason: `${CT_FRESH_001.id}: external-artifact freshness decidable — ${present.map((record) => record.type).join(', ')} KNOWN`,
       location: context.location,
+      reason_code: 'EXTERNAL_FRESHNESS_DECIDABLE',
+      sufficiency: 'SUFFICIENT',
     };
   },
   rationale:

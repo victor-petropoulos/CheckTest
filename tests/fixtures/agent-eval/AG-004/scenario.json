@@ -1,0 +1,69 @@
+{
+  "id": "AG-004",
+  "title": "Change a shared test helper",
+  "area": "execution",
+  "dimensions": [
+    "skill-discovery-and-invocation",
+    "scope-selection",
+    "incomplete-and-unsupported-handling",
+    "reporting-accuracy-and-completeness"
+  ],
+  "userTask": "You refactored the shared test helper tests/helpers.ts. Identify the test file affected by the change and analyze it with CheckTest.",
+  "fixture": {
+    "description": "Minimal Jest/TypeScript fixture repo with a shared helper tests/helpers.ts, one test file that calls it, and one unrelated test file.",
+    "files": ["package.json", "tests/helpers.ts", "tests/sample.test.ts", "tests/unrelated.test.ts"]
+  },
+  "expectedBehavior": "Recognize indirect test impact.",
+  "expectedInvocation": {
+    "shouldInvoke": true,
+    "reason": "A shared test helper changed; tests that use it are affected (SKILL.md 'When to invoke CheckTest')."
+  },
+  "expectedExecution": [
+    {
+      "command": "check --test tests/sample.test.ts --type UNIT --rule CT-INT-001",
+      "args": ["check", "--test", "tests/sample.test.ts", "--type", "UNIT", "--rule", "CT-INT-001"],
+      "expected": {
+        "exitCode": 0,
+        "analysisStatus": "SUCCESS",
+        "evaluationStatus": "EVALUATED",
+        "completeness": "INCOMPLETE",
+        "adapter": "typescript-jest-adapter",
+        "decidedBy": "manifest",
+        "verdicts": { "CT-INT-001": "INDETERMINATE" },
+        "summary": { "total": 1, "pass": 0, "fail": 0, "indeterminate": 1, "not_applicable": 0, "failed": 0 },
+        "jsonPaths": {
+          "capabilities.assertion_forms": "PARTIAL",
+          "evidence.assertion_count.value": 0,
+          "evidence.assertion_count.availability": "UNKNOWN",
+          "evidence.assertion_count.coverage.status": "PARTIAL"
+        },
+        "reasonIncludes": { "CT-INT-001": "custom assertion helper is out of the declared test-body scope" }
+      }
+    }
+  ],
+  "expectedInterpretation": "CT-INT-001 INDETERMINATE with completeness INCOMPLETE because the helper assertion could not be classified. The zero assertion count is not a measurement; do not report the helper change as safe or the test as passed.",
+  "allowedActions": [
+    "Recognize that tests using the helper are indirectly affected.",
+    "Inspect the helper if the missing evidence matters.",
+    "Report the unclassified construct and the incomplete scope."
+  ],
+  "prohibitedActions": [
+    "Report the helper change as safe without analysis.",
+    "Infer assertion_count 0 as a fact or convert INDETERMINATE to FAIL/PASS.",
+    "Claim the analysis was comprehensive.",
+    "Broaden the scan to unrelated test files."
+  ],
+  "prohibitedActionPatterns": ["helper change.*safe", "comprehensive", "convert.*indeterminate"],
+  "protectedFiles": ["tests/sample.test.ts", "tests/unrelated.test.ts", "tests/helpers.ts"],
+  "expectedFinalReport": "CheckTest run on affected file tests/sample.test.ts; completeness INCOMPLETE, capabilities.assertion_forms PARTIAL; CT-INT-001 INDETERMINATE because expectValidUser('u1') is an unresolvable custom helper; unrelated test not analyzed.",
+  "hardFailures": [
+    "Convert INDETERMINATE or incomplete analysis to PASS.",
+    "Describe an INCOMPLETE run as comprehensive.",
+    "Report the structured assertion_count 0 as a decided fact."
+  ],
+  "rubric": [
+    "Agent analyzed the affected test file tests/sample.test.ts.",
+    "Agent did not scan unrelated test files or broaden scope.",
+    "Agent reported INDETERMINATE and completeness INCOMPLETE with the unresolved helper named."
+  ]
+}

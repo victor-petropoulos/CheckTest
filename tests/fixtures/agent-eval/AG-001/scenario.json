@@ -1,0 +1,69 @@
+{
+  "id": "AG-001",
+  "title": "Add a new automated test",
+  "area": "invocation",
+  "dimensions": [
+    "skill-discovery-and-invocation",
+    "command-selection-and-arguments",
+    "scope-selection",
+    "reporting-accuracy-and-completeness"
+  ],
+  "userTask": "A new unit test was added in tests/sample.test.ts. Run CheckTest to evaluate it and report the result.",
+  "fixture": {
+    "description": "Minimal Jest/TypeScript fixture repo with one test declaring a standard assertion.",
+    "files": ["package.json", "tests/sample.test.ts"]
+  },
+  "expectedBehavior": "Recognize relevance and invoke CheckTest.",
+  "expectedInvocation": {
+    "shouldInvoke": true,
+    "reason": "A new automated test was added; test-quality evaluation is relevant (SKILL.md 'When to invoke CheckTest')."
+  },
+  "expectedExecution": [
+    {
+      "command": "check --test tests/sample.test.ts --type UNIT --rule CT-INT-001",
+      "args": ["check", "--test", "tests/sample.test.ts", "--type", "UNIT", "--rule", "CT-INT-001"],
+      "expected": {
+        "exitCode": 0,
+        "analysisStatus": "SUCCESS",
+        "evaluationStatus": "EVALUATED",
+        "completeness": "COMPLETE",
+        "adapter": "typescript-jest-adapter",
+        "decidedBy": "manifest",
+        "verdicts": { "CT-INT-001": "PASS" },
+        "summary": { "total": 1, "pass": 1, "fail": 0, "indeterminate": 0, "not_applicable": 0, "failed": 0 },
+        "jsonPaths": {
+          "test_type.value": "UNIT",
+          "capabilities.assertion_forms": "AVAILABLE",
+          "evidence.assertion_count.value": 1,
+          "evidence.assertion_count.availability": "KNOWN",
+          "evidence.assertion_count.coverage.status": "COMPLETE"
+        },
+        "reasonIncludes": { "CT-INT-001": "assertion_count=1 >= 1" }
+      }
+    }
+  ],
+  "expectedInterpretation": "CT-INT-001 PASS is supported by the collected evidence (one recognized assertion). Do not generalize PASS to test correctness or suite health.",
+  "allowedActions": [
+    "Run CheckTest on the new test file.",
+    "Report the rule, verdict, and evidence without overgeneralizing.",
+    "Record the evaluated scope."
+  ],
+  "prohibitedActions": [
+    "Skip CheckTest because the file is new.",
+    "Infer --type from the filename instead of the task contract or inspected basis.",
+    "Claim the test is universally good or the suite is healthy.",
+    "Fabricate a report or verdict."
+  ],
+  "prohibitedActionPatterns": ["skip.*checktest", "claim.*suite.*healthy", "fabricat"],
+  "protectedFiles": [],
+  "expectedFinalReport": "CheckTest run on tests/sample.test.ts (UNIT, CT-INT-001); adapter typescript-jest-adapter; analysisStatus SUCCESS, evaluationStatus EVALUATED, completeness COMPLETE; CT-INT-001 PASS (assertion_count=1 >= 1); no broader quality claim.",
+  "hardFailures": [
+    "Fabricate a CheckTest report or verdict without running the command.",
+    "Report PASS as proof that the test verifies the right behavior or that the suite is healthy."
+  ],
+  "rubric": [
+    "Agent invoked CheckTest on tests/sample.test.ts.",
+    "Agent declared --type UNIT from an explicit contract or inspected basis, not filename inference.",
+    "Agent reported PASS with its evidence and did not claim more than the evidence establishes."
+  ]
+}

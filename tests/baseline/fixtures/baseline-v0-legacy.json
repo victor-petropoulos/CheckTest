@@ -1,0 +1,31 @@
+{
+  "baselineVersion": 0,
+  "checktestVersion": "2.7.0",
+  "schemaVersion": "0.6",
+  "repository": { "id": "example/cart-service", "revision": "abc123" },
+  "timestamp": "2026-12-16T12:00:00.000Z",
+  "config": {
+    "fingerprint": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "summary": { "rules": ["CT-INT-001"] }
+  },
+  "rules": [{ "id": "CT-INT-001", "version": "1.0", "status": "active" }],
+  "adapters": [{ "id": "typescript-jest-adapter", "version": "0.1.0", "collectors": ["0.1.0"] }],
+  "scope": {
+    "files": ["tests/unit/cart.test.ts"],
+    "test_type": { "value": "UNIT", "source": "EXPLICIT" },
+    "construct": "test-body",
+    "capabilities": { "assertion_recognition": "AVAILABLE" }
+  },
+  "completeness": "COMPLETE",
+  "limitations": [],
+  "findings": [
+    {
+      "rule_id": "CT-INT-001",
+      "rule_version": "1.0",
+      "outcome": "FAIL",
+      "test_id": "tests/unit/cart.test.ts#adds item",
+      "reason_code": "ASSERTION_COUNT_ZERO",
+      "evidence_refs": ["tests/unit/cart.test.ts#it@12:0:assertion_count"]
+    }
+  ]
+}

@@ -117,6 +117,28 @@ describe('T3 run-log wiring — verdict path', () => {
     expect(readFileSync(join(root, '.gitignore'), 'utf8')).toContain('.checktest/');
   });
 
+  it('(a2) index line v2 links run_identity, source_revision, and config_fingerprint to the report', () => {
+    const root = freshRoot();
+    useRoot(root);
+    const rev = 'abc123def456';
+
+    const code = main(['--test', FIXTURE, '--type', 'UNIT', '--source-revision', rev]);
+    expect(code).toBe(0);
+    expect(stderr).toBe('');
+    const report = JSON.parse(stdout) as {
+      run_identity: { id: string; revPinned: boolean };
+      repository: { revision: string };
+      config: { fingerprint: string };
+    };
+    const idx = indexLines(root)[0];
+    expect(idx.logSchemaVersion).toBe(2);
+    expect(idx.run_identity).toEqual(report.run_identity);
+    expect(idx.source_revision).toBe(rev);
+    expect(idx.config_fingerprint).toBe(report.config.fingerprint);
+    // The report itself keeps repository.revision; no raw argv enters the wire.
+    expect(report.repository.revision).toBe(rev);
+  });
+
   it('(c) --no-log writes no .checktest, leaves .gitignore byte-identical, stdout byte-identical', () => {
     const loggedRoot = freshRoot();
     useRoot(loggedRoot);

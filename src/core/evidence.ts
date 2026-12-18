@@ -127,6 +127,13 @@ export interface EvidenceLocation {
   file: string;
   line: number;
   column?: number;
+  /**
+   * Provenance contract §2.2 — optional 1-based range end. Present ONLY when
+   * the producer reliably knows the span; both range keys travel together (a
+   * half-range is invalid and is never emitted).
+   */
+  end_line?: number;
+  end_column?: number;
 }
 
 /**

@@ -1,0 +1,7 @@
+{
+  "covered": {
+    "/virtual/a.ts": [null, 1, 0, 1],
+    "/virtual/b.ts": [null, 0]
+  },
+  "unknownOptionalField": { "note": "forward-compatible metadata" }
+}

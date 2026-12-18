@@ -74,6 +74,29 @@ export interface TestEvaluation {
   deprecatedSince?: string;
 }
 
+/**
+ * Structured evaluation context (docs/provenance-contract.md §2.8–§2.9).
+ * Produced by the engine at the exact guard that decided the verdict, so the
+ * reporter never has to reverse-engineer a guard from free-text `reason`.
+ */
+export type FindingApplicability = 'APPLICABLE' | 'NOT_APPLICABLE' | 'UNDETERMINED';
+export type FindingSufficiency = 'SUFFICIENT' | 'INSUFFICIENT' | 'NOT_EVALUATED';
+export type LimitationKind = 'missing' | 'unsupported' | 'partial' | 'stale' | 'ambiguous' | 'unavailable';
+
+export interface FindingLimitation {
+  kind: LimitationKind;
+  reason_code?: string;
+  detail?: string;
+  evidence_ref?: string;
+}
+
+export interface FindingEvaluation {
+  applicability: FindingApplicability;
+  sufficiency: FindingSufficiency;
+  reason_code: string;
+  limitations?: FindingLimitation[];
+}
+
 /** One rule's verdict for one subject. Reason is always present — no silent verdicts. */
 export interface RuleFinding {
   rule_id: string;
@@ -132,4 +155,9 @@ export interface RuleFinding {
    * (D11): omitted when the rule declares none.
    */
   ruleVersion?: string;
+  /**
+   * Structured evaluation context (provenance contract §2.8). Optional: a
+   * hand-built finding (pre-P2.4 shape) omits it; the engine always fills it.
+   */
+  evaluation?: FindingEvaluation;
 }

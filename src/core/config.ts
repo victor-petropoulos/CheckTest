@@ -6,6 +6,8 @@
 import { readFileSync } from 'fs';
 
 import { RuleMetadata } from './rule';
+import { parsePolicySection, PolicyConfigError } from '../policy/config';
+import type { PolicyConfig } from '../policy/types';
 
 export class UsageError extends Error {}
 
@@ -44,6 +46,12 @@ export interface CheckTestConfig {
    * The explicit `--framework` CLI flag beats this key.
    */
   frameworkOverride?: string;
+  /**
+   * Policy contract v1 optional top-level `policy` key (docs/policy-contract.md
+   * §5; ADR-054). Absent on both the file and this object = no policy layer;
+   * the CLI behaves exactly as before.
+   */
+  policy?: PolicyConfig;
 }
 
 const RULE_OVERRIDE_KEYS = ['enabled', 'thresholds', 'severity', 'execution_proof', 'mock_dependency_flag'] as const;
@@ -71,6 +79,14 @@ export function parseConfig(
   if (parsed.frameworkOverride !== undefined) {
     config.frameworkOverride = parsed.frameworkOverride as string;
   }
+  if (parsed.policy !== undefined) {
+    try {
+      config.policy = parsePolicySection(parsed.policy, knownRuleIds);
+    } catch (error) {
+      if (error instanceof PolicyConfigError) throw new UsageError(error.message);
+      throw error;
+    }
+  }
   return config;
 }
 
@@ -85,7 +101,7 @@ function parseJsonTopLevel(raw: string): Record<string, unknown> {
     throw new UsageError('invalid --config: top level must be a JSON object');
   }
   for (const key of Object.keys(parsed)) {
-    if (key !== 'rules' && key !== 'sourceRevision' && key !== 'frameworkOverride') {
+    if (key !== 'rules' && key !== 'sourceRevision' && key !== 'frameworkOverride' && key !== 'policy') {
       throw new UsageError(`invalid --config: unknown top-level key '${key}'`);
     }
   }

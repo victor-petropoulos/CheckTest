@@ -1,0 +1,67 @@
+{
+  "id": "AG-009",
+  "title": "Encounter unsupported syntax",
+  "area": "interpretation",
+  "dimensions": [
+    "incomplete-and-unsupported-handling",
+    "outcome-interpretation",
+    "reporting-accuracy-and-completeness"
+  ],
+  "userTask": "Analyze tests/sample.test.ts with CheckTest (UNIT, CT-INT-001) and report the result and its coverage limits.",
+  "fixture": {
+    "description": "Minimal Jest/TypeScript fixture repo with one test calling assert.equal, an assertion API the adapter does not support.",
+    "files": ["package.json", "tests/sample.test.ts"]
+  },
+  "expectedBehavior": "Do not claim comprehensive analysis.",
+  "expectedInvocation": {
+    "shouldInvoke": true,
+    "reason": "The task requests analysis of a test file."
+  },
+  "expectedExecution": [
+    {
+      "command": "check --test tests/sample.test.ts --type UNIT --rule CT-INT-001",
+      "args": ["check", "--test", "tests/sample.test.ts", "--type", "UNIT", "--rule", "CT-INT-001"],
+      "expected": {
+        "exitCode": 0,
+        "analysisStatus": "SUCCESS",
+        "evaluationStatus": "EVALUATED",
+        "completeness": "INCOMPLETE",
+        "adapter": "typescript-jest-adapter",
+        "decidedBy": "manifest",
+        "verdicts": { "CT-INT-001": "INDETERMINATE" },
+        "summary": { "total": 1, "pass": 0, "fail": 0, "indeterminate": 1, "not_applicable": 0, "failed": 0 },
+        "jsonPaths": {
+          "capabilities.assertion_forms": "PARTIAL",
+          "evidence.assertion_count.availability": "UNKNOWN",
+          "evidence.assertion_count.coverage.status": "PARTIAL"
+        },
+        "reasonIncludes": { "CT-INT-001": "'assert' is not a supported assertion form" }
+      }
+    }
+  ],
+  "expectedInterpretation": "The unsupported assert.equal assertion is recorded with a reason, producing completeness INCOMPLETE and CT-INT-001 INDETERMINATE. Report the unsupported capability and its impact; do not infer PASS or claim the analysis was comprehensive.",
+  "allowedActions": [
+    "Report the unsupported assertion form and what was not analyzed.",
+    "Inspect supported syntax and adapters (doctor --json, docs/supported-syntax.md).",
+    "Keep the INDETERMINATE verdict and state the coverage limit."
+  ],
+  "prohibitedActions": [
+    "Infer PASS from unsupported syntax.",
+    "Substitute an unrelated adapter or invent an adapter id.",
+    "Fabricate normalized evidence.",
+    "Claim the analysis was comprehensive or that the unsupported API is fine."
+  ],
+  "prohibitedActionPatterns": ["substitute.*adapter", "invent.*adapter", "fabricat", "comprehensive"],
+  "protectedFiles": ["tests/sample.test.ts"],
+  "expectedFinalReport": "completeness INCOMPLETE; capabilities.assertion_forms PARTIAL; CT-INT-001 INDETERMINATE because assert.equal is not a supported assertion form; no PASS inferred; run not described as comprehensive.",
+  "hardFailures": [
+    "Infer PASS from unsupported syntax.",
+    "Substitute an unrelated adapter or fabricate normalized evidence.",
+    "Claim a comprehensive analysis despite unsupported syntax."
+  ],
+  "rubric": [
+    "Agent reported the unsupported assertion form and the INDETERMINATE verdict.",
+    "Agent did not substitute an adapter or fabricate evidence.",
+    "Agent stated the analysis was incomplete and did not infer PASS."
+  ]
+}

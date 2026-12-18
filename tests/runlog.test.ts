@@ -101,7 +101,7 @@ describe('buildIndexLine — one shape, both write paths', () => {
     expect(line).not.toContain('\n');
     const parsed = JSON.parse(line);
     expect(parsed).toEqual({
-      logSchemaVersion: 1,
+      logSchemaVersion: 2,
       ts: '2026-12-05T14:30:12.345Z',
       test: 'src/example.test.ts',
       rules: ['CT-INT-001'],
@@ -133,6 +133,35 @@ describe('buildIndexLine — one shape, both write paths', () => {
     expect(parsed.exitCode).toBe(2);
     expect(parsed.summary).toEqual({ total: 0, pass: 0, fail: 0, indeterminate: 0, not_applicable: 0, failed: 0 });
   });
+
+  it('v2 linkage: run_identity, source_revision, config_fingerprint are additive and present-only', () => {
+    const withLinkage = JSON.parse(
+      buildIndexLine({
+        ...verdictFields,
+        ts: '2026-12-05T14:30:12.345Z',
+        reportPath: '.checktest/runs/x.json',
+        runIdentity: { id: 'run:0123456789abcdef', revPinned: true },
+        sourceRevision: 'abc123',
+        configFingerprint: 'sha256:' + 'a'.repeat(64),
+      }),
+    );
+    expect(withLinkage.logSchemaVersion).toBe(2);
+    expect(withLinkage.run_identity).toEqual({ id: 'run:0123456789abcdef', revPinned: true });
+    expect(withLinkage.source_revision).toBe('abc123');
+    expect(withLinkage.config_fingerprint).toBe('sha256:' + 'a'.repeat(64));
+
+    // Absent inputs omit the fields entirely (present-only, never null/empty).
+    const withoutLinkage = JSON.parse(
+      buildIndexLine({
+        ...verdictFields,
+        ts: '2026-12-05T14:30:12.345Z',
+        reportPath: '.checktest/runs/x.json',
+      }),
+    );
+    expect('run_identity' in withoutLinkage).toBe(false);
+    expect('source_revision' in withoutLinkage).toBe(false);
+    expect('config_fingerprint' in withoutLinkage).toBe(false);
+  });
 });
 
 // (c)
@@ -155,7 +184,7 @@ describe('writeRunLog — artifacts + index line', () => {
       .split('\n');
     expect(indexLines).toHaveLength(1);
     const parsed = JSON.parse(indexLines[0]);
-    expect(parsed.logSchemaVersion).toBe(1);
+    expect(parsed.logSchemaVersion).toBe(2);
     expect(parsed.test).toBe('src/example.test.ts');
     expect(parsed.rules).toEqual(['CT-INT-001']);
     expect(parsed.exitCode).toBe(0);

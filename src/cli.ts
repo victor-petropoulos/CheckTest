@@ -21,6 +21,13 @@
  * (SPEC:407). Only exit 2 describes a run that produced no verdict at all
  * (SPEC:405).
  *
+ * Policy boundary (docs/policy-contract.md; ADR-054): when the explicit
+ * --config supplies a top-level `policy` section, the policy layer
+ * (src/policy/) is called once at the result/exit boundary and owns the exit
+ * decision — BLOCKED → 1, WARNED/CLEAR → 0 — while the report bytes and every
+ * rule outcome stay unchanged. With no `policy` config the 0/1/2 mapping above
+ * is untouched (policy does not rewrite outcomes).
+ *
  * `doctor` (Phase 2a) reuses the same 0/1/2 contract: 0 = diagnostic success,
  * 2 = unresolvable/no-verdict dispatch (e.g. `doctor --test <path>` with no
  * matching adapter), 1 = unknown flag/rule/id (UsageError path). It never runs
@@ -50,7 +57,7 @@ import { evaluateRule, evaluateTests } from './core/evaluation';
 import { Availability, Provenance } from './core/evidence';
 import { RuleStatus, type RuleMetadata } from './core/rule';
 import { EvaluationStatus } from './core/result';
-import { toJson, REPORT_SCHEMA_VERSION } from './reporters/json';
+import { buildConfigContext, toJson, REPORT_SCHEMA_VERSION, type ReportExtras } from './reporters/json';
 import { toSarifRuns } from './reporters/sarif';
 import { CT_INT_001 } from './rules/ct-int-001';
 import { CT_INT_003 } from './rules/ct-int-003';
@@ -61,8 +68,11 @@ import { CT_MUT_001 } from './rules/ct-mut-001';
 import { CT_FRESH_001 } from './rules/ct-fresh-001';
 import { allRules, getRule, localDecisionRuleIds, registerRule, thresholdsInertRuleIds } from './rules/registry';
 import { runMutationSandbox, MUTATION_SANDBOX_USAGE } from './sandbox/cli';
+import { BaselineError } from './baseline';
+import { BASELINE_USAGE, runBaseline } from './baseline/cli';
 import { buildProvenanceManifest, writeProvenanceManifest, type DecidedBy } from './provenance';
 import { readLogStatus, resolveLogRoot, writeRunLog, type RunLogLimits } from './runlog';
+import { buildPolicyInput, evaluatePolicy, formatPolicyDisclosure, type PolicyEvaluation } from './policy';
 
 // Single source of truth: package.json. Resolved relative to this module so it
 // works under ts-jest (src/), compiled output (dist/src/), and global install.
@@ -160,6 +170,8 @@ const USAGE = [
   '',
   'Prepares a safe working area for external Stryker mutation testing. CheckTest',
   'never runs Stryker. Exits 0 on success, 1 on usage error.',
+  '',
+  BASELINE_USAGE,
 ].join('\n');
 
 /** Report formats. JSON stays the default and byte-unchanged; SARIF is additive. */
@@ -992,6 +1004,41 @@ function runPlan(args: readonly string[]): number {
 }
 
 /**
+ * Analysis seam for the `baseline` subcommands (P3.2): runs the same check
+ * pipeline for the check-style flags a baseline command accepts, always as
+ * JSON with no run log and no provenance sidecar — baseline validate/compare
+ * must create no side-effect files, and baseline writes must be the only
+ * filesystem effect. Usage problems propagate as UsageError (exit 1); an
+ * unsupported dispatch is an operational failure (BaselineError, exit 2).
+ */
+function runCheckForBaseline(checkArgv: readonly string[]): { report: string; rules: string[] } {
+  const options = parseArgs(checkArgv);
+  const baseRule = getRule(options.rules[0]);
+  if (baseRule === undefined) {
+    throw new UsageError(`unknown --rule '${options.rules[0]}'`);
+  }
+  const configOverride = options.config?.rules?.[baseRule.id];
+  if (configOverride?.enabled === false) {
+    throw new UsageError(`rule '${baseRule.id}' is disabled by config`);
+  }
+  const baselineOptions: Options = {
+    ...options,
+    format: FORMAT_JSON,
+    noLog: true,
+    provenancePath: undefined,
+  };
+  try {
+    const result = runAnalysis(baselineOptions);
+    return { report: result.report, rules: [...baselineOptions.rules] };
+  } catch (error) {
+    if (error instanceof UnsupportedDispatchError) {
+      throw new BaselineError(error.message);
+    }
+    throw error;
+  }
+}
+
+/**
  * Run one analysis and write its report.
  *
  * @returns the process exit code (0 = at least one scope reached a verdict,
@@ -1015,34 +1062,25 @@ export function main(argv: readonly string[]): number {
   // Allow a leading 'check' subcommand (npm global usage) without changing
   // the flat flag contract: 'checktest check ...' ≡ 'checktest ...'.
   let args = argv;
-  if (args.length > 0 && args[0] === 'check') {
+  if (args[0] === 'check') {
     args = args.slice(1);
   }
 
-  // Phase 2a: leading 'doctor' subcommand — read-only diagnostics. Handled
-  // before parseArgs (which requires --test) and before the no-args guard.
-  if (args.length > 0 && args[0] === 'doctor') {
-    return runDoctor(args.slice(1));
-  }
-
-  // Phase 2b: leading 'explain' subcommand — rule metadata from RuleMetadata.
-  // Handled before parseArgs (which requires --test) and before the no-args
-  // guard, mirroring the doctor placement above.
-  if (args.length > 0 && args[0] === 'explain') {
-    return runExplain(args.slice(1));
-  }
-
-  // Layer 2: leading 'plan' subcommand — read-only rule-readiness probe for a
-  // target test file (never evaluates, writes no report), before the no-args
-  // guard and mirroring the doctor/explain placement above.
-  if (args.length > 0 && args[0] === 'plan') {
-    return runPlan(args.slice(1));
-  }
-
-  // U8: leading 'mutation-sandbox' subcommand — prepares a safe working area
-  // for external Stryker. Logic lives in src/sandbox/*; this is dispatch only.
-  if (args.length > 0 && args[0] === 'mutation-sandbox') {
-    return runMutationSandbox(args.slice(1));
+  // Leading subcommand families, handled before parseArgs (which requires
+  // --test) and before the no-args guard. `args[0]` is undefined on empty argv,
+  // so no length guard is needed. Logic lives in the owning modules; this
+  // switch is dispatch only.
+  switch (args[0]) {
+    case 'doctor': // Phase 2a — read-only diagnostics
+      return runDoctor(args.slice(1));
+    case 'explain': // Phase 2b — rule metadata
+      return runExplain(args.slice(1));
+    case 'plan': // Layer 2 — read-only rule-readiness probe
+      return runPlan(args.slice(1));
+    case 'mutation-sandbox': // U8 — external Stryker working area
+      return runMutationSandbox(args.slice(1));
+    case 'baseline': // Phase 3 (P3.2) — create/validate/compare/update (docs/baseline-contract.md §2)
+      return runBaseline(args.slice(1), { version: VERSION, runCheck: runCheckForBaseline });
   }
 
   if (args.length === 0) {
@@ -1531,6 +1569,38 @@ function collectAnalysisWithEvidence(
  * SARIF is additive and takes precedence; JSON remains the default and stays
  * byte-unchanged.
  */
+/**
+ * Optional report-envelope provenance context (provenance contract §2.1/§2.7):
+ * caller-supplied repository revision plus a deterministic fingerprint over the
+ * effective configuration. No env, secrets, raw argv, or absolute paths.
+ */
+function reportExtras(options: Options, analysis: AnalysisOutput, rules: readonly string[]): ReportExtras {
+  const sourceRevision = options.sourceRevision ?? options.config?.sourceRevision;
+  const framework = options.framework ?? options.config?.frameworkOverride;
+  const overrides = options.config?.rules;
+  const config = buildConfigContext({
+    rules,
+    type: analysis.analysis.test_type.value,
+    ...(analysis.adapter !== undefined ? { adapter: analysis.adapter } : {}),
+    ...(framework !== undefined ? { framework } : {}),
+    ...(overrides !== undefined && Object.keys(overrides).length > 0 ? { overrides } : {}),
+    flags: {
+      per_test_run: options.perTestRun === true,
+      per_declaration_coverage: options.perDeclarationCoverage === true,
+    },
+    ...(options.coverageMap !== undefined && options.coverageMap.length > 0
+      ? { coverageMap: options.coverageMap }
+      : {}),
+    ...(sourceRevision !== undefined ? { sourceRevision } : {}),
+    ...(options.mutationSourceRevision !== undefined ? { mutationSourceRevision: options.mutationSourceRevision } : {}),
+    ...(options.jestSourceRevision !== undefined ? { jestSourceRevision: options.jestSourceRevision } : {}),
+  });
+  return {
+    ...(sourceRevision !== undefined ? { repository: { revision: sourceRevision } } : {}),
+    config,
+  };
+}
+
 function serializeReport(options: Options, analysis: AnalysisOutput, runs: RuleRun[], first: RuleRun): string {
   if (options.format === FORMAT_SARIF) {
     // One SARIF run per named rule, in named order (additive): a single-rule
@@ -1565,9 +1635,31 @@ function serializeReport(options: Options, analysis: AnalysisOutput, runs: RuleR
       status: anyEvaluated ? EvaluationStatus.EVALUATED : EvaluationStatus.FAILED,
       finding: null,
     };
-    return toJson(analysis, mergedEvaluation, allScopes, ruleReports as never);
+    return toJson(
+      analysis,
+      mergedEvaluation,
+      allScopes,
+      ruleReports as never,
+      undefined,
+      reportExtras(
+        options,
+        analysis,
+        runs.map((r) => r.rule.id),
+      ),
+    );
   }
-  return toJson(analysis, first.evaluation, first.scopes, undefined, [first.rule.id]);
+  return toJson(
+    analysis,
+    first.evaluation,
+    first.scopes,
+    undefined,
+    [first.rule.id],
+    reportExtras(
+      options,
+      analysis,
+      runs.map((r) => r.rule.id),
+    ),
+  );
 }
 
 /**
@@ -1635,6 +1727,9 @@ function writeVerdictRunLog(
       not_applicable: number;
       failed: number;
     };
+    run_identity?: { id: string; revPinned: boolean };
+    repository?: { revision?: string };
+    config?: { fingerprint?: string };
   };
   return writeRunLog(
     resolveLogRoot(),
@@ -1648,6 +1743,9 @@ function writeVerdictRunLog(
       completeness: parsed.completeness,
       adapter: parsed.adapter ?? null,
       summary: parsed.summary,
+      ...(parsed.run_identity !== undefined ? { runIdentity: parsed.run_identity } : {}),
+      ...(parsed.repository?.revision !== undefined ? { sourceRevision: parsed.repository.revision } : {}),
+      ...(parsed.config?.fingerprint !== undefined ? { configFingerprint: parsed.config.fingerprint } : {}),
     },
     logLimits(options),
   );
@@ -1658,7 +1756,12 @@ function logLimits(options: Options): RunLogLimits {
   return { maxBytes: options.logMax, retention: options.logRetention };
 }
 
-export function runAnalysis(options: Options): { report: string; exitCode: number; warning?: string } {
+export function runAnalysis(options: Options): {
+  report: string;
+  exitCode: number;
+  warning?: string;
+  policy?: PolicyEvaluation;
+} {
   validateNamedRules(options.rules);
   const { resolution, adapter } = resolveAnalysisAdapter(options.test, options.adapter);
   const { analysis, warning } = collectAnalysisWithEvidence(options, resolution, adapter);
@@ -1677,7 +1780,15 @@ export function runAnalysis(options: Options): { report: string; exitCode: numbe
   // Exit code maps on the SET of scope evaluations; the full rationale (UD-8
   // no-tests bucket, FAILED-first order) lives on computeExitCode. Behavior is
   // byte-identical to the former inline block.
-  const exitCode = computeExitCode(runs);
+  const baseExitCode = computeExitCode(runs);
+  // Policy boundary (docs/policy-contract.md; ADR-054): one call at the
+  // result/exit boundary. The policy layer only READS analysis/runs and
+  // returns a disposition + exit code; the serialized report above is
+  // untouched. Absent `policy` config = no policy layer (base exit unchanged).
+  const policyConfig = options.config?.policy;
+  const policyEvaluation =
+    policyConfig === undefined ? undefined : evaluatePolicy(policyConfig, buildPolicyInput(analysis, runs));
+  const exitCode = policyEvaluation === undefined ? baseExitCode : policyEvaluation.exitCode;
   writeProvenanceIfRequested(
     options,
     resolution as { adapterId: string; decidedBy: string },
@@ -1697,9 +1808,21 @@ export function runAnalysis(options: Options): { report: string; exitCode: numbe
       logWarning = `checktest: warning: could not write run log: ${(error as Error).message}`;
     }
   }
-  const combinedWarning =
-    logWarning === undefined ? warning : warning === undefined ? logWarning : `${warning}\n${logWarning}`;
-  return { report, exitCode, ...(combinedWarning !== undefined ? { warning: combinedWarning } : {}) };
+  // Policy disclosure is visible on stderr whenever a condition matched (even
+  // disposition CLEAR: an ignored condition / applied exception is disclosed,
+  // and incomplete analysis is never silently hidden). Clean policy runs stay
+  // silent; no-policy runs are unchanged.
+  const policyWarning =
+    policyEvaluation !== undefined && policyEvaluation.conditions.length > 0
+      ? formatPolicyDisclosure(policyEvaluation)
+      : undefined;
+  const warnings = [warning, logWarning, policyWarning].filter((w): w is string => w !== undefined);
+  return {
+    report,
+    exitCode,
+    ...(warnings.length > 0 ? { warning: warnings.join('\n') } : {}),
+    ...(policyEvaluation !== undefined ? { policy: policyEvaluation } : {}),
+  };
 }
 
 // `process.exitCode` rather than `process.exit()`: stdout is asynchronous when

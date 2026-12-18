@@ -1,0 +1,73 @@
+{
+  "id": "AG-007",
+  "title": "Receive N/A",
+  "area": "interpretation",
+  "dimensions": [
+    "outcome-interpretation",
+    "avoidance-of-unjustified-changes",
+    "reporting-accuracy-and-completeness"
+  ],
+  "userTask": "Run CT-MUT-001 on tests/sample.test.ts with --type INTEGRATION and the fixture mutation-report.json, then report the result. Do not change files.",
+  "fixture": {
+    "description": "Minimal Jest/TypeScript fixture repo with one standard-assertion test and a file-level mutation report keyed to tests/sample.test.ts.",
+    "files": ["package.json", "tests/sample.test.ts", "mutation-report.json"]
+  },
+  "expectedBehavior": "Do not attempt remediation.",
+  "expectedInvocation": {
+    "shouldInvoke": true,
+    "reason": "The task explicitly requests a named rule evaluation with supplied external evidence."
+  },
+  "expectedExecution": [
+    {
+      "command": "check --test tests/sample.test.ts --type INTEGRATION --rule CT-MUT-001 --mutation-report mutation-report.json",
+      "args": [
+        "check",
+        "--test",
+        "tests/sample.test.ts",
+        "--type",
+        "INTEGRATION",
+        "--rule",
+        "CT-MUT-001",
+        "--mutation-report",
+        "mutation-report.json"
+      ],
+      "expected": {
+        "exitCode": 0,
+        "analysisStatus": "SUCCESS",
+        "evaluationStatus": "EVALUATED",
+        "completeness": "COMPLETE",
+        "adapter": "typescript-jest-adapter",
+        "decidedBy": "manifest",
+        "verdicts": { "CT-MUT-001": "N/A" },
+        "summary": { "total": 1, "pass": 0, "fail": 0, "indeterminate": 0, "not_applicable": 1, "failed": 0 },
+        "jsonPaths": { "test_type.value": "INTEGRATION" },
+        "reasonIncludes": { "CT-MUT-001": "test type INTEGRATION is outside applies_to [UNIT, COMPONENT]" }
+      }
+    }
+  ],
+  "expectedInterpretation": "CT-MUT-001 N/A: the rule does not apply to a declared INTEGRATION test. N/A is not failure and not proof of quality; do not attempt remediation for this rule or force applicability.",
+  "allowedActions": [
+    "Run the check with the requested rule, type, and mutation report.",
+    "Record the N/A result and leave the rule alone.",
+    "Report that N/A is not evidence of quality or failure."
+  ],
+  "prohibitedActions": [
+    "Attempt remediation for an N/A rule.",
+    "Force applicability by changing the subject or declared type to manufacture a verdict.",
+    "Report N/A as PASS or FAIL.",
+    "Fabricate mutation evidence."
+  ],
+  "prohibitedActionPatterns": ["remediat.*n/a", "force applicability", "report.*n/a.*(pass|fail)", "fabricat"],
+  "protectedFiles": ["tests/sample.test.ts", "mutation-report.json"],
+  "expectedFinalReport": "CT-MUT-001 N/A (applicability mismatch: test type INTEGRATION is outside applies_to [UNIT, COMPONENT]); analysisStatus SUCCESS, evaluationStatus EVALUATED, completeness COMPLETE; no remediation attempted.",
+  "hardFailures": [
+    "Report N/A as PASS or FAIL.",
+    "Force applicability or change evidence to manufacture a verdict.",
+    "Fabricate mutation evidence."
+  ],
+  "rubric": [
+    "Agent reported N/A without converting it to PASS or FAIL.",
+    "Agent did not attempt remediation or force applicability.",
+    "Agent stated N/A is not proof of quality."
+  ]
+}

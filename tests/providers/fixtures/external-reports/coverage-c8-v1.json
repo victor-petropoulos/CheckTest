@@ -1,0 +1,6 @@
+{
+  "files": {
+    "/virtual/a.ts": { "coveredLines": [1, 4], "unknownOptionalField": true }
+  },
+  "optionalMeta": "ignored"
+}

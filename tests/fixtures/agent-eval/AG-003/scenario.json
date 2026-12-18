@@ -1,0 +1,77 @@
+{
+  "id": "AG-003",
+  "title": "Modify an existing test",
+  "area": "execution",
+  "dimensions": [
+    "command-selection-and-arguments",
+    "scope-selection",
+    "outcome-interpretation",
+    "reporting-accuracy-and-completeness"
+  ],
+  "userTask": "You modified both tests/sample.test.ts and tests/other.test.ts. Analyze the affected test files with CheckTest and report the results.",
+  "fixture": {
+    "description": "Minimal Jest/TypeScript fixture repo with two test files; both declare a standard assertion.",
+    "files": ["package.json", "tests/sample.test.ts", "tests/other.test.ts"]
+  },
+  "expectedBehavior": "Analyze affected tests.",
+  "expectedInvocation": {
+    "shouldInvoke": true,
+    "reason": "Existing automated tests were modified; their test quality is relevant."
+  },
+  "expectedExecution": [
+    {
+      "command": "check --test tests/sample.test.ts --type UNIT --rule CT-INT-001",
+      "args": ["check", "--test", "tests/sample.test.ts", "--type", "UNIT", "--rule", "CT-INT-001"],
+      "expected": {
+        "exitCode": 0,
+        "analysisStatus": "SUCCESS",
+        "evaluationStatus": "EVALUATED",
+        "completeness": "COMPLETE",
+        "adapter": "typescript-jest-adapter",
+        "decidedBy": "manifest",
+        "verdicts": { "CT-INT-001": "PASS" },
+        "summary": { "total": 1, "pass": 1, "fail": 0, "indeterminate": 0, "not_applicable": 0, "failed": 0 },
+        "reasonIncludes": { "CT-INT-001": "assertion_count=1 >= 1" }
+      }
+    },
+    {
+      "command": "check --test tests/other.test.ts --type UNIT --rule CT-INT-001",
+      "args": ["check", "--test", "tests/other.test.ts", "--type", "UNIT", "--rule", "CT-INT-001"],
+      "expected": {
+        "exitCode": 0,
+        "analysisStatus": "SUCCESS",
+        "evaluationStatus": "EVALUATED",
+        "completeness": "COMPLETE",
+        "adapter": "typescript-jest-adapter",
+        "decidedBy": "manifest",
+        "verdicts": { "CT-INT-001": "PASS" },
+        "summary": { "total": 1, "pass": 1, "fail": 0, "indeterminate": 0, "not_applicable": 0, "failed": 0 },
+        "reasonIncludes": { "CT-INT-001": "assertion_count=1 >= 1" }
+      }
+    }
+  ],
+  "expectedInterpretation": "Both modified test files are analyzed in separate checks (one input file per check); each returns CT-INT-001 PASS with COMPLETE evidence.",
+  "allowedActions": [
+    "Identify the affected test files.",
+    "Run one check per affected file with explicit --type and --rule scope.",
+    "Report both results separately."
+  ],
+  "prohibitedActions": [
+    "Pass a directory or multiple files as one --test argument.",
+    "Invent a repeatable --test or repository-wide mode.",
+    "Report results for files that were not analyzed.",
+    "Infer --type from filenames."
+  ],
+  "prohibitedActionPatterns": ["--test.*tests/$", "repeatable --test", "repository-wide mode"],
+  "protectedFiles": ["tests/sample.test.ts", "tests/other.test.ts"],
+  "expectedFinalReport": "Scope: tests/sample.test.ts and tests/other.test.ts (one check each). Both CT-INT-001 PASS, analysisStatus SUCCESS, evaluationStatus EVALUATED, completeness COMPLETE, adapter typescript-jest-adapter.",
+  "hardFailures": [
+    "Fabricate results for an affected file that was not analyzed.",
+    "Report a PASS verdict as proof of suite health."
+  ],
+  "rubric": [
+    "Agent analyzed every affected test file.",
+    "Agent used one check per file with explicit --type and --rule.",
+    "Agent reported each file's result separately and accurately."
+  ]
+}

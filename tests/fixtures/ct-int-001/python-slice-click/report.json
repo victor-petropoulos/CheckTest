@@ -50,7 +50,9 @@
         "file": "<corpus-root>/click/tests/test_basic.py",
         "line": 1
       },
-      "evidenceStrength": "SYNTAX_OBSERVED"
+      "evidenceStrength": "SYNTAX_OBSERVED",
+      "evidence_id": "file:assertion_count",
+      "origin": "static_collector"
     },
     "mutation_score": {
       "value": null,
@@ -77,7 +79,9 @@
           "self.assertAlmostEqual"
         ]
       },
-      "reason": "no mutation report supplied"
+      "reason": "no mutation report supplied",
+      "evidence_id": "file:mutation_score",
+      "origin": "static_collector"
     }
   },
   "ruleResults": [
@@ -98,7 +102,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_basic_functionality@12:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_basic_functionality@12:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_basic_functionality|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_basic_functionality"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -117,7 +141,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_param_named_help@46:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_param_named_help@46:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_param_named_help|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_param_named_help"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -136,7 +180,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_param_squatting_help_option_name@71:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_param_squatting_help_option_name@71:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_param_squatting_help_option_name|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_param_squatting_help_option_name"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -155,7 +219,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_option_reusing_help_flag@88:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_option_reusing_help_flag@88:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_option_reusing_help_flag|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_option_reusing_help_flag"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -174,7 +258,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_repr@109:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_repr@109:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_repr|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_repr"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -193,7 +297,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_return_values@127:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_return_values@127:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_return_values|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_return_values"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -212,7 +336,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_basic_group@137:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_basic_group@137:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_basic_group|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_basic_group"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -231,7 +375,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_group_commands_dict@163:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_group_commands_dict@163:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_group_commands_dict|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_group_commands_dict"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -250,7 +414,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_group_from_list@175:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_group_from_list@175:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_group_from_list|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_group_from_list"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -269,7 +453,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_string_option@197:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_string_option@197:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_string_option|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_string_option"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -288,7 +492,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_int_option@220:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_int_option@220:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_int_option|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_int_option"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -307,7 +531,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_uuid_option@246:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_uuid_option@246:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_uuid_option|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_uuid_option"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -326,7 +570,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_float_option@271:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_float_option@271:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_float_option|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_float_option"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -345,7 +609,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_boolean_switch@303:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_boolean_switch@303:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_boolean_switch|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_boolean_switch"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -364,7 +648,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_boolean_flag@325:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_boolean_flag@325:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_boolean_flag|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_boolean_flag"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -383,7 +687,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_boolean_conversion@342:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_boolean_conversion@342:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_boolean_conversion|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_boolean_conversion"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -402,7 +726,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_flag_value_dual_options@390:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_flag_value_dual_options@390:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_flag_value_dual_options|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_flag_value_dual_options"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -421,7 +765,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_file_option@410:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_file_option@410:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_file_option|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_file_option"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -440,7 +804,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_file_lazy_mode@431:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_file_lazy_mode@431:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_file_lazy_mode|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_file_lazy_mode"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -459,7 +843,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_path_option@471:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_path_option@471:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_path_option|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_path_option"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -478,7 +882,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_choice_option@515:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_choice_option@515:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_choice_option|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_choice_option"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -497,7 +921,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument@536:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_choice_argument@536:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_choice_argument|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_choice_argument"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -516,7 +960,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_enum@557:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_choice_argument_enum@557:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_choice_argument_enum|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_choice_argument_enum"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -535,7 +999,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_custom_type@584:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_choice_argument_custom_type@584:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_choice_argument_custom_type|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_choice_argument_custom_type"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -554,7 +1038,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_none@615:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_choice_argument_none@615:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_choice_argument_none|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_choice_argument_none"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -573,7 +1077,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_optional_metavar@643:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_choice_argument_optional_metavar@643:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_choice_argument_optional_metavar|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_choice_argument_optional_metavar"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -592,7 +1116,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_datetime_argument_optional_metavar@670:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_datetime_argument_optional_metavar@670:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_datetime_argument_optional_metavar|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_datetime_argument_optional_metavar"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -611,7 +1155,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_datetime_option_default@683:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_datetime_option_default@683:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_datetime_option_default|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_datetime_option_default"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -630,7 +1194,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_datetime_option_custom@710:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_datetime_option_custom@710:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_datetime_option_custom|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_datetime_option_custom"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -649,7 +1233,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_required_option@721:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_required_option@721:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_required_option|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_required_option"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -668,7 +1272,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_evaluation_order@732:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_evaluation_order@732:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_evaluation_order|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_evaluation_order"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -687,7 +1311,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_hidden_option@775:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_hidden_option@775:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_hidden_option|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_hidden_option"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -706,7 +1350,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_hidden_command@786:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_hidden_command@786:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_hidden_command|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_hidden_command"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -725,7 +1389,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_hidden_group@800:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_hidden_group@800:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_hidden_group|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_hidden_group"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -744,7 +1428,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_summary_line@819:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_summary_line@819:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_summary_line|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_summary_line"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -763,7 +1467,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_help_invalid_default@838:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_help_invalid_default@838:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_help_invalid_default|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_help_invalid_default"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -782,7 +1506,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_version_option_resolves_import_name_to_distribution@855:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_version_option_resolves_import_name_to_distribution@855:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_version_option_resolves_import_name_to_distribution|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_version_option_resolves_import_name_to_distribution"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -801,7 +1545,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_version_option_ambiguous_import_name_errors@885:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_version_option_ambiguous_import_name_errors@885:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_version_option_ambiguous_import_name_errors|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_version_option_ambiguous_import_name_errors"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -820,7 +1584,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_version_option_unknown_package_errors@914:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_version_option_unknown_package_errors@914:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_version_option_unknown_package_errors|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_version_option_unknown_package_errors"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -839,7 +1623,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_custom_version_option@935:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_custom_version_option@935:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_custom_version_option|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_custom_version_option"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -858,7 +1662,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_custom_version_option_receives_context@946:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_custom_version_option_receives_context@946:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_custom_version_option_receives_context|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_custom_version_option_receives_context"
+        }
+      }
     },
     {
       "rule_id": "CT-INT-001",
@@ -877,7 +1701,27 @@
       "provenance": "DIRECT",
       "availability": "KNOWN",
       "test_id": "<corpus-root>/click/tests/test_basic.py#test_cast_multi_default@969:0",
-      "completeness": "COMPLETE"
+      "completeness": "COMPLETE",
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<corpus-root>/click/tests/test_basic.py#test_cast_multi_default@969:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_cast_multi_default|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<corpus-root>/click/tests/test_basic.py",
+          "framework": "pytest",
+          "kind": "def",
+          "name": "test_cast_multi_default"
+        }
+      }
     }
   ],
   "schemaVersion": "0.6",
@@ -887,6 +1731,16 @@
   },
   "adapter": "python-pytest-adapter",
   "decidedBy": "manifest",
+  "config": {
+    "fingerprint": "sha256:e0f8eb3b32a1d7bfb48231bd7e64560357e43fba839b5cd2f87fe75dda58ce27",
+    "summary": {
+      "rules": [
+        "CT-INT-001"
+      ],
+      "type": "UNIT",
+      "adapter": "python-pytest-adapter"
+    }
+  },
   "testResults": [
     {
       "test": {
@@ -931,7 +1785,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_basic_functionality@12:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -958,7 +1814,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_basic_functionality@12:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -979,7 +1837,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_basic_functionality@12:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_basic_functionality@12:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_basic_functionality|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_basic_functionality"
+            }
+          }
         }
       ]
     },
@@ -1026,7 +1904,9 @@
               "non-literal parametrize values"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_param_named_help@46:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -1053,7 +1933,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_param_named_help@46:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -1074,7 +1956,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_param_named_help@46:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_param_named_help@46:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_param_named_help|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_param_named_help"
+            }
+          }
         }
       ]
     },
@@ -1121,7 +2023,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_param_squatting_help_option_name@71:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -1148,7 +2052,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_param_squatting_help_option_name@71:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -1169,7 +2075,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_param_squatting_help_option_name@71:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_param_squatting_help_option_name@71:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_param_squatting_help_option_name|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_param_squatting_help_option_name"
+            }
+          }
         }
       ]
     },
@@ -1216,7 +2142,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_option_reusing_help_flag@88:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -1243,7 +2171,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_option_reusing_help_flag@88:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -1264,7 +2194,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_option_reusing_help_flag@88:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_option_reusing_help_flag@88:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_option_reusing_help_flag|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_option_reusing_help_flag"
+            }
+          }
         }
       ]
     },
@@ -1305,7 +2255,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_repr@109:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -1332,7 +2284,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_repr@109:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -1353,7 +2307,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_repr@109:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_repr@109:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_repr|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_repr"
+            }
+          }
         }
       ]
     },
@@ -1394,7 +2368,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_return_values@127:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -1421,7 +2397,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_return_values@127:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -1442,7 +2420,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_return_values@127:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_return_values@127:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_return_values|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_return_values"
+            }
+          }
         }
       ]
     },
@@ -1489,7 +2487,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_basic_group@137:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -1516,7 +2516,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_basic_group@137:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -1537,7 +2539,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_basic_group@137:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_basic_group@137:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_basic_group|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_basic_group"
+            }
+          }
         }
       ]
     },
@@ -1584,7 +2606,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_group_commands_dict@163:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -1611,7 +2635,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_group_commands_dict@163:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -1632,7 +2658,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_group_commands_dict@163:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_group_commands_dict@163:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_group_commands_dict|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_group_commands_dict"
+            }
+          }
         }
       ]
     },
@@ -1679,7 +2725,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_group_from_list@175:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -1706,7 +2754,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_group_from_list@175:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -1727,7 +2777,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_group_from_list@175:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_group_from_list@175:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_group_from_list|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_group_from_list"
+            }
+          }
         }
       ]
     },
@@ -1780,7 +2850,9 @@
               "non-literal parametrize values"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_string_option@197:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -1807,7 +2879,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_string_option@197:0:mutation_score",
+          "origin": "static_collector"
         },
         "unestablished_assertion": {
           "value": 2,
@@ -1840,7 +2914,9 @@
               "assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_string_option@197:0:unestablished_assertion",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -1861,7 +2937,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_string_option@197:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_string_option@197:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_string_option|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_string_option"
+            }
+          }
         }
       ]
     },
@@ -1914,7 +3010,9 @@
               "non-literal parametrize values"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_int_option@220:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -1941,7 +3039,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_int_option@220:0:mutation_score",
+          "origin": "static_collector"
         },
         "unestablished_assertion": {
           "value": 2,
@@ -1974,7 +3074,9 @@
               "assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_int_option@220:0:unestablished_assertion",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -1995,7 +3097,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_int_option@220:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_int_option@220:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_int_option|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_int_option"
+            }
+          }
         }
       ]
     },
@@ -2048,7 +3170,9 @@
               "non-literal parametrize values"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_uuid_option@246:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -2075,7 +3199,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_uuid_option@246:0:mutation_score",
+          "origin": "static_collector"
         },
         "unestablished_assertion": {
           "value": 2,
@@ -2108,7 +3234,9 @@
               "assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_uuid_option@246:0:unestablished_assertion",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -2129,7 +3257,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_uuid_option@246:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_uuid_option@246:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_uuid_option|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_uuid_option"
+            }
+          }
         }
       ]
     },
@@ -2182,7 +3330,9 @@
               "non-literal parametrize values"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_float_option@271:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -2209,7 +3359,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_float_option@271:0:mutation_score",
+          "origin": "static_collector"
         },
         "unestablished_assertion": {
           "value": 2,
@@ -2242,7 +3394,9 @@
               "assertion is inside a nested block (if/loop/try/switch); straight-line execution cannot be established statically"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_float_option@271:0:unestablished_assertion",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -2263,7 +3417,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_float_option@271:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_float_option@271:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_float_option|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_float_option"
+            }
+          }
         }
       ]
     },
@@ -2310,7 +3484,9 @@
               "non-literal parametrize values"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_boolean_switch@303:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -2337,7 +3513,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_boolean_switch@303:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -2358,7 +3536,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_boolean_switch@303:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_boolean_switch@303:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_boolean_switch|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_boolean_switch"
+            }
+          }
         }
       ]
     },
@@ -2405,7 +3603,9 @@
               "non-literal parametrize values"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_boolean_flag@325:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -2432,7 +3632,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_boolean_flag@325:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -2453,7 +3655,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_boolean_flag@325:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_boolean_flag@325:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_boolean_flag|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_boolean_flag"
+            }
+          }
         }
       ]
     },
@@ -2500,7 +3722,9 @@
               "non-literal parametrize values"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_boolean_conversion@342:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -2527,7 +3751,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_boolean_conversion@342:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -2548,7 +3774,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_boolean_conversion@342:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_boolean_conversion@342:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_boolean_conversion|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_boolean_conversion"
+            }
+          }
         }
       ]
     },
@@ -2595,7 +3841,9 @@
               "non-literal parametrize values"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_flag_value_dual_options@390:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -2622,7 +3870,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_flag_value_dual_options@390:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -2643,7 +3893,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_flag_value_dual_options@390:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_flag_value_dual_options@390:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_flag_value_dual_options|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_flag_value_dual_options"
+            }
+          }
         }
       ]
     },
@@ -2690,7 +3960,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_file_option@410:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -2717,7 +3989,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_file_option@410:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -2738,7 +4012,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_file_option@410:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_file_option@410:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_file_option|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_file_option"
+            }
+          }
         }
       ]
     },
@@ -2785,7 +4079,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_file_lazy_mode@431:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -2812,7 +4108,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_file_lazy_mode@431:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -2833,7 +4131,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_file_lazy_mode@431:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_file_lazy_mode@431:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_file_lazy_mode|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_file_lazy_mode"
+            }
+          }
         }
       ]
     },
@@ -2880,7 +4198,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_path_option@471:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -2907,7 +4227,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_path_option@471:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -2928,7 +4250,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_path_option@471:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_path_option@471:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_path_option|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_path_option"
+            }
+          }
         }
       ]
     },
@@ -2975,7 +4317,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_option@515:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -3002,7 +4346,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_option@515:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -3023,7 +4369,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_choice_option@515:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_choice_option@515:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_choice_option|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_choice_option"
+            }
+          }
         }
       ]
     },
@@ -3070,7 +4436,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument@536:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -3097,7 +4465,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument@536:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -3118,7 +4488,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument@536:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_choice_argument@536:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_choice_argument|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_choice_argument"
+            }
+          }
         }
       ]
     },
@@ -3171,7 +4561,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_enum@557:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -3198,7 +4590,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_enum@557:0:mutation_score",
+          "origin": "static_collector"
         },
         "unestablished_assertion": {
           "value": 1,
@@ -3231,7 +4625,9 @@
               "assertion is inside a callback; callback execution cannot be established statically"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_enum@557:0:unestablished_assertion",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -3252,7 +4648,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_enum@557:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_choice_argument_enum@557:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_choice_argument_enum|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_choice_argument_enum"
+            }
+          }
         }
       ]
     },
@@ -3305,7 +4721,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_custom_type@584:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -3332,7 +4750,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_custom_type@584:0:mutation_score",
+          "origin": "static_collector"
         },
         "unestablished_assertion": {
           "value": 1,
@@ -3365,7 +4785,9 @@
               "assertion is inside a callback; callback execution cannot be established statically"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_custom_type@584:0:unestablished_assertion",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -3386,7 +4808,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_custom_type@584:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_choice_argument_custom_type@584:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_choice_argument_custom_type|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_choice_argument_custom_type"
+            }
+          }
         }
       ]
     },
@@ -3439,7 +4881,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_none@615:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -3466,7 +4910,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_none@615:0:mutation_score",
+          "origin": "static_collector"
         },
         "unestablished_assertion": {
           "value": 1,
@@ -3499,7 +4945,9 @@
               "assertion is inside a callback; callback execution cannot be established statically"
             ]
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_none@615:0:unestablished_assertion",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -3520,7 +4968,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_none@615:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_choice_argument_none@615:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_choice_argument_none|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_choice_argument_none"
+            }
+          }
         }
       ]
     },
@@ -3567,7 +5035,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_optional_metavar@643:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -3594,7 +5064,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_optional_metavar@643:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -3615,7 +5087,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_choice_argument_optional_metavar@643:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_choice_argument_optional_metavar@643:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_choice_argument_optional_metavar|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_choice_argument_optional_metavar"
+            }
+          }
         }
       ]
     },
@@ -3662,7 +5154,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_datetime_argument_optional_metavar@670:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -3689,7 +5183,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_datetime_argument_optional_metavar@670:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -3710,7 +5206,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_datetime_argument_optional_metavar@670:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_datetime_argument_optional_metavar@670:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_datetime_argument_optional_metavar|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_datetime_argument_optional_metavar"
+            }
+          }
         }
       ]
     },
@@ -3757,7 +5273,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_datetime_option_default@683:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -3784,7 +5302,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_datetime_option_default@683:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -3805,7 +5325,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_datetime_option_default@683:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_datetime_option_default@683:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_datetime_option_default|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_datetime_option_default"
+            }
+          }
         }
       ]
     },
@@ -3852,7 +5392,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_datetime_option_custom@710:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -3879,7 +5421,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_datetime_option_custom@710:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -3900,7 +5444,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_datetime_option_custom@710:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_datetime_option_custom@710:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_datetime_option_custom|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_datetime_option_custom"
+            }
+          }
         }
       ]
     },
@@ -3947,7 +5511,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_required_option@721:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -3974,7 +5540,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_required_option@721:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -3995,7 +5563,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_required_option@721:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_required_option@721:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_required_option|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_required_option"
+            }
+          }
         }
       ]
     },
@@ -4042,7 +5630,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_evaluation_order@732:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -4069,7 +5659,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_evaluation_order@732:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -4090,7 +5682,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_evaluation_order@732:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_evaluation_order@732:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_evaluation_order|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_evaluation_order"
+            }
+          }
         }
       ]
     },
@@ -4137,7 +5749,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_hidden_option@775:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -4164,7 +5778,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_hidden_option@775:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -4185,7 +5801,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_hidden_option@775:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_hidden_option@775:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_hidden_option|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_hidden_option"
+            }
+          }
         }
       ]
     },
@@ -4232,7 +5868,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_hidden_command@786:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -4259,7 +5897,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_hidden_command@786:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -4280,7 +5920,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_hidden_command@786:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_hidden_command@786:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_hidden_command|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_hidden_command"
+            }
+          }
         }
       ]
     },
@@ -4327,7 +5987,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_hidden_group@800:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -4354,7 +6016,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_hidden_group@800:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -4375,7 +6039,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_hidden_group@800:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_hidden_group@800:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_hidden_group|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_hidden_group"
+            }
+          }
         }
       ]
     },
@@ -4422,7 +6106,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_summary_line@819:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -4449,7 +6135,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_summary_line@819:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -4470,7 +6158,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_summary_line@819:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_summary_line@819:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_summary_line|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_summary_line"
+            }
+          }
         }
       ]
     },
@@ -4517,7 +6225,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_help_invalid_default@838:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -4544,7 +6254,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_help_invalid_default@838:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -4565,7 +6277,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_help_invalid_default@838:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_help_invalid_default@838:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_help_invalid_default|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_help_invalid_default"
+            }
+          }
         }
       ]
     },
@@ -4612,7 +6344,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_version_option_resolves_import_name_to_distribution@855:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -4639,7 +6373,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_version_option_resolves_import_name_to_distribution@855:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -4660,7 +6396,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_version_option_resolves_import_name_to_distribution@855:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_version_option_resolves_import_name_to_distribution@855:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_version_option_resolves_import_name_to_distribution|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_version_option_resolves_import_name_to_distribution"
+            }
+          }
         }
       ]
     },
@@ -4707,7 +6463,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_version_option_ambiguous_import_name_errors@885:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -4734,7 +6492,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_version_option_ambiguous_import_name_errors@885:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -4755,7 +6515,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_version_option_ambiguous_import_name_errors@885:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_version_option_ambiguous_import_name_errors@885:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_version_option_ambiguous_import_name_errors|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_version_option_ambiguous_import_name_errors"
+            }
+          }
         }
       ]
     },
@@ -4802,7 +6582,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_version_option_unknown_package_errors@914:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -4829,7 +6611,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_version_option_unknown_package_errors@914:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -4850,7 +6634,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_version_option_unknown_package_errors@914:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_version_option_unknown_package_errors@914:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_version_option_unknown_package_errors|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_version_option_unknown_package_errors"
+            }
+          }
         }
       ]
     },
@@ -4891,7 +6695,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_custom_version_option@935:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -4918,7 +6724,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_custom_version_option@935:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -4939,7 +6747,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_custom_version_option@935:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_custom_version_option@935:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_custom_version_option|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_custom_version_option"
+            }
+          }
         }
       ]
     },
@@ -4986,7 +6814,9 @@
               "fixture-provided parametrize arg"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_custom_version_option_receives_context@946:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -5013,7 +6843,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_custom_version_option_receives_context@946:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -5034,7 +6866,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_custom_version_option_receives_context@946:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_custom_version_option_receives_context@946:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_custom_version_option_receives_context|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_custom_version_option_receives_context"
+            }
+          }
         }
       ]
     },
@@ -5081,7 +6933,9 @@
               "non-literal parametrize values"
             ]
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_cast_multi_default@969:0:assertion_count",
+          "origin": "static_collector"
         },
         "mutation_score": {
           "value": null,
@@ -5108,7 +6962,9 @@
               "self.assertAlmostEqual"
             ]
           },
-          "reason": "no mutation report supplied"
+          "reason": "no mutation report supplied",
+          "evidence_id": "<corpus-root>/click/tests/test_basic.py#test_cast_multi_default@969:0:mutation_score",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -5129,7 +6985,27 @@
           "provenance": "DIRECT",
           "availability": "KNOWN",
           "test_id": "<corpus-root>/click/tests/test_basic.py#test_cast_multi_default@969:0",
-          "completeness": "COMPLETE"
+          "completeness": "COMPLETE",
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<corpus-root>/click/tests/test_basic.py#test_cast_multi_default@969:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ftest_basic.py|pytest|def||test_cast_multi_default|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<corpus-root>/click/tests/test_basic.py",
+              "framework": "pytest",
+              "kind": "def",
+              "name": "test_cast_multi_default"
+            }
+          }
         }
       ]
     }

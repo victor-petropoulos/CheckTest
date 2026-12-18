@@ -210,6 +210,12 @@ function parseIstanbul(
   const records = new Map<string, EvidenceRecord>();
   for (const [file, lines] of Object.entries(covered)) {
     if (!Array.isArray(lines)) continue;
+    // Fail closed (P5.5): an array carrying non-numeric/non-null entries is a
+    // malformed required field — UNKNOWN/UNAVAILABLE, never ingested as data.
+    if (!lines.every((x) => x === null || typeof x === 'number')) {
+      records.set(file, makeMalformedRecord(provider, version, revision, 'missing or invalid coverage lines array'));
+      continue;
+    }
     records.set(file, makeIstanbulRecord(provider, version, revision, lines, mismatch, analyzed));
   }
   return records;
@@ -252,11 +258,15 @@ function parseC8(
     // Fail closed (F3): a missing or non-array `coveredLines`/`covered` is NOT
     // measured data — it must never read as a COMPLETE zero-coverage report. A
     // valid array, including a valid empty one, is measured data (measured zero).
-    const coveredLines = Array.isArray(recInfo.coveredLines)
-      ? (recInfo.coveredLines as unknown[])
+    const rawCovered = Array.isArray(recInfo.coveredLines)
+      ? recInfo.coveredLines
       : Array.isArray(recInfo.covered)
-        ? (recInfo.covered as unknown[])
+        ? recInfo.covered
         : undefined;
+    // Fail closed (P5.5): coveredLines/covered must be a numeric array; a
+    // non-numeric element is a malformed required field, never measured data.
+    const coveredLines =
+      rawCovered !== undefined && rawCovered.every((x) => typeof x === 'number') ? rawCovered : undefined;
     const malformed = coveredLines === undefined;
     const unknownRevision = revision === 'unknown' && analyzed !== undefined;
     const unavailable = mismatch || unknownRevision || malformed;
@@ -473,7 +483,7 @@ export function parseCoverageReport(path: string, opts?: CoverageReportOptions):
     };
   }
 
-  if (json === null || typeof json !== 'object') {
+  if (json === null || typeof json !== 'object' || Array.isArray(json)) {
     return {
       records: new Map(),
       provider: providerBase,
@@ -497,7 +507,12 @@ function parseCoverageObject(
   analyzed: string | undefined,
   providerOverride: string | undefined,
 ): CoverageReportResult {
-  if (obj.covered !== undefined && typeof obj.covered === 'object' && obj.covered !== null) {
+  if (
+    obj.covered !== undefined &&
+    typeof obj.covered === 'object' &&
+    obj.covered !== null &&
+    !Array.isArray(obj.covered)
+  ) {
     const provider = providerOverride ?? 'istanbul';
     const records = parseIstanbul(
       obj.covered as Record<string, unknown>,
@@ -524,7 +539,7 @@ function parseCoverageObject(
     return result;
   }
 
-  if (obj.files !== undefined && typeof obj.files === 'object' && obj.files !== null) {
+  if (obj.files !== undefined && typeof obj.files === 'object' && obj.files !== null && !Array.isArray(obj.files)) {
     const provider = providerOverride ?? 'c8';
     const records = parseC8(obj.files as Record<string, unknown>, provider, version, revision, mismatch, analyzed);
     // attach reason to records on mismatch; a per-record fail-closed reason

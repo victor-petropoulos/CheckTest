@@ -171,22 +171,23 @@ describe('python slice — integration (Phase 8 C5)', () => {
     expect(r.stderr).toBe('');
   });
 
-  it('--adapter python-pytest-adapter on a .ts fixture under a healthy native substrate: analysisStatus SUCCESS, 0 tests', () => {
-    // GUARDRAIL for the node-tree-sitter #181 hardening in
-    // src/adapters/python/collector.ts: with the pristine rootNode getter
-    // re-installed, the native substrate parses the .ts source with the
-    // python grammar (ERROR nodes, no declarations) and the collector reports
-    // a SUCCESSFUL analysis with 0 tests. If a later module evaluation
-    // poisons Tree.prototype.rootNode again, the native walk fails, python3-ast
-    // rejects the .ts source and the analysisStatus flips to FAILED — this
-    // case fails, which is exactly what the guardrail is for.
+  it('--adapter python-pytest-adapter on a .ts fixture under a healthy native substrate: analysisStatus FAILED, 0 tests', () => {
+    // P5.4 fix 1 (owner D-20261217-2 dispatch): tree-sitter parses the .ts
+    // source with the python grammar as ERROR nodes (root.hasError = true).
+    // The collector no longer walks a recovered tree as valid source — it
+    // routes to the python3-ast fallback, which rejects the .ts source as a
+    // SyntaxError, so the analysis is FAILED (never SUCCESS/PASS) regardless
+    // of substrate state. The former healthy-vs-poisoned (#181) discriminator
+    // is gone by design; #181 recovery remains pinned by the native parse-race
+    // tests in tests/adapters/python/collector.test.ts and the conformance
+    // substrate probe (python.conformance.test.ts).
     const dir = join(tmpdir(), `checktest-pyslice-ts-healthy-${Date.now()}`);
     mkdirSync(dir, { recursive: true });
     const ts = join(dir, 'sample.test.ts');
     writeFileSync(ts, 'test("x", () => { expect(1).toBe(1); });\n');
     const r = runMain(['--test', ts, '--type', 'UNIT', '--adapter', 'python-pytest-adapter']);
     rmSync(dir, { recursive: true, force: true });
-    expect(r.json!.analysisStatus).toBe('SUCCESS');
+    expect(r.json!.analysisStatus).toBe('FAILED');
     // 0 declarations -> 0 scopes -> the engine reached no verdict, so the
     // envelope reports evaluationStatus FAILED (reporters/json.ts).
     expect(r.json!.evaluationStatus).toBe('FAILED');

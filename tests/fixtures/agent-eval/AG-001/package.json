@@ -1,0 +1,7 @@
+{
+  "name": "checktest-agent-eval-ag-001",
+  "private": true,
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}

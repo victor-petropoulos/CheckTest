@@ -92,6 +92,13 @@ export interface TestIdentity {
   declaration: string;
   /** Detected framework for this declaration (Python adapter: pytest vs unittest). Optional. */
   framework?: string;
+  /**
+   * Provenance/identity contract §2.1, §6 (ADR-052) — framework-exposed
+   * per-case identity of a single parameterized case. Present ONLY when a
+   * reliable stable case identifier exists and the scope is that one case;
+   * never fabricated from a count. No producer emits it today.
+   */
+  test_case?: string;
 }
 
 /**

@@ -89,7 +89,9 @@
         "file": "<fixture-root>/case-24-vitest-standard/sample.test.ts",
         "line": 5
       },
-      "evidenceStrength": "EXECUTION_ESTABLISHED"
+      "evidenceStrength": "EXECUTION_ESTABLISHED",
+      "evidence_id": "file:assertion_count",
+      "origin": "static_collector"
     },
     "unestablished_assertion": {
       "value": 0,
@@ -159,7 +161,9 @@
         "count": 0,
         "reasons": []
       },
-      "evidenceStrength": "SYNTAX_OBSERVED"
+      "evidenceStrength": "SYNTAX_OBSERVED",
+      "evidence_id": "file:unestablished_assertion",
+      "origin": "static_collector"
     }
   },
   "ruleResults": [
@@ -184,6 +188,26 @@
       "location": {
         "file": "<fixture-root>/case-24-vitest-standard/sample.test.ts",
         "line": 5
+      },
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": [
+        "<fixture-root>/case-24-vitest-standard/sample.test.ts#it@4:0:assertion_count"
+      ],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|tests%2Ffixtures%2Fct-int-001%2Fcase-24-vitest-standard%2Fsample.test.ts|vitest|it||adds%20two%20numbers|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "<fixture-root>/case-24-vitest-standard/sample.test.ts",
+          "framework": "vitest",
+          "kind": "it",
+          "name": "adds two numbers"
+        }
       }
     }
   ],
@@ -194,6 +218,16 @@
   },
   "adapter": "typescript-jest-adapter",
   "decidedBy": "manifest",
+  "config": {
+    "fingerprint": "sha256:c374d038a2c4c449e7edd99effbae3116520c58c1d56fe9c02f3cf764e337aff",
+    "summary": {
+      "rules": [
+        "CT-INT-001"
+      ],
+      "type": "UNIT",
+      "adapter": "typescript-jest-adapter"
+    }
+  },
   "testResults": [
     {
       "test": {
@@ -274,7 +308,9 @@
             "file": "<fixture-root>/case-24-vitest-standard/sample.test.ts",
             "line": 5
           },
-          "evidenceStrength": "EXECUTION_ESTABLISHED"
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "<fixture-root>/case-24-vitest-standard/sample.test.ts#it@4:0:assertion_count",
+          "origin": "static_collector"
         },
         "unestablished_assertion": {
           "value": 0,
@@ -344,7 +380,9 @@
             "count": 0,
             "reasons": []
           },
-          "evidenceStrength": "SYNTAX_OBSERVED"
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "<fixture-root>/case-24-vitest-standard/sample.test.ts#it@4:0:unestablished_assertion",
+          "origin": "static_collector"
         }
       },
       "ruleResults": [
@@ -369,6 +407,26 @@
           "location": {
             "file": "<fixture-root>/case-24-vitest-standard/sample.test.ts",
             "line": 5
+          },
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": [
+            "<fixture-root>/case-24-vitest-standard/sample.test.ts#it@4:0:assertion_count"
+          ],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|tests%2Ffixtures%2Fct-int-001%2Fcase-24-vitest-standard%2Fsample.test.ts|vitest|it||adds%20two%20numbers|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "<fixture-root>/case-24-vitest-standard/sample.test.ts",
+              "framework": "vitest",
+              "kind": "it",
+              "name": "adds two numbers"
+            }
           }
         }
       ]

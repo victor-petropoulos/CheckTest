@@ -70,6 +70,8 @@ export const CT_INT_004: RuleMetadata = {
         result: RuleResult.PASS,
         reason: `${CT_INT_004.id}: unclassified_constructs=0 — nothing uninspectable to report`,
         location: record.location,
+        reason_code: 'NO_UNCLASSIFIED_CONSTRUCTS',
+        sufficiency: 'SUFFICIENT',
       };
     }
 
@@ -82,6 +84,8 @@ export const CT_INT_004: RuleMetadata = {
       result: RuleResult.INDETERMINATE,
       reason: `${CT_INT_004.id}: unclassified_constructs=${count}: ${detail}`,
       location: record.location,
+      reason_code: 'UNCLASSIFIED_CONSTRUCTS_PRESENT',
+      sufficiency: 'SUFFICIENT',
     };
   },
   rationale:

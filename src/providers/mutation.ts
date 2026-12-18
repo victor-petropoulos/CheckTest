@@ -328,7 +328,24 @@ function parseFiles(
   const siblingsFor = new Map<string, MutationSiblingResult>();
   for (const [file, info] of Object.entries(files)) {
     const recInfo = (info ?? {}) as Record<string, unknown>;
-    const mutants = Array.isArray(recInfo.mutants) ? (recInfo.mutants as unknown[]) : [];
+    // Fail closed (P5.5): `mutants` is a required array field of a file entry;
+    // missing/non-array is malformed, never quietly treated as zero mutants.
+    if (!Array.isArray(recInfo.mutants)) {
+      records.set(
+        file,
+        buildRecord(
+          provider,
+          version,
+          revision,
+          undefined,
+          mismatch,
+          analyzed,
+          'malformed mutation report: file entry missing or invalid mutants array',
+        ),
+      );
+      continue;
+    }
+    const mutants = recInfo.mutants as unknown[];
     const scored = scoreMutants(mutants);
     const record = scored.ok
       ? buildRecord(provider, version, revision, scored.value, mismatch, analyzed, undefined)
@@ -381,7 +398,7 @@ export function parseMutationReport(path: string, opts?: MutationReportOptions):
     };
   }
 
-  if (json === null || typeof json !== 'object') {
+  if (json === null || typeof json !== 'object' || Array.isArray(json)) {
     return {
       records: new Map(),
       siblingsFor: new Map(),
@@ -395,10 +412,12 @@ export function parseMutationReport(path: string, opts?: MutationReportOptions):
 
   const obj = json as Record<string, unknown>;
 
-  // schemaVersion is required by the Stryker schema; tolerate v1, v2 and dotted
-  // sub-versions ("2", "2.0", "2.0.0"). Anything else is unsupported.
+  // schemaVersion is required by the Stryker schema; explicitly support the
+  // tested forms only: v1/v2 with .0-padded sub-versions ("1", "1.0", "1.0.0",
+  // "2", "2.0", "2.0.0"). Untested minor versions (e.g. "2.1") are unsupported —
+  // no superficial version acceptance.
   const schema = obj.schemaVersion;
-  if (typeof schema !== 'string' || !/^[12](\.\d+)*$/.test(schema)) {
+  if (typeof schema !== 'string' || !/^[12](\.0)*$/.test(schema)) {
     return {
       records: new Map(),
       siblingsFor: new Map(),
@@ -410,7 +429,7 @@ export function parseMutationReport(path: string, opts?: MutationReportOptions):
     };
   }
 
-  if (obj.files === undefined || typeof obj.files !== 'object' || obj.files === null) {
+  if (obj.files === undefined || typeof obj.files !== 'object' || obj.files === null || Array.isArray(obj.files)) {
     return {
       records: new Map(),
       siblingsFor: new Map(),

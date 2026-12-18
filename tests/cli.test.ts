@@ -1672,7 +1672,11 @@ describe('default check stdout byte-stability (WP11 task 24)', () => {
   // Rebased 2026-12-14 (P3-18): coverage.supported_assertion_forms list gained
   // `chai-to-equal` / `should-to-equal` (capabilities.ts 44→46), so the
   // default report bytes changed.
-  const PINNED_STDOUT_SHA256 = '97450457209534addbeef861ee83cf0e9def3b12b130aee0750fa6d9c1639974';
+  // Rebased 2026-12-17 (P2.4 provenance/identity, ADR-051/052): additive keys
+  // only — evidence records gained evidence_id/origin, findings gained
+  // evaluation/evidence_refs/finding_identity, and the envelope gained config
+  // (fingerprint + summary). The additive keys append after pre-existing keys.
+  const PINNED_STDOUT_SHA256 = '16544210ae294d24c82b32fdbbd08d1185cc25d426dcfa955fd13831f26cb003';
   const SUBJECT = 'tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts';
 
   it('default `check` stdout sha256 equals the pinned digest (byte-stability contract)', () => {

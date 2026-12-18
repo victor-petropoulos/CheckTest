@@ -9,7 +9,7 @@
 
 import { AnalysisSummary, TestType } from './analysis';
 import { CollectionStatus, EvidenceLocation, EvidenceRecord, EvidenceType } from './evidence';
-import { RuleFinding, RuleResult } from './result';
+import { FindingSufficiency, RuleFinding, RuleResult } from './result';
 
 /**
  * Rule lifecycle status — the CLOSED SET of lifecycle states a rule may be in
@@ -119,6 +119,10 @@ export interface RuleLocalDecision {
   result: RuleResult;
   reason: string;
   location?: EvidenceLocation;
+  /** Provenance contract §5 reason code (rule-specific hooks MUST use their documented code). */
+  reason_code?: string;
+  /** Provenance contract §2.8 evidence sufficiency; omitted defaults to SUFFICIENT. */
+  sufficiency?: FindingSufficiency;
 }
 
 export interface RuleLocalDecisionContext extends EvidenceRecord {

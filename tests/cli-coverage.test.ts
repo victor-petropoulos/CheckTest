@@ -460,7 +460,7 @@ describe('--per-test-run flag (CT-COV-001 unit A)', () => {
   // path needs a KNOWN + COMPLETE target, so the stale report keeps every record
   // advisory and the marker moves nothing here. The numeric-on-the-wire proof
   // lives in tests/providers/coverage.test.ts (provider -> toJson, KNOWN state).
-  it('with report + map: report is byte-identical to the unmarked run and never carries the field', () => {
+  it('with report + map: evidence/outcome identical to the unmarked run; only the config context changes', () => {
     const body = JSON.stringify({ covered: { 'to.ts': [0, 0, 0, 0, 0, 0, 0, 1] } });
     const plainCode = run([
       '--test',
@@ -493,8 +493,20 @@ describe('--per-test-run flag (CT-COV-001 unit A)', () => {
 
     expect(markedCode).toBe(0);
     expect(stderr).toBe('');
-    expect(stdout).toBe(plain);
-    expect(stdout).not.toContain('per_test_run');
+    const plainJson = JSON.parse(plain) as Record<string, any>;
+    const markedJson = JSON.parse(stdout) as Record<string, any>;
+    // P2.4 (provenance contract §2.7): effective configuration is now captured
+    // on the envelope, so --per-test-run changes the config context (flag +
+    // fingerprint) and nothing else.
+    expect(plainJson.config.summary.flags).toBeUndefined();
+    expect(markedJson.config.summary.flags).toEqual({ per_test_run: true });
+    expect(markedJson.config.fingerprint).not.toBe(plainJson.config.fingerprint);
+    const { config: _plainConfig, ...plainRest } = plainJson;
+    const { config: _markedConfig, ...markedRest } = markedJson;
+    expect(markedRest).toEqual(plainRest);
+    // The marker never leaks into evidence records.
+    expect(markedJson.evidence.line_coverage.per_test_run).toBeUndefined();
+    expect(markedJson.testResults[0].evidence.line_coverage.per_test_run).toBeUndefined();
   });
 
   it('--coverage-map validation is unaffected by the new flag', () => {

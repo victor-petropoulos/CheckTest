@@ -1,0 +1,1283 @@
+{
+  "schemaVersion": 1,
+  "purpose": "P5.2 compatibility corpus (roadmap \u00a75.2, \u00a75.9)",
+  "scale": "standard (40-60 fixtures)",
+  "realReposUsed": [],
+  "realRepoLicenseCheck": "No real repos copied. All fixtures are minimized synthetic reproductions. Real-repo-derived items: none (avoids redistribution/licensing risk).",
+  "categoriesRequired": [
+    "languages/frameworks",
+    "assertion libraries",
+    "helpers/wrappers",
+    "fixtures/setup-teardown",
+    "mocks/spies/interception",
+    "parameterized/generated tests",
+    "async/concurrent",
+    "coverage formats",
+    "mutation report formats",
+    "monorepos/nested dirs",
+    "aliases/custom resolution",
+    "unsupported/partial syntax"
+  ],
+  "items": [
+    {
+      "id": "CORPUS-TS-JEST-ASSERT-001",
+      "category": [
+        "languages/frameworks",
+        "assertion libraries"
+      ],
+      "language": "typescript",
+      "framework": "jest",
+      "version": "ts-jest (repo devDep)",
+      "syntaxBehavior": "basic expect().toBe() assertion",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "assertionCount": 1,
+        "availability": "KNOWN"
+      },
+      "expectedLimitations": [
+        "static shape only; no runtime claim"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-003",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-JEST-ASYNC-001",
+      "category": [
+        "async/concurrent",
+        "assertion libraries"
+      ],
+      "language": "typescript",
+      "framework": "jest",
+      "version": "ts-jest (repo devDep)",
+      "syntaxBehavior": "async test with await expect(...).rejects.toThrow()",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "assertionCount": 1,
+        "availability": "KNOWN"
+      },
+      "expectedLimitations": [
+        "concurrent runtime semantics not statically proven"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-003",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-JEST-HELPER-001",
+      "category": [
+        "helpers/wrappers",
+        "aliases/custom resolution"
+      ],
+      "language": "typescript",
+      "framework": "jest",
+      "version": "ts-jest (repo devDep)",
+      "syntaxBehavior": "custom helper wrapper expectOk() around expect (name-pattern heuristic)",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "observedBehaviorRecorded": true,
+        "hasUnsupportedOrIndeterminateSignal": true
+      },
+      "expectedLimitations": [
+        "custom helper resolution heuristic; cross-file resolution out of scope"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-JEST-MOCK-001",
+      "category": [
+        "mocks/spies/interception"
+      ],
+      "language": "typescript",
+      "framework": "jest",
+      "version": "ts-jest (repo devDep)",
+      "syntaxBehavior": "jest.fn() mock with expect(...).toHaveBeenCalled()",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "mockSignalPresent": true
+      },
+      "expectedLimitations": [
+        "mock interception signal is present-only/count+reasons; not proof of runtime interception"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-JEST-SETUP-001",
+      "category": [
+        "fixtures/setup-teardown"
+      ],
+      "language": "typescript",
+      "framework": "jest",
+      "version": "ts-jest (repo devDep)",
+      "syntaxBehavior": "beforeEach setup with assertion outside test body; test body has own assertion",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "declarationCount": 1
+      },
+      "expectedLimitations": [
+        "setup-hook assertions are out of test-body scope"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-003",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-JEST-PARAM-001",
+      "category": [
+        "parameterized/generated tests"
+      ],
+      "language": "typescript",
+      "framework": "jest",
+      "version": "ts-jest (repo devDep)",
+      "syntaxBehavior": "it.each literal table",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "minDeclarationCount": 1,
+        "observedBehaviorRecorded": true
+      },
+      "expectedLimitations": [
+        "parameterized expansion/case semantics partially supported; static only",
+        "Observed: collector expanded literal it.each table to value 2 (2 cases * 1 assertion) with COMPLETE coverage."
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-VITEST-ASSERT-001",
+      "category": [
+        "languages/frameworks",
+        "assertion libraries"
+      ],
+      "language": "typescript",
+      "framework": "vitest",
+      "version": "vitest-style API (static analysis)",
+      "syntaxBehavior": "vitest import expect/it basic assertion",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "assertionCount": 1,
+        "availability": "KNOWN"
+      },
+      "expectedLimitations": [
+        "shared TS collector path; vitest-specific runtime not executed"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-003",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-VITEST-MOCK-001",
+      "category": [
+        "mocks/spies/interception"
+      ],
+      "language": "typescript",
+      "framework": "vitest",
+      "version": "vitest-style API",
+      "syntaxBehavior": "vi.fn() mock + assertion",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "mockSignalPresent": true
+      },
+      "expectedLimitations": [
+        "vitest-specific mock API shape not separately conformance-pinned; signal is heuristic"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-VITEST-ASYNC-001",
+      "category": [
+        "async/concurrent"
+      ],
+      "language": "typescript",
+      "framework": "vitest",
+      "version": "vitest-style API",
+      "syntaxBehavior": "async/await with resolves",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "assertionCount": 1,
+        "availability": "KNOWN"
+      },
+      "expectedLimitations": [
+        "static recognition of async assertion form; no runtime concurrency proof"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-003"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-MOCHA-ASSERT-001",
+      "category": [
+        "languages/frameworks",
+        "assertion libraries"
+      ],
+      "language": "typescript",
+      "framework": "mocha",
+      "version": "mocha-style API (static analysis)",
+      "syntaxBehavior": "mocha it() with expect-style assertion (mixed style, common in practice)",
+      "expectedEvidence": {
+        "analysisStatus": "UNSUPPORTED",
+        "observedBehaviorRecorded": true
+      },
+      "expectedLimitations": [
+        "mocha behavior not fully conformance-pinned; allowlist-level support only in P5.1 matrix",
+        "Observed: TS collector reported UNSUPPORTED/unknown framework for this mocha import form (no recognized mocha detection path); allowlist exists but detection/collection not triggered."
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-MOCHA-UNSUPPORTED-001",
+      "category": [
+        "unsupported/partial syntax",
+        "languages/frameworks"
+      ],
+      "language": "typescript",
+      "framework": "mocha",
+      "version": "mocha-style API",
+      "syntaxBehavior": "mocha test using node assert namespace (unsupported assertion namespace)",
+      "expectedEvidence": {
+        "analysisStatus": "UNSUPPORTED",
+        "observedBehaviorRecorded": true
+      },
+      "expectedLimitations": [
+        "assert namespace unsupported; mocha path weakly pinned",
+        "Observed: TS collector reported UNSUPPORTED/unknown framework for this mocha import form (no recognized mocha detection path); allowlist exists but detection/collection not triggered."
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-BUN-ASSERT-001",
+      "category": [
+        "languages/frameworks",
+        "assertion libraries"
+      ],
+      "language": "typescript",
+      "framework": "bun",
+      "version": "bun:test style (static analysis)",
+      "syntaxBehavior": "bun:test import with expect().toBe()",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "minDeclarationCount": 1
+      },
+      "expectedLimitations": [
+        "bun allowlist-level support; no bun-specific conformance pin in P5.1 matrix"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-003",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-BUN-MOCK-001",
+      "category": [
+        "mocks/spies/interception",
+        "languages/frameworks"
+      ],
+      "language": "typescript",
+      "framework": "bun",
+      "version": "bun:test style",
+      "syntaxBehavior": "mock() style not directly recognized; bun test with normal assertion",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "minDeclarationCount": 1
+      },
+      "expectedLimitations": [
+        "bun mock API shapes unknown/unverified; no dedicated test"
+      ],
+      "rulesExercised": [
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-PYTEST-ASSERT-001",
+      "category": [
+        "languages/frameworks",
+        "assertion libraries"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "pytest-style (static analysis)",
+      "syntaxBehavior": "plain assert statement",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "assertionCount": 1,
+        "availability": "KNOWN"
+      },
+      "expectedLimitations": [
+        "static only"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-003",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-PYTEST-PARAM-001",
+      "category": [
+        "parameterized/generated tests"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "pytest-style",
+      "syntaxBehavior": "@pytest.mark.parametrize literal expansion",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "minDeclarationCount": 1
+      },
+      "expectedLimitations": [
+        "literal-only parametrize supported; non-literal/mixed/fixture-arg gaps"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-003",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-PYTEST-RAISES-001",
+      "category": [
+        "assertion libraries",
+        "async/concurrent"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "pytest-style",
+      "syntaxBehavior": "pytest.raises context manager",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "minDeclarationCount": 1
+      },
+      "expectedLimitations": [
+        "context-manager assertion form; async pytest not evidenced"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-PYTEST-MOCK-001",
+      "category": [
+        "mocks/spies/interception"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "pytest-style",
+      "syntaxBehavior": "unittest.mock patch/mock usage with assertion",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "mockSignalPresentOrUnknown": true
+      },
+      "expectedLimitations": [
+        "mock interception signal heuristic/present-only; python mock evidence partial"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-PYTEST-HELPER-001",
+      "category": [
+        "helpers/wrappers",
+        "aliases/custom resolution"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "pytest-style",
+      "syntaxBehavior": "same-file helper function called by test",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "minDeclarationCount": 1
+      },
+      "expectedLimitations": [
+        "same-file only; cross-file/conftest resolution out of scope"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-PYTEST-FIXTURE-001",
+      "category": [
+        "fixtures/setup-teardown"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "pytest-style",
+      "syntaxBehavior": "pytest fixture + test consuming it",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "minDeclarationCount": 1
+      },
+      "expectedLimitations": [
+        "conftest/fixture resolution out of scope; fixture arg may be unresolved-gap depending collector behavior"
+      ],
+      "rulesExercised": [
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-UNITTEST-ASSERT-001",
+      "category": [
+        "languages/frameworks",
+        "assertion libraries"
+      ],
+      "language": "python",
+      "framework": "unittest",
+      "version": "unittest stdlib (static analysis)",
+      "syntaxBehavior": "unittest.TestCase with self.assertEqual",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "observedBehaviorRecorded": true,
+        "declarationCountObserved": 0
+      },
+      "expectedLimitations": [
+        "partial unittest support; no self.assert* conformance fixture in existing matrix",
+        "Observed: python collector returned 0 discovered tests for this unittest.TestCase-shaped fixture (framework reported pytest); documents unittest discovery gap/weak area (P5.1)."
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-UNITTEST-SETUP-001",
+      "category": [
+        "fixtures/setup-teardown",
+        "languages/frameworks"
+      ],
+      "language": "python",
+      "framework": "unittest",
+      "version": "unittest stdlib",
+      "syntaxBehavior": "setUp/tearDown with test body assertion",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "observedBehaviorRecorded": true,
+        "declarationCountObserved": 0
+      },
+      "expectedLimitations": [
+        "setup/teardown scope boundary not separately pinned for unittest",
+        "Observed: python collector returned 0 discovered tests for this unittest.TestCase-shaped fixture (framework reported pytest); documents unittest discovery gap/weak area (P5.1)."
+      ],
+      "rulesExercised": [
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-UNITTEST-NOASSERT-001",
+      "category": [
+        "assertion libraries",
+        "unsupported/partial syntax"
+      ],
+      "language": "python",
+      "framework": "unittest",
+      "version": "unittest stdlib",
+      "syntaxBehavior": "unittest test method with no assertion",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "observedBehaviorRecorded": true,
+        "declarationCountObserved": 0
+      },
+      "expectedLimitations": [
+        "partial unittest support; verdict semantics follow rule engine",
+        "Observed: python collector returned 0 discovered tests for this unittest.TestCase-shaped fixture (framework reported pytest); documents unittest discovery gap/weak area (P5.1)."
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-003",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-COV-LCOV-001",
+      "category": [
+        "coverage formats"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "lcov (synthetic report)",
+      "syntaxBehavior": "python test with lcov coverage report",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "coverageEvidencePresent": true
+      },
+      "expectedLimitations": [
+        "adapter-level ingestion for python; TS adapter ignores coverageReport"
+      ],
+      "rulesExercised": [
+        "CT-COV-001",
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-COV-PYJSON-001",
+      "category": [
+        "coverage formats"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "coverage.py json (synthetic)",
+      "syntaxBehavior": "python test with coverage.py json report",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "coverageEvidencePresent": true
+      },
+      "expectedLimitations": [
+        "synthetic report shape; real coverage.py versions not exhaustively pinned here"
+      ],
+      "rulesExercised": [
+        "CT-COV-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-COV-ISTANBUL-001",
+      "category": [
+        "coverage formats"
+      ],
+      "language": "typescript",
+      "framework": "jest",
+      "version": "istanbul/c8 json (synthetic, provider-side reference)",
+      "syntaxBehavior": "TS test + istanbul coverage json (adapter ignores; provider path exists system-level)",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "adapterIngestsCoverage": false
+      },
+      "expectedLimitations": [
+        "TS adapter ignores coverageReport by design; coverage ingestion is provider-side, not adapter-level"
+      ],
+      "rulesExercised": [
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-MUT-SCHEMA-001",
+      "category": [
+        "mutation report formats"
+      ],
+      "language": "typescript",
+      "framework": "jest",
+      "version": "mutation-schema-like synthetic",
+      "syntaxBehavior": "TS test with synthetic mutation report artifact (provider-side reference)",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "mutationIngestionAdapterLevel": "not-applicable"
+      },
+      "expectedLimitations": [
+        "mutation ingestion is provider-side; adapter contract has no mutationReport option"
+      ],
+      "rulesExercised": [
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-MUT-UNSUPPORTED-001",
+      "category": [
+        "mutation report formats",
+        "unsupported/partial syntax"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "malformed mutation-like report",
+      "syntaxBehavior": "python test with malformed mutation report (should not crash collector path when passed as garbage coverage)",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "noCrash": true
+      },
+      "expectedLimitations": [
+        "no adapter-level mutation ingestion; malformed external artifact handled by provider paths not this collector case"
+      ],
+      "rulesExercised": [
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-MONO-NESTED-001",
+      "category": [
+        "monorepos/nested dirs"
+      ],
+      "language": "typescript",
+      "framework": "jest",
+      "version": "ts-jest",
+      "syntaxBehavior": "nested test file path (packages/a/tests/sample.test.ts shape) analyzed as a file",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "minDeclarationCount": 1
+      },
+      "expectedLimitations": [
+        "file-scope analysis only; no workspace resolution"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-MONO-NESTED-PY-001",
+      "category": [
+        "monorepos/nested dirs"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "pytest-style",
+      "syntaxBehavior": "nested python test path",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "minDeclarationCount": 1
+      },
+      "expectedLimitations": [
+        "file-scope analysis only"
+      ],
+      "rulesExercised": [
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-ALIAS-001",
+      "category": [
+        "aliases/custom resolution",
+        "unsupported/partial syntax"
+      ],
+      "language": "typescript",
+      "framework": "vitest",
+      "version": "vitest-style",
+      "syntaxBehavior": "alias-like custom assertion name expectSomething custom helper pattern",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS"
+      },
+      "expectedLimitations": [
+        "heuristic name-pattern only; no module alias remap resolution"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-ALIAS-001",
+      "category": [
+        "aliases/custom resolution"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "pytest-style",
+      "syntaxBehavior": "imported-helper-like unresolved call (same-file unresolved name)",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS"
+      },
+      "expectedLimitations": [
+        "cross-file alias/import resolution not supported; unresolved call reported as gap"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-UNSUPPORTED-001",
+      "category": [
+        "unsupported/partial syntax"
+      ],
+      "language": "typescript",
+      "framework": "jest",
+      "version": "ts-jest",
+      "syntaxBehavior": "node assert namespace (unsupported)",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "hasUnsupportedOrIndeterminateSignal": true
+      },
+      "expectedLimitations": [
+        "assert namespace unsupported by TS adapter"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-UNSUPPORTED-001",
+      "category": [
+        "unsupported/partial syntax"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "pytest-style",
+      "syntaxBehavior": "non-literal parametrize / unsupported dynamic case",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS"
+      },
+      "expectedLimitations": [
+        "non-literal parametrize is a known gap; may emit partial/gap reason"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-JEST-NOASSERT-001",
+      "category": [
+        "assertion libraries",
+        "unsupported/partial syntax"
+      ],
+      "language": "typescript",
+      "framework": "jest",
+      "version": "ts-jest",
+      "syntaxBehavior": "test with no assertions",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "assertionCount": 0,
+        "availability": "KNOWN"
+      },
+      "expectedLimitations": [
+        "zero-assertion is a finding, not a gap"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-003",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-VITEST-CONCURRENT-001",
+      "category": [
+        "async/concurrent"
+      ],
+      "language": "typescript",
+      "framework": "vitest",
+      "version": "vitest-style",
+      "syntaxBehavior": "test.concurrent style declaration (static discovery/collection shape)",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "minDeclarationCount": 1
+      },
+      "expectedLimitations": [
+        "concurrent runtime semantics unknown/unverified; static collection only"
+      ],
+      "rulesExercised": [
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-JEST-SNAPSHOT-001",
+      "category": [
+        "assertion libraries"
+      ],
+      "language": "typescript",
+      "framework": "jest",
+      "version": "ts-jest",
+      "syntaxBehavior": "toMatchSnapshot assertion form",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "minAssertionSignals": 1
+      },
+      "expectedLimitations": [
+        "snapshot existence not verified at runtime by static analysis"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-003"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-PYTEST-NOASSERT-001",
+      "category": [
+        "assertion libraries"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "pytest-style",
+      "syntaxBehavior": "pytest test with no assertion",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "zeroAssertionObserved": true
+      },
+      "expectedLimitations": [
+        "zero-assertion is a finding, not missing evidence"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-003",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-MOCHA-HOOK-001",
+      "category": [
+        "fixtures/setup-teardown",
+        "languages/frameworks"
+      ],
+      "language": "typescript",
+      "framework": "mocha",
+      "version": "mocha-style",
+      "syntaxBehavior": "mocha before() hook + it() assertion",
+      "expectedEvidence": {
+        "analysisStatus": "UNSUPPORTED",
+        "observedBehaviorRecorded": true
+      },
+      "expectedLimitations": [
+        "mocha hook semantics weakly pinned",
+        "Observed: TS collector reported UNSUPPORTED/unknown framework for this mocha import form (no recognized mocha detection path); allowlist exists but detection/collection not triggered."
+      ],
+      "rulesExercised": [
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-BUN-ASYNC-001",
+      "category": [
+        "async/concurrent",
+        "languages/frameworks"
+      ],
+      "language": "typescript",
+      "framework": "bun",
+      "version": "bun:test style",
+      "syntaxBehavior": "async bun test",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "minDeclarationCount": 1
+      },
+      "expectedLimitations": [
+        "bun async behavior unknown/unverified beyond static parse"
+      ],
+      "rulesExercised": [
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-UNITTEST-ASSERTTRUE-001",
+      "category": [
+        "assertion libraries",
+        "languages/frameworks"
+      ],
+      "language": "python",
+      "framework": "unittest",
+      "version": "unittest stdlib",
+      "syntaxBehavior": "self.assertTrue / self.assertFalse",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "observedBehaviorRecorded": true,
+        "declarationCountObserved": 0
+      },
+      "expectedLimitations": [
+        "subset of self.assert* supported; no full conformance pin",
+        "Observed: python collector returned 0 discovered tests for this unittest.TestCase-shaped fixture (framework reported pytest); documents unittest discovery gap/weak area (P5.1)."
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-PYTEST-ASYNC-GAP-001",
+      "category": [
+        "async/concurrent",
+        "unsupported/partial syntax"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "pytest-style",
+      "syntaxBehavior": "async def test (pytest-asyncio style) - collector evidence unknown/unverified",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "observedBehaviorRecorded": true
+      },
+      "expectedLimitations": [
+        "async def test collection/asyncio semantics unknown/unverified per P5.1; record actual observed behavior"
+      ],
+      "rulesExercised": [
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-JEST-NESTED-DESCRIBE-001",
+      "category": [
+        "monorepos/nested dirs",
+        "fixtures/setup-teardown"
+      ],
+      "language": "typescript",
+      "framework": "jest",
+      "version": "ts-jest",
+      "syntaxBehavior": "nested describe blocks",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "minDeclarationCount": 2
+      },
+      "expectedLimitations": [
+        "none beyond static scope"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-PYTEST-CLASS-001",
+      "category": [
+        "monorepos/nested dirs",
+        "fixtures/setup-teardown"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "pytest-style",
+      "syntaxBehavior": "class-grouped pytest tests",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "minDeclarationCount": 2
+      },
+      "expectedLimitations": [
+        "class discovery depends on collector; record observed"
+      ],
+      "rulesExercised": [
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-VITEST-UNSUPPORTED-001",
+      "category": [
+        "unsupported/partial syntax"
+      ],
+      "language": "typescript",
+      "framework": "vitest",
+      "version": "vitest-style",
+      "syntaxBehavior": "unsupported namespace/assertion form (chai should style)",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "completeness": "COMPLETE",
+        "observedBehaviorRecorded": true,
+        "zeroAssertionObserved": true
+      },
+      "expectedLimitations": [
+        "should/unsupported namespace may be unclassified",
+        "Observed: collector treated source as 0 known assertions (no unclassified signal) for this should-style snippet; limitation recorded as unsupported-syntax detection gap."
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-PY-PYTEST-GENERATED-001",
+      "category": [
+        "parameterized/generated tests",
+        "unsupported/partial syntax"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "pytest-style",
+      "syntaxBehavior": "dynamically generated tests (not statically enumerable)",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS"
+      },
+      "expectedLimitations": [
+        "generated/dynamic tests not statically enumerable (known gap)"
+      ],
+      "rulesExercised": [
+        "CT-INT-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-COV-LCOV-MALFORMED-001",
+      "category": [
+        "coverage formats",
+        "unsupported/partial syntax"
+      ],
+      "language": "python",
+      "framework": "pytest",
+      "version": "lcov malformed",
+      "syntaxBehavior": "malformed lcov report",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "noCrash": true
+      },
+      "expectedLimitations": [
+        "malformed report should produce gap/unknown, not crash; behavior recorded"
+      ],
+      "rulesExercised": [
+        "CT-COV-001"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-BUN-NOASSERT-001",
+      "category": [
+        "languages/frameworks",
+        "assertion libraries"
+      ],
+      "language": "typescript",
+      "framework": "bun",
+      "version": "bun:test style",
+      "syntaxBehavior": "bun test with no assertion",
+      "expectedEvidence": {
+        "analysisStatus": "SUCCESS",
+        "declarationCountAtLeast1": true
+      },
+      "expectedLimitations": [
+        "bun allowlist-level; behavior recorded from actual collector"
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-003",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    },
+    {
+      "id": "CORPUS-TS-MOCHA-NOASSERT-001",
+      "category": [
+        "languages/frameworks",
+        "assertion libraries"
+      ],
+      "language": "typescript",
+      "framework": "mocha",
+      "version": "mocha-style",
+      "syntaxBehavior": "mocha test with no assertion",
+      "expectedEvidence": {
+        "analysisStatus": "UNSUPPORTED",
+        "observedBehaviorRecorded": true
+      },
+      "expectedLimitations": [
+        "mocha weakly pinned; behavior recorded",
+        "Observed: TS collector reported UNSUPPORTED/unknown framework for this mocha import form (no recognized mocha detection path); allowlist exists but detection/collection not triggered."
+      ],
+      "rulesExercised": [
+        "CT-INT-001",
+        "CT-INT-004"
+      ],
+      "source": "minimized reproduction (synthetic)",
+      "synthetic": true,
+      "derivedFromReal": false,
+      "licenseCheck": "N/A (synthetic)"
+    }
+  ]
+}

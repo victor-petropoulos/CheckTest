@@ -50,8 +50,18 @@
 
 import { AnalysisOutput, AnalysisStatus, AnalysisSummary, CapabilityStatus, TestIdentity, TestType } from './analysis';
 import { Availability, CollectionStatus, EvidenceLocation, EvidenceRecord } from './evidence';
-import { EvaluationResult, EvaluationStatus, RuleFinding, RuleResult, TestEvaluation } from './result';
-import { localDecisionHookFor, RuleLocalDecisionHook, RuleMetadata, RuleStatus } from './rule';
+import {
+  EvaluationResult,
+  EvaluationStatus,
+  FindingEvaluation,
+  FindingLimitation,
+  FindingSufficiency,
+  LimitationKind,
+  RuleFinding,
+  RuleResult,
+  TestEvaluation,
+} from './result';
+import { localDecisionHookFor, RuleLocalDecision, RuleLocalDecisionHook, RuleMetadata, RuleStatus } from './rule';
 
 /** Ordering used only to compare collection statuses against the rule minimum. */
 const COVERAGE_RANK: Readonly<Record<CollectionStatus, number>> = {
@@ -88,12 +98,47 @@ const NO_EXPLICIT_RULES: ExplicitRuleIds = new Set<string>();
  * UNSUPPORTED, UNKNOWN type, absent evidence): the strength is then ABSENT,
  * because an absent strength is honest and a fabricated one is not.
  */
+/** Structured context for guard-driven findings (provenance contract §2.8). */
+function evaluationOf(
+  applicability: FindingEvaluation['applicability'],
+  sufficiency: FindingSufficiency,
+  reason_code: string,
+  limitations?: FindingLimitation[],
+): FindingEvaluation {
+  return {
+    applicability,
+    sufficiency,
+    reason_code,
+    ...(limitations !== undefined && limitations.length > 0 ? { limitations } : {}),
+  };
+}
+
+/** One structured limitation entry (provenance contract §2.9). */
+function limitation(kind: LimitationKind, reason_code: string, detail?: string): FindingLimitation {
+  return { kind, reason_code, ...(detail !== undefined ? { detail } : {}) };
+}
+
+/**
+ * Availability failure → limitation kind. A stale external artifact carries a
+ * freshness reason (revision mismatch/unknown, coverage.ts freshnessReason and
+ * mutation.ts reasonRevision), so it reports `stale`; every other unavailable
+ * record reports `unavailable`.
+ */
+function unavailableLimitation(record: EvidenceRecord, reason_code: string): FindingLimitation {
+  const reason = record.reason ?? '';
+  const stale = /revision (mismatch|unknown)|does not match analyzed revision|freshness cannot be established/i.test(
+    reason,
+  );
+  return limitation(stale ? 'stale' : 'unavailable', reason_code, reason === '' ? undefined : reason);
+}
+
 function finding(
   rule: RuleMetadata,
   result: RuleResult,
   reason: string,
   record?: EvidenceRecord,
   location?: EvidenceLocation,
+  evaluation?: FindingEvaluation,
 ): RuleFinding {
   // shortcut: reason is mandatory (result.ts) — a verdict without a reason is not
   // reportable, so every return path below builds one instead of defaulting to ''.
@@ -137,7 +182,18 @@ function finding(
       out.evidenceStrength = record.evidenceStrength;
     }
   }
+  if (evaluation !== undefined) {
+    out.evaluation = evaluation;
+  }
   return out;
+}
+
+/** Fallback reason code for a hook that did not name one (documented result mapping). */
+function defaultHookReasonCode(result: RuleResult): string {
+  if (result === RuleResult.PASS) return 'THRESHOLD_SATISFIED';
+  if (result === RuleResult.FAIL) return 'THRESHOLD_NOT_SATISFIED';
+  if (result === RuleResult.N_A) return 'RULE_NOT_APPLICABLE';
+  return 'THRESHOLD_INCONCLUSIVE';
 }
 
 /**
@@ -164,16 +220,45 @@ function localDecision(
   });
   const outcome = hook(context, record, rule);
   if (typeof outcome === 'string') {
-    return finding(rule, outcome, `${rule.id}: local decision returned ${outcome}`, record);
+    return finding(
+      rule,
+      outcome,
+      `${rule.id}: local decision returned ${outcome}`,
+      record,
+      undefined,
+      evaluationOf('APPLICABLE', 'SUFFICIENT', defaultHookReasonCode(outcome)),
+    );
   }
   if (outcome === null || typeof outcome !== 'object') {
-    return finding(rule, RuleResult.INDETERMINATE, `${rule.id}: local decision returned no verdict`, record);
+    return finding(
+      rule,
+      RuleResult.INDETERMINATE,
+      `${rule.id}: local decision returned no verdict`,
+      record,
+      undefined,
+      evaluationOf('APPLICABLE', 'SUFFICIENT', 'THRESHOLD_INCONCLUSIVE'),
+    );
   }
+  // The hook may return a full RuleFinding (same result/reason/location shape)
+  // or a RuleLocalDecision; only the latter carries the optional provenance
+  // fields, so read them through the local-decision view.
+  const decision = outcome as RuleLocalDecision;
   const reason =
-    typeof outcome.reason === 'string' && outcome.reason.trim() !== ''
-      ? outcome.reason
-      : `${rule.id}: local decision returned ${String(outcome.result)}`;
-  return finding(rule, outcome.result, reason, record, outcome.location);
+    typeof decision.reason === 'string' && decision.reason.trim() !== ''
+      ? decision.reason
+      : `${rule.id}: local decision returned ${String(decision.result)}`;
+  return finding(
+    rule,
+    decision.result,
+    reason,
+    record,
+    decision.location,
+    evaluationOf(
+      'APPLICABLE',
+      decision.sufficiency ?? 'SUFFICIENT',
+      decision.reason_code ?? defaultHookReasonCode(decision.result),
+    ),
+  );
 }
 
 /**
@@ -337,6 +422,17 @@ function absentSignalRequired(rule: RuleMetadata, scope: ScopeView, type: string
       rule.unknown_evidence_policy,
       `${rule.id}: unknown scope detected — ${detail} (required '${type}' is absent from the analysis envelope)`,
       assertionCount,
+      undefined,
+      evaluationOf(
+        'APPLICABLE',
+        'INSUFFICIENT',
+        hasUnknownAvailability ? 'EVIDENCE_UNAVAILABLE' : 'EVIDENCE_INCOMPLETE',
+        [
+          hasUnknownAvailability
+            ? unavailableLimitation(assertionCount as EvidenceRecord, 'EVIDENCE_UNAVAILABLE')
+            : limitation('partial', 'EVIDENCE_INCOMPLETE', detail),
+        ],
+      ),
     );
   }
   if (typeof localDecisionHookFor(rule) !== 'function') {
@@ -345,6 +441,11 @@ function absentSignalRequired(rule: RuleMetadata, scope: ScopeView, type: string
       rule,
       RuleResult.INDETERMINATE,
       `${rule.id}: required evidence '${type}' is absent from the analysis envelope`,
+      undefined,
+      undefined,
+      evaluationOf('APPLICABLE', 'INSUFFICIENT', 'REQUIRED_EVIDENCE_MISSING', [
+        limitation('missing', 'REQUIRED_EVIDENCE_MISSING', `required evidence '${type}' is absent`),
+      ]),
     );
   }
   return null;
@@ -364,6 +465,10 @@ function presentMetricCompleteness(rule: RuleMetadata, type: string, record: Evi
         rule.unknown_evidence_policy,
         `${rule.id}: availability is ${record.availability} for '${type}'${suffix(record.reason)}`,
         record,
+        undefined,
+        evaluationOf('APPLICABLE', 'INSUFFICIENT', 'EVIDENCE_UNAVAILABLE', [
+          unavailableLimitation(record, 'EVIDENCE_UNAVAILABLE'),
+        ]),
       );
     }
     if (!Number.isInteger(count) || (count as number) < 0) {
@@ -372,6 +477,10 @@ function presentMetricCompleteness(rule: RuleMetadata, type: string, record: Evi
         RuleResult.INDETERMINATE,
         `${rule.id}: signal count for '${type}' is not a finite integer >= 0${suffix(record.reason)}`,
         record,
+        undefined,
+        evaluationOf('APPLICABLE', 'INSUFFICIENT', 'EVIDENCE_INCOMPLETE', [
+          limitation('partial', 'EVIDENCE_INCOMPLETE', `signal count for '${type}' is not a finite integer >= 0`),
+        ]),
       );
     }
     return null;
@@ -382,6 +491,14 @@ function presentMetricCompleteness(rule: RuleMetadata, type: string, record: Evi
       RuleResult.INDETERMINATE,
       `${rule.id}: coverage.status ${record.coverage.status} for '${type}' is below required ${rule.minimum_evidence_completeness}${suffix(record.reason)}`,
       record,
+      undefined,
+      evaluationOf('APPLICABLE', 'INSUFFICIENT', 'EVIDENCE_INCOMPLETE', [
+        limitation(
+          'partial',
+          'EVIDENCE_INCOMPLETE',
+          `coverage.status ${record.coverage.status} below required ${rule.minimum_evidence_completeness}`,
+        ),
+      ]),
     );
   }
   return null;
@@ -409,6 +526,10 @@ function metricAvailabilityFinding(rule: RuleMetadata, scope: ScopeView): RuleFi
         rule.unknown_evidence_policy,
         `${rule.id}: availability is ${record.availability} for '${type}'${suffix(record.reason)}`,
         record,
+        undefined,
+        evaluationOf('APPLICABLE', 'INSUFFICIENT', 'EVIDENCE_UNAVAILABLE', [
+          unavailableLimitation(record, 'EVIDENCE_UNAVAILABLE'),
+        ]),
       );
     }
   }
@@ -430,6 +551,10 @@ function conflictFinding(rule: RuleMetadata, scope: ScopeView): RuleFinding | nu
         rule.conflicting_evidence_policy,
         `${rule.id}: conflicting evidence for '${type}' (${record.conflicts.length} recorded value(s))`,
         record,
+        undefined,
+        evaluationOf('APPLICABLE', 'INSUFFICIENT', 'EVIDENCE_CONFLICTING', [
+          limitation('ambiguous', 'EVIDENCE_CONFLICTING', `${record.conflicts.length} recorded value(s)`),
+        ]),
       );
     }
   }
@@ -457,6 +582,11 @@ function thresholdOrHookFinding(rule: RuleMetadata, scope: ScopeView): RuleFindi
       rule,
       RuleResult.INDETERMINATE,
       `${rule.id}: metric '${metric}' is absent from the analysis envelope`,
+      undefined,
+      undefined,
+      evaluationOf('APPLICABLE', 'INSUFFICIENT', 'REQUIRED_EVIDENCE_MISSING', [
+        limitation('missing', 'REQUIRED_EVIDENCE_MISSING', `metric '${metric}' is absent`),
+      ]),
     );
   }
 
@@ -474,13 +604,24 @@ function thresholdOrHookFinding(rule: RuleMetadata, scope: ScopeView): RuleFindi
       RuleResult.INDETERMINATE,
       `${rule.id}: '${metric}' value is ${describeValue(value)}, not a number — threshold not applied${suffix(record.reason)}`,
       record,
+      undefined,
+      evaluationOf('APPLICABLE', 'INSUFFICIENT', 'THRESHOLD_INCONCLUSIVE', [
+        limitation('ambiguous', 'THRESHOLD_INCONCLUSIVE', `'${metric}' is ${describeValue(value)}, not a number`),
+      ]),
     );
   }
   // PASS survives an incomplete scan: the established count is a floor on the real
   // count, so reaching pass_at_least on PARTIAL is the one verdict PARTIAL may buy
   // (asymmetric coverage, decision D).
   if (value >= rule.evaluation.pass_at_least) {
-    return finding(rule, RuleResult.PASS, `${rule.id}: ${metric}=${value} >= ${rule.evaluation.pass_at_least}`, record);
+    return finding(
+      rule,
+      RuleResult.PASS,
+      `${rule.id}: ${metric}=${value} >= ${rule.evaluation.pass_at_least}`,
+      record,
+      undefined,
+      evaluationOf('APPLICABLE', 'SUFFICIENT', 'THRESHOLD_SATISFIED'),
+    );
   }
   if (value <= rule.evaluation.fail_at_most) {
     // Asymmetric coverage (plan task 4 / decision D). The count is the number the
@@ -493,15 +634,32 @@ function thresholdOrHookFinding(rule: RuleMetadata, scope: ScopeView): RuleFindi
         RuleResult.INDETERMINATE,
         `${rule.id}: ${metric}=${value} <= ${rule.evaluation.fail_at_most} but coverage.status ${record.coverage.status} — an incomplete scan cannot prove this count${suffix(record.reason)}`,
         record,
+        undefined,
+        evaluationOf('APPLICABLE', 'INSUFFICIENT', 'INCOMPLETE_EVIDENCE_BLOCKS_NEGATIVE', [
+          limitation(
+            'partial',
+            'INCOMPLETE_EVIDENCE_BLOCKS_NEGATIVE',
+            `coverage.status ${record.coverage.status} is not COMPLETE`,
+          ),
+        ]),
       );
     }
-    return finding(rule, RuleResult.FAIL, `${rule.id}: ${metric}=${value} <= ${rule.evaluation.fail_at_most}`, record);
+    return finding(
+      rule,
+      RuleResult.FAIL,
+      `${rule.id}: ${metric}=${value} <= ${rule.evaluation.fail_at_most}`,
+      record,
+      undefined,
+      evaluationOf('APPLICABLE', 'SUFFICIENT', 'THRESHOLD_NOT_SATISFIED'),
+    );
   }
   return finding(
     rule,
     RuleResult.INDETERMINATE,
     `${rule.id}: ${metric}=${value} is between the thresholds (<= ${rule.evaluation.fail_at_most} FAIL, >= ${rule.evaluation.pass_at_least} PASS)`,
     record,
+    undefined,
+    evaluationOf('APPLICABLE', 'SUFFICIENT', 'THRESHOLD_INCONCLUSIVE'),
   );
 }
 
@@ -535,6 +693,9 @@ function decide(rule: RuleMetadata, scope: ScopeView, explicitRuleIds: ExplicitR
       rule,
       RuleResult.INDETERMINATE,
       `${rule.id}: test type is UNKNOWN, so applicability cannot be decided (SPEC:475-479)`,
+      undefined,
+      undefined,
+      evaluationOf('UNDETERMINED', 'NOT_EVALUATED', 'TEST_TYPE_UNKNOWN'),
     );
   }
 
@@ -544,6 +705,9 @@ function decide(rule: RuleMetadata, scope: ScopeView, explicitRuleIds: ExplicitR
       rule,
       RuleResult.N_A,
       `${rule.id}: applicability mismatch — test type ${testType} is outside applies_to [${applies_to.join(', ')}]`,
+      undefined,
+      undefined,
+      evaluationOf('NOT_APPLICABLE', 'NOT_EVALUATED', 'RULE_NOT_APPLICABLE'),
     );
   }
 
@@ -555,6 +719,11 @@ function decide(rule: RuleMetadata, scope: ScopeView, explicitRuleIds: ExplicitR
       rule,
       RuleResult.INDETERMINATE,
       `${rule.id}: analysis status UNSUPPORTED${frameworkSuffix} — ${scope.unsupported}`,
+      undefined,
+      undefined,
+      evaluationOf('APPLICABLE', 'NOT_EVALUATED', 'ANALYSIS_UNSUPPORTED', [
+        limitation('unsupported', 'ANALYSIS_UNSUPPORTED', scope.unsupported),
+      ]),
     );
   }
 
@@ -594,6 +763,11 @@ function decide(rule: RuleMetadata, scope: ScopeView, explicitRuleIds: ExplicitR
         rule,
         RuleResult.INDETERMINATE,
         `${rule.id}: required evidence '${type}' is absent from the analysis envelope`,
+        undefined,
+        undefined,
+        evaluationOf('APPLICABLE', 'INSUFFICIENT', 'REQUIRED_EVIDENCE_MISSING', [
+          limitation('missing', 'REQUIRED_EVIDENCE_MISSING', `required evidence '${type}' is absent`),
+        ]),
       );
     }
     const outcome = presentMetricCompleteness(rule, type, record);

@@ -222,7 +222,10 @@ function classifyDeclaration(
       `unsupported assertionResult status shape (ADR-049 decision 7; supported jest 29.7.0 --json only)`,
     );
   }
-  if ((row.status === 'passed' || row.status === 'failed') && typeof row.invocations !== 'number') {
+  if (
+    (row.status === 'passed' || row.status === 'failed') &&
+    !(typeof row.invocations === 'number' && Number.isInteger(row.invocations) && row.invocations >= 0)
+  ) {
     return indeterminateRecord(
       provider,
       version,

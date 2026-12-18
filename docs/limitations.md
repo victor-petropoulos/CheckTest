@@ -491,8 +491,11 @@ Known limitations:
   `score = detected / valid`. `CompileError`, `RuntimeError`, `Ignored` and `Pending`
   are excluded. A file with zero valid mutants (or an unrecognized mutant status)
   yields `UNKNOWN`, never a fabricated score.
-- **Schema tolerance.** `schemaVersion` must be `1`, `2`, or a dotted sub-version
-  (`2.0`, `2.0.0`). The core `files[].mutants[]` shape is identical across v1 and v2.
+- **Schema tolerance.** `schemaVersion` must be one of the explicitly tested forms
+  `1`, `1.0`, `1.0.0`, `2`, `2.0`, `2.0.0`; untested minor versions (e.g. `2.1`) are
+  unsupported and fail closed to `UNKNOWN`. The core `files[].mutants[]` shape is
+  identical across v1 and v2. File entries missing a `mutants` array fail closed to
+  `UNKNOWN` (`malformed mutation report: file entry missing or invalid mutants array`).
 
 Setup: run Stryker with a JSON reporter, then invoke
 `checktest --test <file> --mutation-report <mutation.json>`.
@@ -626,7 +629,7 @@ The TypeScript external coverage provider accepts explicitly shaped JSON reports
 
 Raw Vitest `coverage-final.json` (shape A: flat Istanbul map `{ "<absPath>": { statementMap, s, ... } }`) is now parsed natively by `src/providers/coverage.ts`; covered lines are the sorted unique `statementMap[*].start.line` values whose hit count in `s` is > 0 (the derive recipe, ). Malformed shape-A entries fail closed: `UNKNOWN` / `UNAVAILABLE`, never a zero-coverage `KNOWN`. Other raw JSON shapes still require conversion (Istanbul `covered`, or the derived c8 `files.<path>.coveredLines`) before passing `--coverage-report`.
 
-lcov text reports (`.lcov` suffix or `SF:`-bearing text) are parsed natively by `src/providers/coverage.ts` (`parseLcov`), mirroring the Python adapter's detection and `DA:` extraction (`parseCoverageReport` in `src/adapters/python/collector.ts`): records split on `end_of_record`, keyed by the record's `SF:` path, and covered lines are the `DA:<line>,<hits>` entries with hits > 0. Detection runs only after JSON parsing fails, so every JSON shape keeps precedence. Fail closed: a record with missing or malformed line data is `UNKNOWN` / `UNAVAILABLE` with an explicit reason (`malformed lcov DA: line`, `lcov record carries no DA: line data`), never a fabricated zero; a report with no `SF:` records fails closed at report level (`malformed lcov report: no SF: source file records found`). Revision freshness reuses the shared mismatch / unknown-revision reasons unchanged.
+lcov text reports (`.lcov` suffix or `SF:`-bearing text) are parsed natively by `src/providers/coverage.ts` (`parseLcov`), mirroring the Python adapter's detection and `DA:` extraction (`parseCoverageReport` in `src/adapters/python/collector.ts`): records split on `end_of_record`, keyed by the record's `SF:` path, and covered lines are the `DA:<line>,<hits>` entries with hits > 0. Detection runs only after JSON parsing fails, so every JSON shape keeps precedence. Fail closed: a record with missing or malformed line data is `UNKNOWN` / `UNAVAILABLE` with an explicit reason (`malformed lcov DA: line`, `lcov record carries no DA: line data`), never a fabricated zero; a report with no `SF:` records fails closed at report level (`malformed lcov report: no SF: source file records found`). Revision freshness reuses the shared mismatch / unknown-revision reasons unchanged. Malformed required fields fail closed: array-valued `covered`/`files` and top-level array reports are rejected as `unsupported coverage report format`; an Istanbul lines array with a non-numeric, non-null element is `UNKNOWN` / `UNAVAILABLE` (`missing or invalid coverage lines array`); c8 `coveredLines`/`covered` with a non-numeric element is `UNKNOWN` / `UNAVAILABLE` (`missing or invalid coveredLines array`). Supported versions/shapes and the advisory-vs-verdict-affecting map: [external-report-ingestion.md](./external-report-ingestion.md).
 
 | Format                                     | Provenance | Freshness check                                                                                                                                                                                                          | Example                                                       |
 | ------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
@@ -1005,7 +1008,7 @@ Python custom-assertion-helper detection counts **same-file helper CALLS** (`+1`
 
 ## 46. .checktest/ run logs are best-effort; retention is unlimited by default
 
-Every `check` run that produces a report (the verdict path, exit 0 or 2, and the no-adapter exit-2 envelope) is logged by default: the full report JSON is written byte-for-byte to `.checktest/runs/<UTC-compact>-<pid>-<rand6>.json` and one pointer line is appended to `.checktest/index.jsonl` (`{ logSchemaVersion: 1, ts, test, rules, exitCode, analysisStatus, evaluationStatus, completeness, adapter, reasonCode?, summary, reportPath }`; `reasonCode` only on the no-adapter path). On the first logged run `.checktest/` is appended (idempotently, with the `# CheckTest run logs (per-run, gitignored)` marker) to the repo-root `.gitignore`, so log evidence stays out of versioned history. `index.jsonl` is a convenience pointer — `.checktest/runs/*.json` is the authoritative record.
+Every `check` run that produces a report (the verdict path, exit 0 or 2, and the no-adapter exit-2 envelope) is logged by default: the full report JSON is written byte-for-byte to `.checktest/runs/<UTC-compact>-<pid>-<rand6>.json` and one pointer line is appended to `.checktest/index.jsonl` (`{ logSchemaVersion: 2, ts, test, rules, exitCode, analysisStatus, evaluationStatus, completeness, adapter, reasonCode?, summary, reportPath, run_identity?, source_revision?, config_fingerprint? }`; `reasonCode` only on the no-adapter path; the trailing three linkage fields are present-only — the report's deterministic `run_identity`, its `repository.revision` as `source_revision`, and its `config.fingerprint` as `config_fingerprint`, omitted when the report does not carry them; provenance contract §2.10). On the first logged run `.checktest/` is appended (idempotently, with the `# CheckTest run logs (per-run, gitignored)` marker) to the repo-root `.gitignore`, so log evidence stays out of versioned history. `index.jsonl` is a convenience pointer — `.checktest/runs/*.json` is the authoritative record.
 
 Log writes are best-effort: a write, prune, or `.gitignore` failure emits a `checktest: warning: ...` line on stderr and never changes the run's exit code, verdict, stdout, or `schemaVersion`. Retention is unlimited by default (no rotation or pruning). Two opt-in flags bound the log directory: `--log-retention <N>` keeps at most N run logs — after a successful write the oldest `index.jsonl` lines are dropped and the run files they point at are deleted (`index.jsonl` line order is write order, so pruning is deterministic); `--log-max <bytes>` caps one log file — a report larger than the cap is logged as a small `{ logTruncated: true, maxBytes, sizeBytes }` JSON stub instead of the full body, so every `runs/*.json` stays parseable. Both default to unlimited, so an invocation without the flags writes byte-identical logs. `--no-log` opts out of both the run write and the `.gitignore` append for that invocation; `CHECKTEST_LOG_DIR` (absolute) overrides the log root for tests, CI, and read-only file systems. See README.md Run logs section.
 
@@ -1028,3 +1031,105 @@ Semantics: the collectors emit the additive present-only `mock_interception_unve
 Loop and nested-block establishment is a static-analysis boundary in the [§3](#3-no-runtime-io) sense: the test file is **never executed** — `runtime_execution` is always `UNAVAILABLE` — so the D1 loop recognizers can only _supply_ a candidate (loop with a statically non-empty iterable plus a recognized in-loop expect), and never set `established` themselves. Clearing a loop FAIL requires an `execution_proof` artifact of one of two tiers: the **DIRECT** static-size record the collector attaches when a preceding straight-line strict size assertion qualifies an identifier loop (no coverage artifact needed), or an admissible **EXTERNAL** per-test-run coverage report (Tier-1 preconditions: attestation + self-coverage + single declaration + revision match; a stale or mismatched-revision proof is INDETERMINATE). An admissible EXTERNAL proof takes precedence over the DIRECT static proof (K6). The two remedy paths, the unsupported-forms list, and the non-claim framing ("establishment not proven", never "the test is wrong") are documented in [Supported Syntax — Clearing a loop FAIL (execution-proof remedies)](./supported-syntax.md#clearing-a-loop-fail-execution-proof-remedies). Decision record: ADR-048.
 
 **Source:** `src/rules/ct-int-003.ts` (`LOOP_CANDIDATE_MARKER`, `isAdmissibleProof`, `local_decision`), `src/adapters/typescript/collector.ts` (`REASON_NESTED_BLOCK`, `REASON_LOOP_CANDIDATE`, `testScopeResult` DIRECT-tier `execution_proof` block, `source_tier: 'direct-static-size'`), `src/adapters/python/support.ts` (`REASON_NESTED_BLOCK`, `REASON_LOOP_CANDIDATE` mirror exports), `src/providers/coverage.ts` (`executionProofRecord`, `preferredExecutionProof`, Tier-1 gate in `applyCoverageReport`), [Limitations §3](#3-no-runtime-io), [Limitations §35](#35-nested-block-assertions-loop-establishment-shipped); `docs/adr/ADR-048-execution-proof-kind.md`.
+
+---
+
+## 49. Provenance and finding identity are additive result-level fields; several qualifiers have no producer yet
+
+P2.4 adds the provenance and finding-identity fields to the JSON report at `schemaVersion` `0.6` as additive, present-only keys: evidence record `evidence_id` (`<scopeKey>:<type>`) and `origin`, location `end_line`/`end_column` (emitted only as a complete pair), finding `evaluation` (`applicability`, `sufficiency`, `reason_code`, `limitations[]`), `evidence_refs` (resolving to `evidence_id`s in the same scope), and `finding_identity` (`finding_id`, `status`, `basis`, `confidence`, `subject`), test `test_case`, envelope `repository`/`config`, and the run-log index `logSchemaVersion: 2` linkage fields (§46). Pre-existing keys keep their relative order and bytes; SARIF 2.1.0 is unchanged (provenance is JSON-only). P2.5 declares these keys as optional additive fields in `schemas/checktest-report.schema.json` and adds worked examples (`docs/reporting-contract.md` §4.16–§4.17).
+
+Known limits in the P2.4 implementation:
+
+- Suite capture is absent from both shipped adapters, so `finding_identity.subject.suite` is never emitted; a declaration without a captured suite is `medium` confidence, and same-name declarations in distinct suites are indistinguishable and stay `ambiguous` until suites are captured.
+- `test_case` has no producer today (adapter parametrize support carries counts only) — a parameterized declaration without a reliable case identity is `medium` confidence.
+- `body_hash` is reserved by the finding-identity contract but is not emitted.
+- No stable framework-generated test identifier is captured: renames stay new/unmatched; moved files are never matched by basename or hash.
+- The finding-identity file component is the report file path (cwd-relative); a different working directory yields a different `finding_id`. Repository/revision/rule-version/config comparability stays separate (P3.1).
+- Finding-level `provenance`/`availability` are omitted when referenced records disagree (`deriveFindingProvenance` in `src/reporters/json.ts`; behavior-changing; never first-record-wins).
+- `run_identity` remains undeclared in the schema (ADR-047; Binding Decision §3); the provenance sidecar `command` is secret-scrubbed (`scrubCommand` in `src/provenance.ts`).
+
+**Source:** `src/reporters/json.ts` (`serializeFinding`, `serializeTestResult`, `serializeEvidence`, `toJson`, `buildFindingIdentityCandidate`, `buildConfigContext`, `evidenceIdFor`, `evidenceOrigin`, `deriveFindingProvenance`), `src/core/result.ts` (`FindingEvaluation`), `src/core/evaluation.ts` (`evaluationOf`), `src/runlog.ts` (`buildIndexLine`, `RunLogIndexFields`), `src/provenance.ts` (`scrubCommand`), `src/rules/ct-fresh-001.ts`, `src/rules/ct-int-003.ts`, `src/rules/ct-int-004.ts`, `src/rules/ct-int-005.ts`, `src/rules/ct-mut-001.ts`; governed by `docs/adr/ADR-051-provenance-contract.md` and `docs/adr/ADR-052-finding-identity.md`; pinned by `tests/reporters/provenance.test.ts`, `tests/reporters/json.test.ts`, `tests/runlog.test.ts`, `tests/cli-runlog.test.ts`.
+
+---
+
+## 50. Baseline commands (P3.2–P3.5): creation, validation, atomic storage, comparison gate, reporting
+
+P3.2 implements the baseline artifact format v1 (`baselineFormatVersion: 1`), its
+validator/schema, and the explicit CLI surface `checktest baseline
+create|validate|compare|update` (`src/baseline/`, `schemas/baseline.schema.json`),
+plus atomic storage. P3.3 adds the deterministic comparison engine
+(`src/baseline/compare.ts`, nine categories) and P3.4 the eight-input
+comparability gate (`src/baseline/comparability.ts`); `baseline compare` runs
+the gate before any delta and emits the comparison result. P3.5 adds the
+dedicated comparison reporter (`src/baseline/report.ts`). Known limits at this
+stage:
+
+- **Comparison reporting is a dedicated reporter.** `src/baseline/report.ts`
+  renders the JSON payload (`kind: "baseline"`, `status`, `counts`, `entries`,
+  `comparability`) and the human summary from the same `ComparisonResult`, so
+  both agree on counts and entries. The human summary shows the comparison
+  status, the comparability breakdown (8 inputs by state; non-compatible inputs
+  with code, reason and details), all nine category counts in fixed order, and
+  per-category entries with before → after outcome and reason. No wall-clock
+  timestamp is embedded in the comparison result (`baseline.timestamp` is
+  baseline metadata only), and output is deterministic for identical inputs.
+  The human output is plain text only — no Markdown/HTML comparison export yet
+  (roadmap §6.7 export belongs to the Phase 6 viewer).
+- **`resolved` requires a file-scoped finding.** A baseline finding with no
+  current match is `resolved` only when both runs are `COMPARABLE`, the file
+  remains in scope, the rule and version still exist, and the subject is
+  file-scoped (e.g. file-level rule findings). Per-declaration disappearances
+  are classified `unmatched/ambiguous` (deleted/renamed tests are
+  indistinguishable from fixes), and scope reduction (`removed files`) or
+  unknown comparability yields `no longer applicable` / `unmatched/ambiguous` —
+  never `resolved`.
+- **Unknown comparability inputs yield `PARTIAL`, not `COMPARABLE`.** Absent
+  `repository.id` on either side (`--repository-id` is caller-supplied),
+  incomplete analysis, rule-set/version changes (including per-finding
+  `rule_version` drift against an unchanged `rules[]` list), adapter/capability
+  changes, and config-fingerprint changes each keep the run `PARTIAL`; findings
+  are still categorized but `resolved` is withheld. Any `incompatible` input
+  (repository-id mismatch, scope `test_type`/`construct` change, format/schema
+  mismatch, malformed identity) yields `NOT_COMPARABLE` with no finding delta.
+- **`update` requires an existing valid baseline.** A missing, malformed, or
+  invalid baseline is rejected unchanged (exit 2); `update` never creates a
+  baseline. `create` refuses an existing target (exit 2; existing file stays
+  byte-identical) — there is no implicit overwrite.
+- **`repository.id` is caller-supplied.** `--repository-id <id>` populates
+  `repository.id` on `create`/`update` and supplies the current-side id for
+  `compare`; the CLI never infers a repository id from git, the clock, or the
+  filesystem (`repository` may be `{}` when absent). `validate` rejects
+  `--repository-id`.
+- **Post-hoc filtering is not used.** The comparability gate runs before
+  matching; a `NOT_COMPARABLE` run returns only `not_comparable` entries for
+  the incompatible inputs.
+- **No implicit config discovery.** Baseline commands honor only an explicit
+  `--config <path>` (matching the existing CLI surface); a
+  `checktest.config.json` in the working directory is not auto-loaded.
+- **`.gitignore` untouched; no run-log side effects.** Run logging
+  auto-ignores `.checktest/`, so committing a baseline at the default path
+  `.checktest/baseline.json` needs an explicit `.gitignore` negation or
+  `--baseline <path>`. Baseline operations never edit `.gitignore` and never
+  write `.checktest/runs/` or `.checktest/index.jsonl`.
+- **Secrets / machine paths rejected, not scrubbed.** Baseline validation
+  rejects secret-like content and machine-specific absolute paths (exit 2)
+  rather than redacting; repository-relative POSIX paths are the only accepted
+  path form.
+- **Non-report wire.** A baseline is a separate local JSON file; the `check`
+  report wire stays `schemaVersion: 0.6` and `check` never creates or updates
+  a baseline.
+
+**Source:** `src/baseline/cli.ts` (`runBaseline`, `BASELINE_USAGE`),
+`src/baseline/storage.ts` (`writeBaselineAtomic`, `readAndValidateBaseline`,
+`baselineExists`), `src/baseline/validate.ts` (`validateBaselineDocument`,
+`validateBaselineText`, `assertValidBaseline*`), `src/baseline/project.ts`
+(`baselineFromReport`, `serializeBaseline`, `normalizeRepoPath`,
+`normalizeEvidenceId`), `src/baseline/compare.ts` (`compareBaselines`,
+`COMPARISON_CATEGORIES`), `src/baseline/comparability.ts`
+(`evaluateComparability`), `src/baseline/report.ts`
+(`buildComparisonReportPayload`, `serializeComparisonReportJson`,
+`renderComparisonReport`), `schemas/baseline.schema.json`; governed by
+`docs/baseline-contract.md` and `docs/adr/ADR-053-baseline-contract.md`;
+pinned by `tests/baseline/` (`validate.test.ts`, `storage.test.ts`,
+`project.test.ts`, `cli.test.ts`, `compare.test.ts`,
+`comparability.test.ts`, `report.test.ts`).

@@ -201,20 +201,40 @@ interface Int003Entry {
   result: string;
   reason: string;
   availability?: string;
+  provenance?: string;
   completeness?: string;
+  evidence_refs?: string[];
 }
 
 /** All CT-INT-003 entries — multi-scope reports carry one entry per scope (F0.3 task 3). */
 function int003All(json: unknown): Int003Entry[] {
-  const doc = json as { ruleResults?: Array<Record<string, string>> };
+  const doc = json as { ruleResults?: Array<Record<string, any>> };
   return (doc.ruleResults ?? [])
     .filter((x) => x?.rule_id === 'CT-INT-003')
     .map((x) => ({
       result: x.result ?? '',
       reason: x.reason ?? '',
       availability: x.availability,
+      provenance: x.provenance,
       completeness: x.completeness,
+      evidence_refs: x.evidence_refs,
     }));
+}
+
+/**
+ * Provenance contract §3: resolve every finding evidence_ref by exact
+ * evidence_id match within the report's testResults evidence maps. Throws when
+ * a ref resolves to anything other than exactly one record (dangling or
+ * duplicate id is a report integrity error).
+ */
+function resolveEvidenceRefs(json: unknown, finding: { evidence_refs?: string[] }): Array<Record<string, any>> {
+  const doc = json as { testResults?: Array<{ evidence?: Record<string, Record<string, any>> }> };
+  const records = (doc.testResults ?? []).flatMap((t) => Object.values(t.evidence ?? {}));
+  return (finding.evidence_refs ?? []).map((id) => {
+    const matches = records.filter((record) => record.evidence_id === id);
+    if (matches.length !== 1) throw new Error(`evidence_ref ${id} resolved ${matches.length} times`);
+    return matches[0];
+  });
 }
 
 /** Per-scope execution_proof wire records from the testResults view (F0.3 task 3). */
@@ -401,10 +421,19 @@ describe('CF-PROOF CLI execution-proof (typescript)', () => {
     expect(entries).toHaveLength(2); // one scope per `it` block
     for (const e of entries) {
       expect(e.result).toBe('INDETERMINATE');
-      expect(e.availability).toBe('UNKNOWN');
+      // C2c (provenance contract §2.8): the referenced records disagree on
+      // availability (assertion_count UNKNOWN vs unestablished_assertion KNOWN),
+      // so finding-level availability AND provenance are omitted — never
+      // first-record-wins. Per-record values resolve through evidence_refs.
+      expect(e.availability).toBeUndefined();
+      expect(e.provenance).toBeUndefined();
       expect(e.completeness).toBe('COMPLETE');
       expect(e.reason).toContain('not admissible');
       expect(e.reason).toContain('run-scoped file-level coverage, not per-test-causal');
+      expect(e.evidence_refs?.length).toBeGreaterThan(0);
+      const refs = resolveEvidenceRefs(r.json, e);
+      expect(refs).toHaveLength(e.evidence_refs!.length);
+      expect(refs.map((record) => record.availability)).toEqual(expect.arrayContaining(['UNKNOWN', 'KNOWN']));
     }
     const proofs = scopeProofs(r.json);
     expect(proofs).toHaveLength(2);
@@ -443,10 +472,17 @@ describe('CF-PROOF CLI execution-proof (typescript)', () => {
     expect(entries).toHaveLength(2);
     for (const e of entries) {
       expect(e.result).toBe('INDETERMINATE');
-      expect(e.availability).toBe('UNKNOWN');
+      // C2c (provenance contract §2.8): referenced records disagree, so both
+      // finding-level derived keys are omitted; resolve them via evidence_refs.
+      expect(e.availability).toBeUndefined();
+      expect(e.provenance).toBeUndefined();
       expect(e.completeness).toBe('COMPLETE');
       expect(e.reason).toContain('source revision mismatch');
       expect(e.reason).toContain('deadbeef'); // report-side revision only; analyzed HEAD is not pinned
+      expect(e.evidence_refs?.length).toBeGreaterThan(0);
+      const refs = resolveEvidenceRefs(r.json, e);
+      expect(refs).toHaveLength(e.evidence_refs!.length);
+      expect(refs.map((record) => record.availability)).toEqual(expect.arrayContaining(['UNKNOWN', 'KNOWN']));
     }
     const proofs = scopeProofs(r.json);
     expect(proofs).toHaveLength(2);

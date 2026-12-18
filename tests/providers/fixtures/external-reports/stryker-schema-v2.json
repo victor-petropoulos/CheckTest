@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "2",
+  "thresholds": { "high": 80, "low": 60, "break": null },
+  "files": {
+    "/virtual/a.ts": {
+      "language": "typescript",
+      "source": "export const a = () => true;",
+      "mutants": [
+        { "id": "0", "mutatorName": "BlockStatement", "status": "Killed", "location": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 5 } } },
+        { "id": "1", "mutatorName": "BlockStatement", "status": "Survived", "location": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 5 } } }
+      ]
+    }
+  },
+  "testFiles": {},
+  "unknownOptionalTopLevel": { "note": "ignored" }
+}

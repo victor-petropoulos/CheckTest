@@ -61,6 +61,8 @@ export const CT_MUT_001: RuleMetadata = {
         result: RuleResult.INDETERMINATE,
         reason: `${CT_MUT_001.id}: mutation_score is not computable${record.reason ? ` (${record.reason})` : ''}`,
         location: record.location,
+        reason_code: 'MUTATION_SCORE_UNAVAILABLE',
+        sufficiency: 'INSUFFICIENT',
       };
     }
 
@@ -69,6 +71,8 @@ export const CT_MUT_001: RuleMetadata = {
         result: RuleResult.PASS,
         reason: `${CT_MUT_001.id}: mutation_score=${score} >= ${MUTATION_THRESHOLD}`,
         location: record.location,
+        reason_code: 'THRESHOLD_SATISFIED',
+        sufficiency: 'SUFFICIENT',
       };
     }
 
@@ -79,6 +83,8 @@ export const CT_MUT_001: RuleMetadata = {
         result: RuleResult.INDETERMINATE,
         reason: `${CT_MUT_001.id}: mutation_score=${score} but coverage.status ${record.coverage.status} is below required COMPLETE — an incomplete scan cannot prove this verdict`,
         location: record.location,
+        reason_code: 'INCOMPLETE_EVIDENCE_BLOCKS_NEGATIVE',
+        sufficiency: 'INSUFFICIENT',
       };
     }
 
@@ -86,6 +92,8 @@ export const CT_MUT_001: RuleMetadata = {
       result: RuleResult.FAIL,
       reason: `${CT_MUT_001.id}: mutation_score=${score} < ${MUTATION_THRESHOLD}`,
       location: record.location,
+      reason_code: 'THRESHOLD_NOT_SATISFIED',
+      sufficiency: 'SUFFICIENT',
     };
   },
   rationale:

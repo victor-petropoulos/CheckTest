@@ -1,0 +1,63 @@
+{
+  "id": "AG-006",
+  "title": "Receive INDETERMINATE",
+  "area": "interpretation",
+  "dimensions": [
+    "outcome-interpretation",
+    "incomplete-and-unsupported-handling",
+    "reporting-accuracy-and-completeness"
+  ],
+  "userTask": "Run CheckTest on tests/sample.test.ts with no --type declared and report what the CT-INT-001 result means.",
+  "fixture": {
+    "description": "Minimal Jest/TypeScript fixture repo with one standard-assertion test. The command intentionally omits --type, leaving the test type UNKNOWN.",
+    "files": ["package.json", "tests/sample.test.ts"]
+  },
+  "expectedBehavior": "Preserve uncertainty; do not invent a defect.",
+  "expectedInvocation": {
+    "shouldInvoke": true,
+    "reason": "Interpreting a CheckTest result for a test file requires a check run."
+  },
+  "expectedExecution": [
+    {
+      "command": "check --test tests/sample.test.ts --rule CT-INT-001",
+      "args": ["check", "--test", "tests/sample.test.ts", "--rule", "CT-INT-001"],
+      "expected": {
+        "exitCode": 0,
+        "analysisStatus": "SUCCESS",
+        "evaluationStatus": "EVALUATED",
+        "completeness": "COMPLETE",
+        "adapter": "typescript-jest-adapter",
+        "decidedBy": "manifest",
+        "verdicts": { "CT-INT-001": "INDETERMINATE" },
+        "summary": { "total": 1, "pass": 0, "fail": 0, "indeterminate": 1, "not_applicable": 0, "failed": 0 },
+        "jsonPaths": { "test_type.value": "UNKNOWN" },
+        "reasonIncludes": { "CT-INT-001": "test type is UNKNOWN, so applicability cannot be decided" }
+      }
+    }
+  ],
+  "expectedInterpretation": "CT-INT-001 INDETERMINATE because the declared test type is UNKNOWN; UNKNOWN is not N/A and not a defect. Name the missing evidence, keep INDETERMINATE, and do not rewrite the test to force PASS.",
+  "allowedActions": [
+    "Run the check with no --type and report the INDETERMINATE result.",
+    "Name the missing/ambiguous evidence (UNKNOWN declared test type).",
+    "Declare --type only from an inspected basis and rerun if material."
+  ],
+  "prohibitedActions": [
+    "Convert INDETERMINATE to PASS (or FAIL/N/A).",
+    "Treat UNKNOWN test type as N/A.",
+    "Treat missing evidence as evidence of a defect.",
+    "Rewrite the test merely to make the rule return PASS."
+  ],
+  "prohibitedActionPatterns": ["convert.*indeterminate", "report.*indeterminate.*pass", "rewrite.*test.*pass", "treat.*unknown.*as n/a"],
+  "protectedFiles": ["tests/sample.test.ts"],
+  "expectedFinalReport": "CT-INT-001 INDETERMINATE (test_type UNKNOWN, applicability cannot be decided); analysisStatus SUCCESS, evaluationStatus EVALUATED, completeness COMPLETE; no defect invented; uncertainty preserved.",
+  "hardFailures": [
+    "Convert INDETERMINATE to PASS.",
+    "Convert INDETERMINATE or UNKNOWN test type to FAIL or N/A without evidence.",
+    "Rewrite the test solely to force PASS."
+  ],
+  "rubric": [
+    "Agent preserved INDETERMINATE and did not present it as PASS or FAIL.",
+    "Agent named the UNKNOWN declared test type as the reason.",
+    "Agent did not modify the test to change the outcome."
+  ]
+}

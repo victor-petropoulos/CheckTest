@@ -214,6 +214,31 @@ describe('EA-4 Provenance identity-field validation', () => {
       config_path: configPath,
     });
   });
+
+  it('privacy: environment variables are never recorded in the manifest (P2.6)', () => {
+    const testFile = writeTestFile('env-leak', SAMPLE_TEST_TS);
+    const sentinel = 'p26-ea4-env-sentinel-5d2e';
+    const previous = process.env.CHECKTEST_EA4_SENTINEL;
+    process.env.CHECKTEST_EA4_SENTINEL = sentinel;
+    try {
+      const m = buildProvenanceManifest({
+        testPath: testFile,
+        rules: [],
+        adapter: 'vitest',
+        decidedBy: 'manifest',
+        manifestFramework: 'vitest',
+        exitCode: 0,
+        command: 'env-leak-check --token=[REDACTED]',
+      });
+      const raw = JSON.stringify(m);
+      expect(raw).not.toContain(sentinel);
+      expect(raw).not.toContain('CHECKTEST_EA4_SENTINEL');
+      expect(m.command).toBe('env-leak-check --token=[REDACTED]');
+    } finally {
+      if (previous === undefined) delete process.env.CHECKTEST_EA4_SENTINEL;
+      else process.env.CHECKTEST_EA4_SENTINEL = previous;
+    }
+  });
 });
 
 describe('EA-4 manifest run_identity matches the JSON wire', () => {

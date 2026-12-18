@@ -203,16 +203,27 @@ describe('source-revision flag (TDD RED)', () => {
     expect(decl.source_revision).toBe(REV);
   });
 
-  it('E. --source-revision with no coverage evidence is inert (output identical to no-flag run)', () => {
+  it('E. --source-revision with no coverage evidence changes only repository/config/run_identity', () => {
     const baselineCode = run([...COMMON]);
     expect(baselineCode).toBe(0);
-    const baseline = stdout;
+    const baseline = JSON.parse(stdout) as Record<string, any>;
 
     const flaggedCode = run([...COMMON, '--source-revision', REV]);
     expect(flaggedCode).toBe(0);
     expect(stderr).toBe('');
-    expect(stdout).toBe(baseline);
-    expect(stdout).not.toContain(REV);
+    const flagged = JSON.parse(stdout) as Record<string, any>;
+
+    // P2.4 (provenance contract §2.1/§2.7/§2.10): the declared revision is now
+    // the envelope repository.revision and enters config fingerprint + run
+    // identity. With no coverage evidence, evidence and verdicts are unchanged.
+    // P2.4 (provenance contract §2.1/§2.7): the declared revision is now the
+    // envelope repository.revision and enters the config fingerprint. run_identity
+    // keeps its frozen EA-3 semantics (it reads coverage-evidence revision only).
+    expect(baseline.repository).toBeUndefined();
+    expect(flagged.repository).toEqual({ revision: REV });
+    expect(flagged.config.fingerprint).not.toBe(baseline.config.fingerprint);
+    const strip = ({ repository: _r, config: _c, run_identity: _u, ...rest }: Record<string, any>) => rest;
+    expect(strip(flagged)).toEqual(strip(baseline));
   });
 });
 

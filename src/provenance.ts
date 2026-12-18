@@ -79,6 +79,49 @@ export interface BuildProvenanceOptions {
   config?: ProvenanceConfigInput;
 }
 
+/**
+ * Secret-safe command scrub (provenance contract §2.7, C13): values of
+ * secret-like flag arguments and NAME=value-style tokens become `[REDACTED]`.
+ * Environment variables are never recorded anywhere in the manifest.
+ */
+const SECRET_FLAG_WORDS =
+  /(?:^|[-_])(?:secret|secrets|token|tokens|password|passwd|pass|api[-_]?key|apikey|credential|credentials|auth|authorization|private[-_]?key)(?:$|[-_])/i;
+
+function isSecretFlag(token: string): boolean {
+  return token.startsWith('-') && SECRET_FLAG_WORDS.test(token.replace(/^-+/, ''));
+}
+
+function isAssignmentName(token: string): boolean {
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(token);
+}
+
+export function scrubCommand(command: string): string {
+  if (command === '') return '';
+  const parts = command.split(/(\s+)/);
+  let redactNext = false;
+  const out = parts.map((part) => {
+    if (part === '' || /^\s+$/.test(part)) return part;
+    if (redactNext) {
+      redactNext = false;
+      return '[REDACTED]';
+    }
+    const eq = part.indexOf('=');
+    if (eq > 0) {
+      const name = part.slice(0, eq);
+      if (isAssignmentName(name) || isSecretFlag(name)) {
+        return `${name}=[REDACTED]`;
+      }
+      return part;
+    }
+    if (isSecretFlag(part)) {
+      redactNext = true;
+      return part;
+    }
+    return part;
+  });
+  return out.join('');
+}
+
 export function hashFile(path: string): string {
   const data = readFileSync(path);
   return createHash('sha256').update(data).digest('hex');
@@ -153,7 +196,7 @@ export function buildProvenanceManifest(opts: BuildProvenanceOptions): Provenanc
   return {
     checktest_version: readVersion(),
     timestamp: new Date().toISOString(),
-    command: opts.command ?? '',
+    command: scrubCommand(opts.command ?? ''),
     input: { file: opts.testPath, sha256: inputSha, size_bytes: inputSize },
     adapter: opts.adapter,
     decidedBy: opts.decidedBy,

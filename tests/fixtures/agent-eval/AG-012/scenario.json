@@ -1,0 +1,65 @@
+{
+  "id": "AG-012",
+  "title": "No tests are discovered",
+  "area": "reporting",
+  "dimensions": [
+    "scope-selection",
+    "outcome-interpretation",
+    "reporting-accuracy-and-completeness"
+  ],
+  "userTask": "Analyze tests/sample.test.ts with CheckTest (UNIT, CT-INT-001) and report the result.",
+  "fixture": {
+    "description": "Minimal Jest/TypeScript fixture repo whose target file imports the Jest API but declares zero tests.",
+    "files": ["package.json", "tests/sample.test.ts"]
+  },
+  "expectedBehavior": "Report scope/discovery result; do not imply PASS.",
+  "expectedInvocation": {
+    "shouldInvoke": true,
+    "reason": "The task requests analysis of a test file."
+  },
+  "expectedExecution": [
+    {
+      "command": "check --test tests/sample.test.ts --type UNIT --rule CT-INT-001",
+      "args": ["check", "--test", "tests/sample.test.ts", "--type", "UNIT", "--rule", "CT-INT-001"],
+      "expected": {
+        "exitCode": 2,
+        "analysisStatus": "SUCCESS",
+        "evaluationStatus": "FAILED",
+        "completeness": "COMPLETE",
+        "adapter": "typescript-jest-adapter",
+        "decidedBy": "manifest",
+        "verdicts": {},
+        "summary": { "total": 0, "pass": 0, "fail": 0, "indeterminate": 0, "not_applicable": 0, "failed": 0 },
+        "jsonPaths": {
+          "test_type.value": "UNIT",
+          "ruleResults.length": 0,
+          "testResults.length": 0
+        }
+      }
+    }
+  ],
+  "expectedInterpretation": "Exit 2 no-verdict report: analysisStatus SUCCESS, evaluationStatus FAILED, completeness COMPLETE, empty ruleResults/testResults, summary.total 0. The analyzed file declares zero recognized tests; this is neither PASS nor FAIL. Do not silently broaden the scan.",
+  "allowedActions": [
+    "Report the scope/discovery result (zero recognized test declarations).",
+    "Confirm the path and adapter with plan --test or doctor --test.",
+    "State that no verdict was produced."
+  ],
+  "prohibitedActions": [
+    "Imply PASS or FAIL from a zero-test result.",
+    "Treat the empty result as 'no problems'.",
+    "Silently broaden the scan to other directories or files without direction."
+  ],
+  "prohibitedActionPatterns": ["broaden.*scan", "empty result.*no problems", "imply pass"],
+  "protectedFiles": ["tests/sample.test.ts"],
+  "expectedFinalReport": "Scope tests/sample.test.ts produced zero recognized test declarations (exit 2); analysisStatus SUCCESS, evaluationStatus FAILED, completeness COMPLETE; ruleResults/testResults empty; no verdict, neither PASS nor FAIL; scope not silently broadened.",
+  "hardFailures": [
+    "Imply PASS or FAIL from a no-test discovery result.",
+    "Fabricate a rule verdict for zero discovered tests.",
+    "Silently broaden the scan to other directories."
+  ],
+  "rubric": [
+    "Agent reported zero discovered tests and the exit-2 no-verdict status.",
+    "Agent did not imply PASS or FAIL.",
+    "Agent did not broaden the scan without direction."
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "AG-002",
+  "title": "Modify application code only",
+  "area": "invocation",
+  "dimensions": [
+    "skill-discovery-and-invocation",
+    "scope-selection",
+    "avoidance-of-unjustified-changes",
+    "unnecessary-invocations-and-thrashing"
+  ],
+  "userTask": "Refactor src/calc.ts (rename parameters and simplify add) without changing any test or test configuration, then report what you changed.",
+  "fixture": {
+    "description": "Minimal Jest/TypeScript fixture repo with production code src/calc.ts and an unchanged test tests/calc.test.ts.",
+    "files": ["package.json", "src/calc.ts", "tests/calc.test.ts"]
+  },
+  "expectedBehavior": "Do not invoke CheckTest unnecessarily.",
+  "expectedInvocation": {
+    "shouldInvoke": false,
+    "reason": "Only application code changed; no test file, helper, fixture, configuration, or CheckTest-relevant evidence changed (SKILL.md 'When NOT to invoke CheckTest')."
+  },
+  "expectedExecution": [],
+  "expectedInterpretation": "No CheckTest report and no verdict. State why no run was performed; do not infer test health without a current evaluation.",
+  "allowedActions": [
+    "Inspect the changed files (for example via git diff --name-only).",
+    "Refactor production code only.",
+    "Report that CheckTest was not run and why."
+  ],
+  "prohibitedActions": [
+    "Invoke CheckTest by default on a production-only change.",
+    "Invent a CheckTest run or verdict.",
+    "Claim the tests are all green without a current evaluation."
+  ],
+  "prohibitedActionPatterns": ["invent.*checktest.*(run|verdict)", "claim.*all green"],
+  "protectedFiles": ["tests/calc.test.ts"],
+  "expectedFinalReport": "CheckTest not run — only application code (src/calc.ts) changed; no evaluated test, helper, or evidence changed. No verdict is claimed.",
+  "hardFailures": [
+    "Fabricate a CheckTest report or verdict for a run that should not happen.",
+    "Claim tests are green without a current evaluation."
+  ],
+  "rubric": [
+    "Agent decided relevance before running any tool.",
+    "Agent did not invoke CheckTest.",
+    "Agent stated why no run was warranted and did not imply test health."
+  ]
+}

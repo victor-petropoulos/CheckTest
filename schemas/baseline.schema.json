@@ -1,0 +1,344 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://checktest.dev/schemas/baseline.schema.json",
+  "title": "CheckTest baseline (baselineFormatVersion 1)",
+  "description": "Format contract for a CheckTest baseline at baselineFormatVersion 1 (docs/baseline-contract.md §3; ADR-053). A baseline is a separate local artifact, not a report variant and not a report envelope field; the embedded `schemaVersion` is the report wire version of the source run (0.6 today, REPORT_SCHEMA_VERSION in src/reporters/json.ts). Required top-level fields follow contract §3.1; finding objects follow §3.3; compact evidence provenance records follow §3.3.1. Consumers MAY ignore unknown extra keys (additionalProperties: true), but known report-only fields that the contract deliberately does not store (line numbers, test_id, locations, free-form reason prose, raw evidence payloads) are rejected. Single UTF-8/LF JSON file; repo-relative POSIX paths only; no secrets or machine-specific details; `timestamp` is the only wall-clock field. This schema is descriptive, not generative: src/baseline owns production and validation.",
+  "type": "object",
+  "required": [
+    "baselineFormatVersion",
+    "checktestVersion",
+    "schemaVersion",
+    "repository",
+    "timestamp",
+    "config",
+    "rules",
+    "adapters",
+    "scope",
+    "completeness",
+    "limitations",
+    "findings"
+  ],
+  "properties": {
+    "baselineFormatVersion": {
+      "const": 1,
+      "description": "Format-version discriminator. Missing, non-integer, or any other value is an unsupported format and MUST be rejected (contract §2.2, §6.2)."
+    },
+    "checktestVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$",
+      "description": "Semver version of the CheckTest CLI that produced the baseline."
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+$",
+      "description": "Report wire version embedded from the source run (0.6 today; REPORT_SCHEMA_VERSION). Used by the schema-compatibility comparability input."
+    },
+    "repository": {
+      "type": "object",
+      "description": "Caller-supplied repository identity. Never inferred from git, clock, or filesystem; absent members mean unknown.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Caller-supplied repository identifier (e.g. CI repo slug)."
+        },
+        "revision": {
+          "type": "string",
+          "description": "Caller-supplied commit/revision when available."
+        }
+      },
+      "additionalProperties": true
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "description": "RFC 3339 / ISO 8601 UTC run timestamp (when the baseline's source analysis ran). The only wall-clock field; never a comparison key."
+    },
+    "config": {
+      "type": "object",
+      "description": "Effective configuration of the source run (report envelope config shape; buildConfigContext/configFingerprint in src/reporters/json.ts). Deterministic SHA-256 over the canonical effective-config projection plus a non-secret summary.",
+      "required": ["fingerprint"],
+      "properties": {
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "Deterministic SHA-256 fingerprint of the effective configuration."
+        },
+        "summary": {
+          "type": "object",
+          "description": "Non-secret summary of the effective configuration.",
+          "required": ["rules"],
+          "properties": {
+            "rules": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "description": "Selected rule ids, sorted."
+            },
+            "overrides": {
+              "type": "object",
+              "description": "Effective rule override keys/values (no environment, credentials, raw argv, or absolute paths)."
+            },
+            "flags": {
+              "type": "object",
+              "additionalProperties": { "type": "boolean" },
+              "description": "Boolean run flags that affect the effective configuration."
+            },
+            "type": { "type": "string" },
+            "adapter": { "type": "string" },
+            "framework": { "type": "string" }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "rules": {
+      "type": "array",
+      "description": "Rule set and rule versions for the run, sorted by id (one entry per selected/evaluated rule).",
+      "items": {
+        "type": "object",
+        "required": ["id", "version", "status"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "version": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d+$",
+            "description": "Rule MAJOR.MINOR version (RuleMetadata.version)."
+          },
+          "status": {
+            "enum": ["active", "draft", "deprecated"],
+            "description": "Rule lifecycle status (RuleStatus wire values)."
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "adapters": {
+      "type": "array",
+      "description": "Adapters and collector versions involved in the run, sorted by id (empty when no adapter ran).",
+      "items": {
+        "type": "object",
+        "required": ["id", "collectors"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "version": {
+            "type": "string",
+            "description": "Adapter module version (Adapter.version); omitted when unknown."
+          },
+          "collectors": {
+            "type": "array",
+            "description": "Sorted unique non-empty collector_version values from the run's evidence records. The empty string is the documented unknown-version sentinel and is never listed or matched.",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "scope": {
+      "type": "object",
+      "description": "Analysis scope of the source run (contract §3.2).",
+      "required": ["files", "test_type", "construct", "capabilities"],
+      "properties": {
+        "files": {
+          "type": "array",
+          "description": "Analyzed scope files (report test.file values, normalized), sorted repo-relative POSIX paths.",
+          "items": { "$ref": "#/$defs/repoRelativePath" }
+        },
+        "test_type": {
+          "type": "object",
+          "required": ["value", "source"],
+          "properties": {
+            "value": { "type": "string", "minLength": 1 },
+            "source": { "enum": ["EXPLICIT", "INFERRED", "DEFAULT"] }
+          },
+          "additionalProperties": true
+        },
+        "construct": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The analysis construct scanned — maps the report's top-level scope string (e.g. 'test-body')."
+        },
+        "capabilities": {
+          "type": "object",
+          "description": "Collector capability snapshot (capabilityId -> status), sorted keys.",
+          "additionalProperties": { "enum": ["AVAILABLE", "PARTIAL", "UNAVAILABLE"] }
+        }
+      },
+      "additionalProperties": true
+    },
+    "completeness": { "$ref": "#/$defs/completeness" },
+    "limitations": {
+      "type": "array",
+      "description": "Run-level limitations aggregated from the source analysis. May be empty.",
+      "items": { "$ref": "#/$defs/limitation" }
+    },
+    "findings": {
+      "type": "array",
+      "description": "Findings of the source run with their stable identities and compact provenance, sorted deterministically. May be empty (a clean or no-finding run is still a valid baseline).",
+      "items": { "$ref": "#/$defs/finding" }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "repoRelativePath": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Repo-relative POSIX path: '/' separators, normalized, no leading '/', no drive letter, no '..' segment (contract §2.5).",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "(^|/)\\.\\.(/|$)"
+          }
+        },
+        {
+          "not": {
+            "pattern": "^/|\\\\|^[A-Za-z]:"
+          }
+        }
+      ]
+    },
+    "completeness": {
+      "enum": ["COMPLETE", "INCOMPLETE", "NOT_APPLICABLE"],
+      "description": "Analysis completeness from the source analysis (Completeness in src/core/analysis.ts). Never fabricated."
+    },
+    "limitation": {
+      "type": "object",
+      "description": "Structured limitation entry (provenance-contract §2.9 shape). `evidence_ref` from the report limitation shape is deliberately not stored.",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "enum": ["missing", "unsupported", "partial", "stale", "ambiguous", "unavailable"]
+        },
+        "reason_code": { "type": "string" },
+        "detail": { "type": "string" }
+      },
+      "not": {
+        "anyOf": [{ "required": ["evidence_ref"] }]
+      },
+      "additionalProperties": true
+    },
+    "finding": {
+      "type": "object",
+      "description": "One rule's verdict on one subject (contract §3.3). Report-only fields (line numbers, test_id/TestIdentity, locations, free-form reason prose) are deliberately not stored.",
+      "required": ["rule_id", "rule_version", "outcome", "finding_identity", "evaluation", "evidence"],
+      "properties": {
+        "rule_id": { "type": "string", "minLength": 1 },
+        "rule_version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+$",
+          "description": "Rule version at evaluation time."
+        },
+        "outcome": {
+          "enum": ["PASS", "FAIL", "INDETERMINATE", "N/A"],
+          "description": "Rule outcome (RuleResult; serialized as report finding `result`)."
+        },
+        "finding_identity": { "$ref": "#/$defs/findingIdentity" },
+        "completeness": { "$ref": "#/$defs/completeness" },
+        "evaluation": { "$ref": "#/$defs/evaluation" },
+        "evidence": {
+          "type": "array",
+          "description": "Compact provenance records for the evidence the finding references, sorted by evidence_id. May be empty.",
+          "items": { "$ref": "#/$defs/compactEvidence" }
+        }
+      },
+      "not": {
+        "anyOf": [
+          { "required": ["test_id"] },
+          { "required": ["location"] },
+          { "required": ["line"] },
+          { "required": ["reason"] }
+        ]
+      },
+      "additionalProperties": true
+    },
+    "findingIdentity": {
+      "type": "object",
+      "description": "Report finding_identity shape (ADR-052; docs/finding-identity-contract.md). `finding_id` is present iff status is 'resolved'; ambiguous/fallback identities are never forced into a match.",
+      "required": ["status", "basis", "confidence", "subject"],
+      "properties": {
+        "finding_id": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["resolved", "ambiguous"] },
+        "basis": { "enum": ["declaration", "fallback"] },
+        "confidence": { "enum": ["high", "medium", "low"] },
+        "subject": {
+          "type": "object",
+          "required": ["file"],
+          "properties": {
+            "file": { "$ref": "#/$defs/repoRelativePath" },
+            "framework": { "type": "string" },
+            "kind": { "type": "string" },
+            "suite": { "type": "array", "items": { "type": "string" } },
+            "name": { "type": "string" },
+            "test_case": { "type": "string" }
+          },
+          "additionalProperties": true
+        },
+        "body_hash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "Secondary normalized body hash; never supplies match continuity (ADR-052)."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "status": { "const": "resolved" } },
+            "required": ["status"]
+          },
+          "then": {
+            "required": ["finding_id"]
+          }
+        },
+        {
+          "if": {
+            "properties": { "status": { "const": "ambiguous" } },
+            "required": ["status"]
+          },
+          "then": {
+            "not": { "required": ["finding_id"] }
+          }
+        }
+      ],
+      "additionalProperties": true
+    },
+    "evaluation": {
+      "type": "object",
+      "description": "Structured evaluation context (FindingEvaluation in src/core/result.ts).",
+      "required": ["applicability", "sufficiency", "reason_code"],
+      "properties": {
+        "applicability": { "enum": ["APPLICABLE", "NOT_APPLICABLE", "UNDETERMINED"] },
+        "sufficiency": { "enum": ["SUFFICIENT", "INSUFFICIENT", "NOT_EVALUATED"] },
+        "reason_code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+        "limitations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/limitation" }
+        }
+      },
+      "additionalProperties": true
+    },
+    "compactEvidence": {
+      "type": "object",
+      "description": "Compact provenance record (contract §3.3.1). Raw evidence payload values, sources, coverage, conflicts and locations are deliberately not stored.",
+      "required": ["evidence_id", "type", "availability", "provenance"],
+      "properties": {
+        "evidence_id": { "type": "string", "minLength": 1 },
+        "type": { "type": "string", "minLength": 1 },
+        "availability": { "enum": ["KNOWN", "UNKNOWN", "NOT_APPLICABLE"] },
+        "provenance": { "enum": ["DIRECT", "DERIVED", "EXTERNAL"] },
+        "origin": { "enum": ["static_collector", "test_runner", "coverage_report", "mutation_report", "other"] },
+        "collector_version": { "type": "string" },
+        "evidence_strength": { "enum": ["SYNTAX_OBSERVED", "EXECUTION_ESTABLISHED", "UNSUPPORTED"] }
+      },
+      "not": {
+        "anyOf": [
+          { "required": ["value"] },
+          { "required": ["source"] },
+          { "required": ["coverage"] },
+          { "required": ["conflicts"] },
+          { "required": ["location"] },
+          { "required": ["reason"] }
+        ]
+      },
+      "additionalProperties": true
+    }
+  }
+}

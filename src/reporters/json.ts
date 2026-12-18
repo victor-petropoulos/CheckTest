@@ -31,10 +31,18 @@
 
 import { createHash } from 'crypto';
 import { relative } from 'path';
-import { AnalysisOutput, Completeness, TestScopeResult } from '../core/analysis';
+import { AnalysisOutput, CapabilityStatus, Completeness, TestIdentity, TestScopeResult } from '../core/analysis';
 import { evaluationScopes } from './common';
-import { EvidenceConflict, EvidenceLocation, EvidenceRecord } from '../core/evidence';
-import { EvaluationResult, EvaluationStatus, RuleFinding, RuleResult, TestEvaluation } from '../core/result';
+import { Availability, EvidenceConflict, EvidenceLocation, EvidenceRecord, Provenance } from '../core/evidence';
+import {
+  EvaluationResult,
+  EvaluationStatus,
+  FindingEvaluation,
+  FindingLimitation,
+  RuleFinding,
+  RuleResult,
+  TestEvaluation,
+} from '../core/result';
 
 /** Free-form JSON object; every level is assembled explicitly, in order. */
 type Json = Record<string, unknown>;
@@ -52,12 +60,448 @@ type Json = Record<string, unknown>;
  */
 export const REPORT_SCHEMA_VERSION = '0.6';
 
-function locationJson(location: EvidenceLocation): Json {
+/** RFC 3986 unreserved bytes are kept; every other UTF-8 byte is %XX uppercase. */
+export function encodeFindingIdentityComponent(value: string): string {
+  let out = '';
+  for (const byte of Buffer.from(value, 'utf8')) {
+    const unreserved =
+      (byte >= 0x41 && byte <= 0x5a) ||
+      (byte >= 0x61 && byte <= 0x7a) ||
+      (byte >= 0x30 && byte <= 0x39) ||
+      byte === 0x2d ||
+      byte === 0x2e ||
+      byte === 0x5f ||
+      byte === 0x7e;
+    out += unreserved ? String.fromCharCode(byte) : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
+  }
+  return out;
+}
+
+/**
+ * Normalize a report file path for the finding-identity key: repo/cwd-relative
+ * POSIX path, the `runIdentity` normalization precedent (ADR-052 §3 step 3).
+ * No symlink resolution, no case folding, no basename reduction.
+ */
+export function normalizeFindingIdentityFile(file: string): string {
+  const rel = relative(process.cwd(), file).split('\\').join('/');
+  return rel.startsWith('./') ? rel.slice(2) : rel;
+}
+
+const UNQUALIFIED_FRAMEWORKS = new Set(['', 'unknown', 'mixed']);
+
+function qualifiedFramework(framework: string | undefined): string | undefined {
+  return framework === undefined || UNQUALIFIED_FRAMEWORKS.has(framework) ? undefined : framework;
+}
+
+export interface FindingIdentitySubject {
+  file: string;
+  framework?: string;
+  kind?: string;
+  suite?: string[];
+  name?: string;
+  test_case?: string;
+}
+
+export interface FindingIdentityCandidateInput {
+  ruleId: string;
+  /** Report file value (as serialized in test.file). */
+  file: string;
+  framework?: string;
+  kind?: string;
+  suite?: readonly string[];
+  name?: string;
+  testCase?: string;
+  /** Declaration is parameterized (it.each / pytest parametrize). */
+  parameterized?: boolean;
+  /** Framework was derived from bare globals (not explicit). */
+  frameworkDerived?: boolean;
+}
+
+export interface FindingIdentityCandidate {
+  candidate: string;
+  basis: 'declaration' | 'fallback';
+  confidence: 'high' | 'medium' | 'low';
+  subject: FindingIdentitySubject;
+  missingQualifiers: string[];
+}
+
+interface FindingIdentityQualifiers {
+  framework?: string;
+  kind?: string;
+  name?: string;
+  testCase?: string;
+  suite?: string[];
+}
+
+function nonEmpty(value: string | undefined): string | undefined {
+  return value !== undefined && value !== '' ? value : undefined;
+}
+
+function identityQualifiers(input: FindingIdentityCandidateInput): FindingIdentityQualifiers {
   return {
+    framework: qualifiedFramework(input.framework),
+    kind: nonEmpty(input.kind),
+    name: nonEmpty(input.name),
+    testCase: nonEmpty(input.testCase),
+    suite: input.suite !== undefined && input.suite.length > 0 ? [...input.suite] : undefined,
+  };
+}
+
+function missingIdentityQualifiers(fileScope: boolean, file: string, qualifiers: FindingIdentityQualifiers): string[] {
+  if (fileScope) return file === '' ? ['file'] : [];
+  const missing: string[] = [];
+  if (qualifiers.framework === undefined) missing.push('framework');
+  if (qualifiers.kind === undefined) missing.push('kind');
+  if (qualifiers.name === undefined) missing.push('name');
+  return missing;
+}
+
+function identityConfidence(
+  basis: 'declaration' | 'fallback',
+  fileScope: boolean,
+  qualifiers: FindingIdentityQualifiers,
+  frameworkDerived: boolean,
+  parameterized: boolean,
+): 'high' | 'medium' | 'low' {
+  if (basis === 'fallback') return 'low';
+  if (fileScope) return qualifiers.framework !== undefined && !frameworkDerived ? 'high' : 'medium';
+  if (frameworkDerived || (parameterized && qualifiers.testCase === undefined) || qualifiers.suite === undefined) {
+    return 'medium';
+  }
+  return 'high';
+}
+
+function findingIdentityCandidateString(
+  basis: 'declaration' | 'fallback',
+  input: FindingIdentityCandidateInput,
+  qualifiers: FindingIdentityQualifiers,
+): string {
+  const prefix = basis === 'declaration' ? 'v1' : 'v1f';
+  const suiteToken =
+    qualifiers.suite === undefined ? '' : qualifiers.suite.map(encodeFindingIdentityComponent).join('/');
+  return [
+    prefix,
+    encodeFindingIdentityComponent(input.ruleId),
+    encodeFindingIdentityComponent(normalizeFindingIdentityFile(input.file)),
+    encodeFindingIdentityComponent(qualifiers.framework ?? ''),
+    encodeFindingIdentityComponent(qualifiers.kind ?? ''),
+    suiteToken,
+    encodeFindingIdentityComponent(qualifiers.name ?? ''),
+    encodeFindingIdentityComponent(qualifiers.testCase ?? ''),
+  ].join('|');
+}
+
+function findingIdentitySubject(file: string, qualifiers: FindingIdentityQualifiers): FindingIdentitySubject {
+  return {
+    file,
+    ...(qualifiers.framework !== undefined ? { framework: qualifiers.framework } : {}),
+    ...(qualifiers.kind !== undefined ? { kind: qualifiers.kind } : {}),
+    ...(qualifiers.suite !== undefined ? { suite: qualifiers.suite } : {}),
+    ...(qualifiers.name !== undefined ? { name: qualifiers.name } : {}),
+    ...(qualifiers.testCase !== undefined ? { test_case: qualifiers.testCase } : {}),
+  };
+}
+
+/**
+ * Build the canonical finding-identity candidate string (ADR-052 §3–§4, §8.1).
+ * Pure: no clock, randomness, environment, or filesystem reads beyond the
+ * cwd-relative path normalization the runIdentity precedent uses.
+ */
+export function buildFindingIdentityCandidate(input: FindingIdentityCandidateInput): FindingIdentityCandidate {
+  const qualifiers = identityQualifiers(input);
+  const fileScope = qualifiers.kind === 'file';
+  const missing = missingIdentityQualifiers(fileScope, input.file, qualifiers);
+  const basis: 'declaration' | 'fallback' = missing.length === 0 ? 'declaration' : 'fallback';
+  const confidence = identityConfidence(
+    basis,
+    fileScope,
+    qualifiers,
+    input.frameworkDerived === true,
+    input.parameterized === true,
+  );
+  return {
+    candidate: findingIdentityCandidateString(basis, input, qualifiers),
+    basis,
+    confidence,
+    subject: findingIdentitySubject(input.file, qualifiers),
+    missingQualifiers: missing,
+  };
+}
+
+export interface ReportRepositoryContext {
+  id?: string;
+  revision?: string;
+}
+
+export interface ReportConfigSummary {
+  rules: string[];
+  overrides?: Record<string, unknown>;
+  flags?: Record<string, boolean>;
+  type?: string;
+  adapter?: string;
+  framework?: string;
+}
+
+export interface ReportConfigContext {
+  fingerprint: string;
+  summary?: ReportConfigSummary;
+}
+
+export interface ConfigContextInput {
+  rules: readonly string[];
+  type?: string;
+  adapter?: string;
+  framework?: string;
+  overrides?: Record<string, unknown>;
+  flags?: Record<string, boolean>;
+  coverageMap?: readonly string[];
+  sourceRevision?: string;
+  mutationSourceRevision?: string;
+  jestSourceRevision?: string;
+}
+
+export interface ReportExtras {
+  repository?: ReportRepositoryContext;
+  config?: ReportConfigContext;
+}
+
+/** Result of grouping a finding's declaration candidate across one report (ADR-052 §3). */
+export interface FindingIdentityOutcome {
+  finding_id?: string;
+  status: 'resolved' | 'ambiguous';
+  basis: 'declaration' | 'fallback';
+  confidence: 'high' | 'medium' | 'low';
+  subject: FindingIdentitySubject;
+  missingQualifiers: string[];
+}
+
+function serializeIdentitySubject(subject: FindingIdentitySubject): Json {
+  return {
+    file: subject.file,
+    ...(subject.framework !== undefined ? { framework: subject.framework } : {}),
+    ...(subject.kind !== undefined ? { kind: subject.kind } : {}),
+    ...(subject.suite !== undefined ? { suite: [...subject.suite] } : {}),
+    ...(subject.name !== undefined ? { name: subject.name } : {}),
+    ...(subject.test_case !== undefined ? { test_case: subject.test_case } : {}),
+  };
+}
+
+function serializeFindingIdentity(identity: FindingIdentityOutcome): Json {
+  return {
+    ...(identity.finding_id !== undefined ? { finding_id: identity.finding_id } : {}),
+    status: identity.status,
+    basis: identity.basis,
+    confidence: identity.confidence,
+    subject: serializeIdentitySubject(identity.subject),
+  };
+}
+
+function isParameterizedKind(kind: string): boolean {
+  return kind === 'each' || kind.includes('.each');
+}
+
+function hasParametrizeEvidence(evidence: Readonly<Record<string, EvidenceRecord>> | undefined): boolean {
+  if (evidence === undefined) return false;
+  const assertionCount = evidence['assertion_count'] as unknown as Record<string, unknown> | undefined;
+  return (
+    assertionCount !== undefined &&
+    (assertionCount.parametrize_cases !== undefined || assertionCount.parametrize_case_count !== undefined)
+  );
+}
+
+/**
+ * Build one identity outcome per finding in the report (ADR-052 §3 step 6):
+ * duplicate candidate strings are marked `ambiguous` with no `finding_id`.
+ * Grouping covers the distinct decision scopes (never serialized copies of the
+ * same finding in `ruleResults` and `testResults`).
+ */
+function buildFindingIdentityMap(
+  scopes: readonly { test: TestIdentity | null; finding: RuleFinding | null }[],
+  analysis: AnalysisOutput,
+  tests: readonly TestScopeResult[],
+): Map<RuleFinding, FindingIdentityOutcome> {
+  const entries: Array<{ finding: RuleFinding; candidate: FindingIdentityCandidate }> = [];
+  for (const scope of scopes) {
+    if (scope.finding === null) continue;
+    const testScope = scope.test === null ? undefined : tests.find((t) => t.test.id === scope.test?.id);
+    const testIdentity = testScope?.test ?? scope.test;
+    const kind = testIdentity === null || testIdentity === undefined ? 'file' : testIdentity.declaration;
+    const framework = testIdentity?.framework ?? analysis.subject.framework;
+    const evidenceMap = scope.test === null ? analysis.evidence : (testScope?.evidence ?? analysis.evidence);
+    const candidate = buildFindingIdentityCandidate({
+      ruleId: scope.finding.rule_id,
+      file: analysis.subject.file,
+      framework,
+      kind,
+      ...(testIdentity !== null && testIdentity !== undefined ? { name: testIdentity.name } : {}),
+      ...(testIdentity?.test_case !== undefined ? { testCase: testIdentity.test_case } : {}),
+      parameterized: kind !== 'file' && (isParameterizedKind(kind) || hasParametrizeEvidence(evidenceMap)),
+    });
+    entries.push({ finding: scope.finding, candidate });
+  }
+  const counts = new Map<string, number>();
+  for (const entry of entries) {
+    counts.set(entry.candidate.candidate, (counts.get(entry.candidate.candidate) ?? 0) + 1);
+  }
+  const outcomes = new Map<RuleFinding, FindingIdentityOutcome>();
+  for (const entry of entries) {
+    const duplicate = (counts.get(entry.candidate.candidate) ?? 0) > 1;
+    outcomes.set(entry.finding, {
+      ...(duplicate ? {} : { finding_id: entry.candidate.candidate }),
+      status: duplicate ? 'ambiguous' : 'resolved',
+      basis: entry.candidate.basis,
+      confidence: entry.candidate.confidence,
+      subject: entry.candidate.subject,
+      missingQualifiers: entry.candidate.missingQualifiers,
+    });
+  }
+  return outcomes;
+}
+
+/**
+ * Identity restrictions travel through the existing evaluation limitation
+ * channel (ADR-052 §2.4, §4): ambiguous duplicates and fallback identities.
+ */
+function identityLimitations(identity: FindingIdentityOutcome): FindingLimitation[] {
+  if (identity.status === 'ambiguous') {
+    return [{ kind: 'ambiguous', detail: 'indistinguishable declarations in this report' }];
+  }
+  if (identity.basis === 'fallback' && identity.missingQualifiers.length > 0) {
+    return [{ kind: 'missing', detail: `missing identity qualification: ${identity.missingQualifiers.join(', ')}` }];
+  }
+  return [];
+}
+
+function serializeLimitation(entry: FindingLimitation): Json {
+  return {
+    kind: entry.kind,
+    ...(entry.reason_code !== undefined ? { reason_code: entry.reason_code } : {}),
+    ...(entry.detail !== undefined ? { detail: entry.detail } : {}),
+    ...(entry.evidence_ref !== undefined ? { evidence_ref: entry.evidence_ref } : {}),
+  };
+}
+
+function serializeEvaluation(evaluation: FindingEvaluation, extraLimitations: FindingLimitation[]): Json {
+  const limitations = [...(evaluation.limitations ?? []), ...extraLimitations];
+  return {
+    applicability: evaluation.applicability,
+    sufficiency: evaluation.sufficiency,
+    reason_code: evaluation.reason_code,
+    ...(limitations.length > 0 ? { limitations: limitations.map(serializeLimitation) } : {}),
+  };
+}
+
+function serializeRepositoryContext(repository: ReportRepositoryContext): Json | undefined {
+  const json: Json = {
+    ...(repository.id !== undefined && repository.id !== '' ? { id: repository.id } : {}),
+    ...(repository.revision !== undefined && repository.revision !== '' ? { revision: repository.revision } : {}),
+  };
+  return Object.keys(json).length > 0 ? json : undefined;
+}
+
+function serializeConfigSummary(summary: ReportConfigSummary): Json {
+  return {
+    rules: [...summary.rules],
+    ...(summary.overrides !== undefined ? { overrides: summary.overrides } : {}),
+    ...(summary.flags !== undefined ? { flags: { ...summary.flags } } : {}),
+    ...(summary.type !== undefined ? { type: summary.type } : {}),
+    ...(summary.adapter !== undefined ? { adapter: summary.adapter } : {}),
+    ...(summary.framework !== undefined ? { framework: summary.framework } : {}),
+  };
+}
+
+function serializeConfigContext(config: ReportConfigContext): Json {
+  const json: Json = { fingerprint: config.fingerprint };
+  if (config.summary !== undefined) {
+    const summary = serializeConfigSummary(config.summary);
+    if (Object.keys(summary).length > 0) json.summary = summary;
+  }
+  return json;
+}
+
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalize).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  }
+  if (value !== null && typeof value === 'object') {
+    const source = value as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(source).sort()) {
+      if (source[key] !== undefined) out[key] = canonicalize(source[key]);
+    }
+    return out;
+  }
+  return value;
+}
+
+/** Stable JSON: sorted object keys and arrays (provenance contract §2.7). */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(canonicalize(value));
+}
+
+/** Deterministic SHA-256 over the canonical effective-config projection. */
+export function configFingerprint(projection: unknown): string {
+  return `sha256:${createHash('sha256').update(canonicalJson(projection)).digest('hex')}`;
+}
+
+/**
+ * Config context for the report envelope (provenance contract §2.7): a
+ * deterministic fingerprint over the effective configuration + a non-secret
+ * summary. No environment, credentials, raw argv, timestamps or cwd; paths are
+ * cwd-relative (runIdentity precedent).
+ */
+export function buildConfigContext(input: ConfigContextInput): ReportConfigContext {
+  const rules = [...new Set(input.rules)].sort();
+  const overrides =
+    input.overrides !== undefined && Object.keys(input.overrides).length > 0 ? input.overrides : undefined;
+  const flags: Record<string, boolean> = {};
+  if (input.flags !== undefined) {
+    for (const key of Object.keys(input.flags).sort()) flags[key] = input.flags[key];
+  }
+  const coverageMap =
+    input.coverageMap !== undefined
+      ? [...new Set(input.coverageMap.map((path) => normalizeFindingIdentityFile(path)))].sort()
+      : undefined;
+  const projection: Record<string, unknown> = {
+    rules,
+    ...(overrides !== undefined ? { rules_overrides: overrides } : {}),
+    ...(input.type !== undefined ? { type: input.type } : {}),
+    ...(input.adapter !== undefined ? { adapter: input.adapter } : {}),
+    ...(input.framework !== undefined ? { framework: input.framework } : {}),
+    flags,
+    ...(coverageMap !== undefined && coverageMap.length > 0 ? { coverage_map: coverageMap } : {}),
+    ...(input.sourceRevision !== undefined ? { source_revision: input.sourceRevision } : {}),
+    ...(input.mutationSourceRevision !== undefined ? { mutation_source_revision: input.mutationSourceRevision } : {}),
+    ...(input.jestSourceRevision !== undefined ? { jest_source_revision: input.jestSourceRevision } : {}),
+  };
+  const enabledFlags: Record<string, boolean> = {};
+  for (const key of Object.keys(flags)) {
+    if (flags[key]) enabledFlags[key] = true;
+  }
+  const summary: ReportConfigSummary = {
+    rules,
+    ...(overrides !== undefined ? { overrides } : {}),
+    ...(Object.keys(enabledFlags).length > 0 ? { flags: enabledFlags } : {}),
+    ...(input.type !== undefined ? { type: input.type } : {}),
+    ...(input.adapter !== undefined ? { adapter: input.adapter } : {}),
+    ...(input.framework !== undefined ? { framework: input.framework } : {}),
+  };
+  return { fingerprint: configFingerprint(projection), summary };
+}
+
+function locationJson(location: EvidenceLocation): Json {
+  const json: Json = {
     file: location.file,
     line: location.line,
     column: location.column,
   };
+  // Provenance contract §2.2: a range is emitted only when the producer knows
+  // the full span; both keys travel together (a half-range is never emitted).
+  if (location.end_line !== undefined && location.end_column !== undefined) {
+    json.end_line = location.end_line;
+    json.end_column = location.end_column;
+  }
+  return json;
 }
 
 function setIfPresent(target: Json, key: string, value: unknown): void {
@@ -76,7 +520,20 @@ function serializeConflict(conflict: EvidenceConflict): Json {
   };
 }
 
-function serializeEvidence(record: EvidenceRecord): Json {
+const MUTATION_EVIDENCE_TYPES = new Set(['mutation_score', 'uncovered_critical', 'coverage_range']);
+
+/** Evidence origin taxonomy (provenance contract §2.4), consistent with provenance. */
+export function evidenceOrigin(record: EvidenceRecord): 'static_collector' | 'coverage_report' | 'mutation_report' {
+  if (record.provenance !== Provenance.EXTERNAL) return 'static_collector';
+  return MUTATION_EVIDENCE_TYPES.has(record.type) ? 'mutation_report' : 'coverage_report';
+}
+
+/** Deterministic scope+type evidence id (provenance contract §2.3). */
+export function evidenceIdFor(scopeKey: string, type: string): string {
+  return `${scopeKey}:${type}`;
+}
+
+function serializeEvidence(record: EvidenceRecord, evidenceId: string): Json {
   // `type` is omitted on purpose: the key this record sits under already names
   // it (SPEC:250), so repeating it would be the only field needing a rename.
   const json: Json = {
@@ -137,14 +594,60 @@ function serializeEvidence(record: EvidenceRecord): Json {
     json.covered_assertion_lines = [...record.covered_assertion_lines];
   }
   setIfPresent(json, 'source_tier', record.source_tier);
+  // Provenance contract §2.3/§2.4: identity and origin, appended after the
+  // fixed fields so existing record bytes are unchanged.
+  json.evidence_id = evidenceId;
+  json.origin = evidenceOrigin(record);
   return json;
+}
+
+/**
+ * Finding-level derived provenance/availability (provenance §2.8): emit both
+ * keys only when every resolved referenced record agrees on both values (or a
+ * single record exists). Any disagreement omits both — never first-match wins.
+ */
+function deriveFindingProvenance(
+  finding: RuleFinding,
+  evidence: Readonly<Record<string, EvidenceRecord>>,
+): { provenance: Provenance; availability: Availability } | undefined {
+  const records = finding.evidence
+    .map((type) => evidence[type])
+    .filter((record): record is EvidenceRecord => record !== undefined);
+  if (records.length === 0) return undefined;
+  const first = records[0];
+  const agree = records.every(
+    (record) => record.provenance === first.provenance && record.availability === first.availability,
+  );
+  return agree ? { provenance: first.provenance, availability: first.availability } : undefined;
+}
+
+/** Finding evidence references within its own scope (provenance §3), order kept, duplicates collapsed. */
+function findingEvidenceRefs(
+  finding: RuleFinding,
+  evidence: Readonly<Record<string, EvidenceRecord>> | undefined,
+  scopeKey: string,
+): string[] {
+  if (evidence === undefined) return [];
+  const seen = new Set<string>();
+  const refs: string[] = [];
+  for (const type of finding.evidence) {
+    if (evidence[type] === undefined) continue;
+    const id = evidenceIdFor(scopeKey, type);
+    if (!seen.has(id)) {
+      seen.add(id);
+      refs.push(id);
+    }
+  }
+  return refs;
 }
 
 function serializeFinding(
   finding: RuleFinding,
   testId: string | null,
-  evidence?: Readonly<Record<string, EvidenceRecord>>,
-  completeness?: Completeness,
+  evidence: Readonly<Record<string, EvidenceRecord>> | undefined,
+  completeness: Completeness | undefined,
+  scopeKey: string,
+  identity: FindingIdentityOutcome | undefined,
 ): Json {
   const json: Json = {
     rule_id: finding.rule_id,
@@ -167,14 +670,14 @@ function serializeFinding(
   setIfPresent(json, 'docsUrl', finding.docsUrl);
   setIfPresent(json, 'evidenceStrength', finding.evidenceStrength);
   setIfPresent(json, 'ruleVersion', finding.ruleVersion);
-  // 6.2: provenance/availability derived from the evidence record the finding
-  // references (finding.evidence types + the scope's evidence map). Absent →
-  // omitted, never fabricated.
+  // 6.2 / provenance §2.8: provenance/availability derived from the referenced
+  // records ONLY when they agree (or a single record resolves); disagreement
+  // omits both keys — never "first record wins".
   if (evidence !== undefined) {
-    const record = finding.evidence.map((type) => evidence[type]).find((r) => r !== undefined);
-    if (record !== undefined) {
-      json.provenance = record.provenance;
-      json.availability = record.availability;
+    const derived = deriveFindingProvenance(finding, evidence);
+    if (derived !== undefined) {
+      json.provenance = derived.provenance;
+      json.availability = derived.availability;
     }
   }
   // Appended LAST and ONLY for a per-test scope: a subject-level (synthetic)
@@ -193,6 +696,21 @@ function serializeFinding(
   if (finding.location !== undefined) {
     json.location = locationJson(finding.location);
   }
+  // Provenance/identity additions are appended after all pre-existing keys so
+  // every older key keeps its exact relative order and bytes.
+  if (finding.evaluation !== undefined) {
+    json.evaluation = serializeEvaluation(
+      finding.evaluation,
+      identity === undefined ? [] : identityLimitations(identity),
+    );
+  }
+  const refs = findingEvidenceRefs(finding, evidence, scopeKey);
+  if (refs.length > 0) {
+    json.evidence_refs = refs;
+  }
+  if (identity !== undefined) {
+    json.finding_identity = serializeFindingIdentity(identity);
+  }
   return json;
 }
 
@@ -200,10 +718,14 @@ function serializeFinding(
 function serializeFindings(
   finding: RuleFinding | null,
   testId: string | null,
-  evidence?: Readonly<Record<string, EvidenceRecord>>,
-  completeness?: Completeness,
+  evidence: Readonly<Record<string, EvidenceRecord>> | undefined,
+  completeness: Completeness | undefined,
+  scopeKey: string,
+  identityMap: ReadonlyMap<RuleFinding, FindingIdentityOutcome>,
 ): Json[] {
-  return finding === null ? [] : [serializeFinding(finding, testId, evidence, completeness)];
+  return finding === null
+    ? []
+    : [serializeFinding(finding, testId, evidence, completeness, scopeKey, identityMap.get(finding))];
 }
 
 /**
@@ -212,7 +734,11 @@ function serializeFindings(
  * a sibling, so a per-test FAIL can never be masked by a file-level PASS and a
  * file-level FAIL can never be attributed to a test that did not earn it.
  */
-function serializeTestResult(scope: TestScopeResult, evaluations: readonly TestEvaluation[]): Json {
+function serializeTestResult(
+  scope: TestScopeResult,
+  evaluations: readonly TestEvaluation[],
+  identityMap: ReadonlyMap<RuleFinding, FindingIdentityOutcome>,
+): Json {
   // Multi-rule runs supply one evaluation per (test, rule); the schema's
   // testResult.ruleResults is "This scope's findings" — ALL rules' verdicts
   // for this declaration, in rule order. A single-rule run supplies exactly
@@ -228,6 +754,7 @@ function serializeTestResult(scope: TestScopeResult, evaluations: readonly TestE
       // framework attribution — never an empty string. Python adapter carries
       // per-test framework; TS adapter does not.
       ...(scope.test.framework !== undefined ? { framework: scope.test.framework } : {}),
+      ...(scope.test.test_case !== undefined && scope.test.test_case !== '' ? { test_case: scope.test.test_case } : {}),
     },
     analysisStatus: scope.analysis.status,
     // Same rule as the top-level envelope: EVALUATED wins if ANY rule's scope
@@ -237,10 +764,20 @@ function serializeTestResult(scope: TestScopeResult, evaluations: readonly TestE
       : EvaluationStatus.FAILED,
     completeness: scope.analysis.completeness,
     evidence: Object.fromEntries(
-      Object.entries(scope.evidence).map(([type, record]) => [type, serializeEvidence(record)]),
+      Object.entries(scope.evidence).map(([type, record]) => [
+        type,
+        serializeEvidence(record, evidenceIdFor(scope.test.id, type)),
+      ]),
     ),
     ruleResults: evaluations.flatMap((evaluation) =>
-      serializeFindings(evaluation.finding, evaluation.test?.id ?? null, scope.evidence, scope.analysis.completeness),
+      serializeFindings(
+        evaluation.finding,
+        evaluation.test?.id ?? null,
+        scope.evidence,
+        scope.analysis.completeness,
+        scope.test.id,
+        identityMap,
+      ),
     ),
     // D7 (reviewer C1): the scope envelope carries the rule's deprecation
     // version, so the JSON report states it too. Present ONLY when the rule
@@ -340,6 +877,7 @@ export function toJson(
   evaluations: readonly TestEvaluation[] = [],
   rules?: RuleReport[],
   ruleIds?: readonly string[],
+  extras?: ReportExtras,
 ): string {
   // shortcut: one shape of scope list — the per-test set when the envelope
   // SUPPLIED one, otherwise the single subject-level entry a legacy caller means.
@@ -393,9 +931,10 @@ export function toJson(
     if (bucket !== undefined) bucket.push(e);
     else evaluationsByTestId.set(e.test.id, [e]);
   }
+  const identityMap = buildFindingIdentityMap(scopes, analysis, tests);
   const testResults = tests.flatMap((scope) => {
     const perTest = evaluationsByTestId.get(scope.test.id);
-    return perTest !== undefined && perTest.length > 0 ? [serializeTestResult(scope, perTest)] : [];
+    return perTest !== undefined && perTest.length > 0 ? [serializeTestResult(scope, perTest, identityMap)] : [];
   });
 
   const report: Json = {
@@ -421,7 +960,10 @@ export function toJson(
     test_type: analysis.analysis.test_type,
     capabilities: analysis.capabilities,
     evidence: Object.fromEntries(
-      Object.entries(analysis.evidence).map(([type, record]) => [type, serializeEvidence(record)]),
+      Object.entries(analysis.evidence).map(([type, record]) => [
+        type,
+        serializeEvidence(record, evidenceIdFor('file', type)),
+      ]),
     ),
     // Flattened, in scope order: one authoritative list. There is deliberately
     // NO separate file-level aggregate verdict beside it — an aggregate PASS
@@ -439,7 +981,14 @@ export function toJson(
           : testScope !== undefined
             ? testScope.analysis.completeness
             : analysis.analysis.completeness;
-      return serializeFindings(scope.finding, scope.test?.id ?? null, evidence, completenessValue);
+      return serializeFindings(
+        scope.finding,
+        scope.test?.id ?? null,
+        evidence,
+        completenessValue,
+        scope.test === null ? 'file' : scope.test.id,
+        identityMap,
+      );
     }),
     // Everything below is appended LAST so a consumer reading only the original
     // keys above sees unchanged bytes. The two optional dispatch keys sit
@@ -461,6 +1010,13 @@ export function toJson(
     // home of the rule's deprecation version (SARIF puts the same fact on its
     // rule descriptor). Present ONLY when the evaluated rule declares one.
     ...(evaluation.deprecatedSince !== undefined ? { deprecatedSince: evaluation.deprecatedSince } : {}),
+    // Provenance contract §2.1/§2.7: optional envelope provenance context,
+    // present only when the caller supplied it (absence = not captured).
+    ...(() => {
+      const repository = extras?.repository === undefined ? undefined : serializeRepositoryContext(extras.repository);
+      return repository !== undefined ? { repository } : {};
+    })(),
+    ...(extras?.config !== undefined ? { config: serializeConfigContext(extras.config) } : {}),
     testResults,
     summary: summarize(scopes),
     ...(rules !== undefined && rules.length > 1 ? { rules } : {}),
