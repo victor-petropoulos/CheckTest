@@ -7,3 +7,4 @@ reports/
 
 # CheckTest run logs (per-run, gitignored)
 .checktest/
+.worktrees/
