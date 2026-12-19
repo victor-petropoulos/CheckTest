@@ -100,8 +100,54 @@ describe('packaging (CAM-7) — real pack/install', () => {
         { encoding: 'utf8', stdio: 'pipe' },
       );
       expect(code.length).toBeGreaterThan(0);
+
+      // P6.7b (row 27): packaged CLI proves Phase 6 public surfaces (html/markdown/baseline).
+      const fixture = join(REPO_ROOT, 'tests', 'fixtures', 'int003-probes', 'probe-mixed.test.ts');
+
+      const html = execFileSync(
+        process.execPath,
+        [cli, 'check', '--test', fixture, '--type', 'UNIT', '--format', 'html'],
+        { encoding: 'utf8', stdio: 'pipe' },
+      );
+      expect(html.toLowerCase()).toContain('<!doctype html>');
+      expect(html.toLowerCase()).toContain('<html');
+
+      const markdown = execFileSync(
+        process.execPath,
+        [cli, 'check', '--test', fixture, '--type', 'UNIT', '--format', 'markdown'],
+        { encoding: 'utf8', stdio: 'pipe' },
+      );
+      expect(markdown.startsWith('# CheckTest report')).toBe(true);
+
+      const baselinePath = join(TMP_PACK, 'baseline.json');
+      execFileSync(
+        process.execPath,
+        [
+          cli,
+          'baseline',
+          'create',
+          '--test',
+          fixture,
+          '--type',
+          'UNIT',
+          '--baseline',
+          baselinePath,
+          '--repository-id',
+          'packaged-leg-repo',
+        ],
+        { encoding: 'utf8', stdio: 'pipe' },
+      );
+      expect(existsSync(baselinePath)).toBe(true);
+
+      const htmlWithBaseline = execFileSync(
+        process.execPath,
+        [cli, 'check', '--test', fixture, '--type', 'UNIT', '--format', 'html', '--baseline', baselinePath],
+        { encoding: 'utf8', stdio: 'pipe' },
+      );
+      expect(htmlWithBaseline).toContain('Comparison status:');
+      expect(htmlWithBaseline).toContain('REPOSITORY_IDENTITY_UNKNOWN');
     },
-    120_000,
+    180_000,
   );
 
   pack(

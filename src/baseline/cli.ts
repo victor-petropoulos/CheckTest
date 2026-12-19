@@ -208,7 +208,8 @@ function parseReportJson(run: BaselineCheckRun): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
-function buildBaseline(run: BaselineCheckRun, repositoryId: string | undefined, version: string): Baseline {
+/** Exported for reuse: `check --baseline` projects the current run with the same path. */
+export function buildBaseline(run: BaselineCheckRun, repositoryId: string | undefined, version: string): Baseline {
   const report = parseReportJson(run);
   const selectedRules: BaselineRule[] = run.rules.map((id) => {
     const rule = getRule(id);

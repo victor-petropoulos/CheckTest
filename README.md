@@ -27,7 +27,7 @@ Analyze one test file (`check` is the default subcommand):
 checktest check --test path/to/your.test.ts --type UNIT
 ```
 
-The report is written to stdout as JSON (add `--format sarif` for SARIF 2.1.0). `--type` is declared by you and never inferred from the file; the default `UNKNOWN` leaves applicability undecided and yields `INDETERMINATE`.
+The report is written to stdout as JSON (add `--format sarif` for SARIF 2.1.0, `--format html` for an offline HTML report you open locally, or `--format markdown` for a concise shareable summary — see [docs/report-viewer.md](./docs/report-viewer.md)). `--type` is declared by you and never inferred from the file; the default `UNKNOWN` leaves applicability undecided and yields `INDETERMINATE`.
 
 From a clone of this repository, the same command against a fixture is:
 
@@ -67,10 +67,10 @@ Missing, partial, stale, ambiguous, or unsupported evidence is never presented a
 ## Usage
 
 ```
-checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--framework <name>] [--rule <id>] [--all-rules] [--format <fmt>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--jest-report <path>] [--jest-source-revision <rev>] [--provenance <path>] [--no-log] [--log-max <bytes>] [--log-retention <N>] [--config <path>]
+checktest [check] --test <path> [--type <TYPE>] [--adapter <id>] [--framework <name>] [--rule <id>] [--all-rules] [--format <fmt>] [--baseline <path>] [--coverage-report <path>] [--coverage-map <from>=<to>] [--per-test-run] [--per-declaration-coverage] [--source-revision <rev>] [--mutation-report <path>] [--mutation-source-revision <rev>] [--jest-report <path>] [--jest-source-revision <rev>] [--provenance <path>] [--no-log] [--log-max <bytes>] [--log-retention <N>] [--config <path>]
 ```
 
-Full `--help` output (verified live):
+Full `--help` output (verified live at 2026-12-18 / HEAD af9ccca):
 
 ```
 Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--format <fmt>] [--config <path>]
@@ -82,7 +82,8 @@ Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--format <
   --framework <name>  declared framework for the analyzed file, beating detection (§10; default: detected; unknown values fail closed as UNSUPPORTED)
   --rule <id>     rule to evaluate (repeatable; default CT-INT-001); DRAFT rules are opt-in via --rule; DEPRECATED rules run by default
   --all-rules     evaluate every ACTIVE registered rule (sugar for repeating --rule); DRAFT rules stay opt-in
-  --format <fmt>  report format: 'json' | 'sarif' (default json)
+  --format <fmt>  report format: 'json' | 'sarif' | 'html' | 'markdown' (default json)
+  --baseline <path>  baseline file to compare against (only with --format html|markdown; explicit, no default path, never in json/sarif reports)
   --coverage-report <path>  external Istanbul/c8 coverage report to attach
   --coverage-map <from>=<to>  map analyzed file path to report key (repeatable)
   --per-test-run            mark the coverage report as a single-test-file run (CT-COV-001)
@@ -98,7 +99,8 @@ Usage: checktest [check] --test <path> [--type <TYPE>] [--rule <id>] [--format <
   --log-retention <N>       keep at most N run logs, pruning the oldest after a write (default: unlimited)
   --config <path>           explicit config file (checktest.config.json); no implicit discovery
 
-Writes the report (JSON by default, SARIF 2.1.0 with --format sarif) to
+Writes the report (JSON by default, SARIF 2.1.0 with --format sarif, an offline
+HTML report with --format html, a concise Markdown summary with --format markdown) to
 stdout. Exits 0 when the rule was evaluated (any
 rule result, including FAIL, and any UNSUPPORTED analysis), 2 when the engine
 reached no verdict (including a file that declares no tests), and 1 on a usage
@@ -161,11 +163,12 @@ compare are strictly read-only. No baseline command writes run logs or edits
 .gitignore, and check never updates a baseline. .checktest/ is auto-gitignored
 by run logging, so committing a baseline at the default path needs an explicit
 negation (e.g. !.checktest/baseline.json) or --baseline <path>.
-compare validates the baseline and the current run, evaluates the eight
-comparability inputs, and reports the nine comparison categories
-(COMPARABLE / PARTIAL / NOT_COMPARABLE; no delta is forced or fabricated).
+compare validates the baseline and the current run, evaluates the comparability
+inputs, and reports the 9 comparison categories (COMPARABLE, PARTIAL, or
+NOT_COMPARABLE; no delta is forced across incompatible runs).
 Exits 0 on success (including NOT_COMPARABLE), 1 on usage error, 2 on a
-missing/invalid baseline or operational failure.
+missing/invalid baseline or
+operational failure.
 ```
 
 ### Flags
@@ -178,7 +181,8 @@ missing/invalid baseline or operational failure.
 | `--framework <name>`               | Declared framework for the analyzed file, beats detection; unknown values fail closed as UNSUPPORTED                                                                                                                                                                                                                                                     |
 | `--rule <id>`                      | Rule ID to evaluate; repeat the flag to evaluate several rules in one run (deduped, first-occurrence order; default `CT-INT-001`)                                                                                                                                                                                                                        |
 | `--all-rules`                      | Evaluate every ACTIVE registered rule in one run (DRAFT rules stay excluded unless also named via `--rule`; sugar for repeating `--rule`)                                                                                                                                                                                                                |
-| `--format <fmt>`                   | Report format: `json` or `sarif` (default `json`)                                                                                                                                                                                                                                                                                                        |
+| `--format <fmt>`                   | Report format: `json`, `sarif`, `html`, or `markdown` (default `json`)                                                                                                                                                                                                                                                                                   |
+| `--baseline <path>`                | Baseline file to compare against; explicit-only, `--format html`/`markdown` only (view-only: never in the JSON/SARIF envelope, exit codes unchanged)                                                                                                                                                                                                     |
 | `--coverage-report <path>`         | External Istanbul/c8 coverage report JSON to attach                                                                                                                                                                                                                                                                                                      |
 | `--coverage-map <from>=<to>`       | Map analyzed file path to report key (repeatable; expects `<from>=<to>`)                                                                                                                                                                                                                                                                                 |
 | `--per-test-run`                   | Mark the coverage report as a single-test-file run (CT-COV-001)                                                                                                                                                                                                                                                                                          |
@@ -1501,24 +1505,27 @@ checktest check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type U
 
 ## Documentation
 
-| Doc                                                                                              | Content                                                                                                   |
-| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| [docs/supported-syntax.md](./docs/supported-syntax.md)                                           | Assertion forms, declaration types, straight-line body rule                                               |
-| [docs/evaluation-model.md](./docs/evaluation-model.md)                                           | Verdict, evidence and analysis-condition semantics                                                        |
-| [docs/reporting-contract.md](./docs/reporting-contract.md)                                       | Wire contract: envelope, evidence, findings, testResults, summary, SARIF mapping, compatibility           |
-| [docs/product-contract.md](./docs/product-contract.md)                                           | Product contract baseline: what CheckTest promises and what it refuses to become                          |
-| [docs/error-taxonomy.md](./docs/error-taxonomy.md)                                               | Error categories, code paths, exit codes, report fields, cleanup                                          |
-| [docs/exit-codes.md](./docs/exit-codes.md)                                                       | Exit-code matrix per command, with source anchors                                                         |
-| [docs/ci-contract.md](./docs/ci-contract.md)                                                     | CI contract: packaged CLI invocation, artifact retention, exit handling, gate semantics                   |
-| [docs/agent-workflow.md](./docs/agent-workflow.md)                                               | Agent workflow: triggers, evaluation, result handling, dispositions (supports judgment; not a merge gate) |
-| [docs/agent-role-matrix.md](./docs/agent-role-matrix.md)                                         | Agent roles and responsibilities around evaluation                                                        |
-| [docs/agent-invocation-triggers.md](./docs/agent-invocation-triggers.md)                         | Invocation triggers, workflow dispositions, and rerun rules                                               |
-| [docs/rules/catalog.md](./docs/rules/catalog.md)                                                 | Per-rule data, applicability, evidence and limitations                                                    |
-| [docs/adapter-capability-matrix.md](./docs/adapter-capability-matrix.md)                         | What the TypeScript and Python adapters declare as supported, per capability                              |
-| [docs/adapter-conformance.md](./docs/adapter-conformance.md)                                     | Observable conformance requirements for a CheckTest adapter at wire schema `0.6`                          |
-| [docs/conformance/justified-differences.md](./docs/conformance/justified-differences.md)         | Per-fixture justified differences across adapters                                                         |
-| [docs/providers/coverage-provider-landscape.md](./docs/providers/coverage-provider-landscape.md) | Coverage provider landscape for CT-COV-001 and per-test attribution                                       |
-| [docs/architecture.md](./docs/architecture.md)                                                   | Evaluation lifecycle, adapter/evidence/rule/reporting model                                               |
-| [docs/limitations.md](./docs/limitations.md)                                                     | Known gaps and intentional boundaries                                                                     |
-| [docs/ADAPTER_EXTENSION.md](./docs/ADAPTER_EXTENSION.md)                                         | Internal guide: how to add a language/framework adapter                                                   |
-| [docs/adr/README.md](./docs/adr/README.md)                                                       | Architecture Decision Record index                                                                        |
+| Doc                                                                                              | Content                                                                                                       |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| [docs/supported-syntax.md](./docs/supported-syntax.md)                                           | Assertion forms, declaration types, straight-line body rule                                                   |
+| [docs/evaluation-model.md](./docs/evaluation-model.md)                                           | Verdict, evidence and analysis-condition semantics                                                            |
+| [docs/reporting-contract.md](./docs/reporting-contract.md)                                       | Wire contract: envelope, evidence, findings, testResults, summary, SARIF mapping, compatibility               |
+| [docs/product-contract.md](./docs/product-contract.md)                                           | Product contract baseline: what CheckTest promises and what it refuses to become                              |
+| [docs/error-taxonomy.md](./docs/error-taxonomy.md)                                               | Error categories, code paths, exit codes, report fields, cleanup                                              |
+| [docs/exit-codes.md](./docs/exit-codes.md)                                                       | Exit-code matrix per command, with source anchors                                                             |
+| [docs/ci-contract.md](./docs/ci-contract.md)                                                     | CI contract: packaged CLI invocation, artifact retention, exit handling, gate semantics                       |
+| [docs/agent-workflow.md](./docs/agent-workflow.md)                                               | Agent workflow: triggers, evaluation, result handling, dispositions (supports judgment; not a merge gate)     |
+| [docs/agent-role-matrix.md](./docs/agent-role-matrix.md)                                         | Agent roles and responsibilities around evaluation                                                            |
+| [docs/agent-invocation-triggers.md](./docs/agent-invocation-triggers.md)                         | Invocation triggers, workflow dispositions, and rerun rules                                                   |
+| [docs/rules/catalog.md](./docs/rules/catalog.md)                                                 | Per-rule data, applicability, evidence and limitations                                                        |
+| [docs/adapter-capability-matrix.md](./docs/adapter-capability-matrix.md)                         | What the TypeScript and Python adapters declare as supported, per capability                                  |
+| [docs/adapter-conformance.md](./docs/adapter-conformance.md)                                     | Observable conformance requirements for a CheckTest adapter at wire schema `0.6`                              |
+| [docs/conformance/justified-differences.md](./docs/conformance/justified-differences.md)         | Per-fixture justified differences across adapters                                                             |
+| [docs/providers/coverage-provider-landscape.md](./docs/providers/coverage-provider-landscape.md) | Coverage provider landscape for CT-COV-001 and per-test attribution                                           |
+| [docs/report-viewer.md](./docs/report-viewer.md)                                                 | Local report viewer: generating and reading the HTML/Markdown reports (how-to)                                |
+| [docs/report-viewer-spec.md](./docs/report-viewer-spec.md)                                       | Report viewer information-architecture spec (design; dev-only, not shipped in the public export)              |
+| [docs/report-viewer-a11y-validation.md](./docs/report-viewer-a11y-validation.md)                 | Report viewer accessibility and large-report validation record (dev record; not shipped in the public export) |
+| [docs/architecture.md](./docs/architecture.md)                                                   | Evaluation lifecycle, adapter/evidence/rule/reporting model                                                   |
+| [docs/limitations.md](./docs/limitations.md)                                                     | Known gaps and intentional boundaries                                                                         |
+| [docs/ADAPTER_EXTENSION.md](./docs/ADAPTER_EXTENSION.md)                                         | Internal guide: how to add a language/framework adapter                                                       |
+| [docs/adr/README.md](./docs/adr/README.md)                                                       | Architecture Decision Record index                                                                            |

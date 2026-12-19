@@ -59,6 +59,8 @@ import { RuleStatus, type RuleMetadata } from './core/rule';
 import { EvaluationStatus } from './core/result';
 import { buildConfigContext, toJson, REPORT_SCHEMA_VERSION, type ReportExtras } from './reporters/json';
 import { toSarifRuns } from './reporters/sarif';
+import { toHtml, type BaselineViewInput } from './reporters/html';
+import { toMarkdown } from './reporters/markdown';
 import { CT_INT_001 } from './rules/ct-int-001';
 import { CT_INT_003 } from './rules/ct-int-003';
 import { CT_INT_004 } from './rules/ct-int-004';
@@ -68,8 +70,8 @@ import { CT_MUT_001 } from './rules/ct-mut-001';
 import { CT_FRESH_001 } from './rules/ct-fresh-001';
 import { allRules, getRule, localDecisionRuleIds, registerRule, thresholdsInertRuleIds } from './rules/registry';
 import { runMutationSandbox, MUTATION_SANDBOX_USAGE } from './sandbox/cli';
-import { BaselineError } from './baseline';
-import { BASELINE_USAGE, runBaseline } from './baseline/cli';
+import { BaselineError, compareBaselines, readAndValidateBaseline, type Baseline } from './baseline';
+import { BASELINE_USAGE, buildBaseline, runBaseline, type BaselineCheckRun } from './baseline/cli';
 import { buildProvenanceManifest, writeProvenanceManifest, type DecidedBy } from './provenance';
 import { readLogStatus, resolveLogRoot, writeRunLog, type RunLogLimits } from './runlog';
 import { buildPolicyInput, evaluatePolicy, formatPolicyDisclosure, type PolicyEvaluation } from './policy';
@@ -108,7 +110,8 @@ const USAGE = [
     CT_INT_001.id +
     '); DRAFT rules are opt-in via --rule; DEPRECATED rules run by default',
   '  --all-rules     evaluate every ACTIVE registered rule (sugar for repeating --rule); DRAFT rules stay opt-in',
-  "  --format <fmt>  report format: 'json' | 'sarif' (default json)",
+  "  --format <fmt>  report format: 'json' | 'sarif' | 'html' | 'markdown' (default json)",
+  '  --baseline <path>  baseline file to compare against (only with --format html|markdown; explicit, no default path, never in json/sarif reports)',
   '  --coverage-report <path>  external Istanbul/c8 coverage report to attach',
   '  --coverage-map <from>=<to>  map analyzed file path to report key (repeatable)',
   '  --per-test-run            mark the coverage report as a single-test-file run (CT-COV-001)',
@@ -124,7 +127,8 @@ const USAGE = [
   '  --log-retention <N>       keep at most N run logs, pruning the oldest after a write (default: unlimited)',
   '  --config <path>           explicit config file (checktest.config.json); no implicit discovery',
   '',
-  'Writes the report (JSON by default, SARIF 2.1.0 with --format sarif) to',
+  'Writes the report (JSON by default, SARIF 2.1.0 with --format sarif, an offline',
+  'HTML report with --format html, a concise Markdown summary with --format markdown) to',
   'stdout. Exits 0 when the rule was evaluated (any',
   'rule result, including FAIL, and any UNSUPPORTED analysis), 2 when the engine',
   'reached no verdict (including a file that declares no tests), and 1 on a usage',
@@ -177,7 +181,9 @@ const USAGE = [
 /** Report formats. JSON stays the default and byte-unchanged; SARIF is additive. */
 const FORMAT_JSON = 'json';
 const FORMAT_SARIF = 'sarif';
-const FORMATS: readonly string[] = [FORMAT_JSON, FORMAT_SARIF];
+const FORMAT_HTML = 'html';
+const FORMAT_MARKDOWN = 'markdown';
+const FORMATS: readonly string[] = [FORMAT_JSON, FORMAT_SARIF, FORMAT_HTML, FORMAT_MARKDOWN];
 
 /**
  * Plan-own payload version (council Q4, 2026-12-08). `REPORT_SCHEMA_VERSION`
@@ -227,6 +233,10 @@ export interface Options {
   config?: CheckTestConfig;
   /** Path passed to --config; kept so provenance can record the source. */
   configPath?: string;
+  /** Raw --baseline path (check only; validated and loaded into `baseline`). */
+  baselinePath?: string;
+  /** Loaded, validated baseline for view-only comparison (--format html|markdown only). */
+  baseline?: Baseline;
   /**
    * The rule was named EXPLICITLY on the command line (--rule). A DRAFT rule
    * is evaluated only when this is true (D6).
@@ -317,6 +327,21 @@ function finalizeOptions(options: Options): void {
     options.rules = [CT_INT_001.id];
     options.ruleExplicit = false;
   }
+  if (options.baselinePath !== undefined) {
+    // P6.4 (D-20261218-6): comparison is view-only (html/markdown). The JSON
+    // and SARIF envelopes never carry baseline data (baseline contract §1).
+    if (options.format !== FORMAT_HTML && options.format !== FORMAT_MARKDOWN) {
+      throw new UsageError(
+        "'--baseline' requires --format html or markdown; the json and sarif report envelopes never carry baseline comparison data",
+      );
+    }
+    try {
+      options.baseline = readAndValidateBaseline(options.baselinePath).baseline;
+    } catch (error) {
+      if (error instanceof BaselineError) throw new UsageError(error.message);
+      throw error;
+    }
+  }
 }
 
 function parseArgs(argv: readonly string[]): Options {
@@ -378,6 +403,12 @@ function parseArgs(argv: readonly string[]): Options {
         }
         options.format = value;
         break;
+      case '--baseline':
+        if (value === '') {
+          throw new UsageError('missing value for --baseline');
+        }
+        options.baselinePath = value;
+        break;
       case '--coverage-report':
         options.coverageReport = value;
         break;
@@ -385,8 +416,8 @@ function parseArgs(argv: readonly string[]): Options {
         if (!value.includes('=')) {
           throw new UsageError(`invalid --coverage-map '${value}'; expected '<from>=<to>'`);
         }
-        options.coverageMap = options.coverageMap ?? [];
-        options.coverageMap.push(value);
+        // `coverageMap` is initialized to [] in this function's options literal.
+        options.coverageMap!.push(value);
         break;
       case '--source-revision':
         options.sourceRevision = value;
@@ -1601,7 +1632,13 @@ function reportExtras(options: Options, analysis: AnalysisOutput, rules: readonl
   };
 }
 
-function serializeReport(options: Options, analysis: AnalysisOutput, runs: RuleRun[], first: RuleRun): string {
+function serializeReport(
+  options: Options,
+  analysis: AnalysisOutput,
+  runs: RuleRun[],
+  first: RuleRun,
+  policy?: PolicyEvaluation,
+): string {
   if (options.format === FORMAT_SARIF) {
     // One SARIF run per named rule, in named order (additive): a single-rule
     // run stays the exact one-run log the goldens pin byte-for-byte.
@@ -1610,6 +1647,46 @@ function serializeReport(options: Options, analysis: AnalysisOutput, runs: RuleR
       runs.map((r) => ({ rule: r.rule, evaluation: r.evaluation, evaluations: r.scopes })),
     );
   }
+  const jsonReport = serializeJsonEnvelope(options, analysis, runs, first);
+  if (options.format === FORMAT_HTML || options.format === FORMAT_MARKDOWN) {
+    // P6.2: presentation-only reports over the same JSON envelope + recorded
+    // policy. P6.4 (D-20261218-6): an explicit --baseline embeds the in-process
+    // P3.3/P3.4 comparison into the view only — no envelope field, no exit-code
+    // change; absent --baseline keeps the "no baseline supplied" state.
+    const baseline = buildBaselineViewInput(options, jsonReport, runs);
+    const view = {
+      report: jsonReport,
+      rules: runs.map((r) => r.rule),
+      ...(policy !== undefined ? { policy } : {}),
+      ...(baseline !== undefined ? { baseline } : {}),
+    };
+    return options.format === FORMAT_HTML ? toHtml(view) : toMarkdown(view);
+  }
+  return jsonReport;
+}
+
+/**
+ * Build the view-only baseline comparison for `check --baseline` from the
+ * loaded baseline and the current JSON report, reusing the same projection
+ * (`buildBaseline`) and comparison engine (`compareBaselines`) as
+ * `baseline compare` — no second comparison engine.
+ */
+function buildBaselineViewInput(options: Options, jsonReport: string, runs: RuleRun[]): BaselineViewInput | undefined {
+  if (options.baseline === undefined) return undefined;
+  const currentRun: BaselineCheckRun = { report: jsonReport, rules: runs.map((r) => r.rule.id) };
+  const current = buildBaseline(currentRun, undefined, VERSION);
+  const result = compareBaselines(options.baseline, current);
+  return {
+    ...(options.baseline.repository.revision !== undefined
+      ? { baselineRevision: options.baseline.repository.revision }
+      : {}),
+    ...(current.repository.revision !== undefined ? { currentRevision: current.repository.revision } : {}),
+    result,
+  };
+}
+
+/** The JSON report envelope (default format; also the source for html/markdown views). */
+function serializeJsonEnvelope(options: Options, analysis: AnalysisOutput, runs: RuleRun[], first: RuleRun): string {
   if (runs.length > 1) {
     const ruleReports = buildRuleReports(runs, analysis);
     // Aggregate top-level ruleResults/summary across ALL rules (not just the
@@ -1776,18 +1853,20 @@ export function runAnalysis(options: Options): {
     runs.push(runOneRule(rid, analysis, explicitRuleIds, options.config));
   }
   const first = runs[0];
-  const report = serializeReport(options, analysis, runs, first);
+  // Policy boundary (docs/policy-contract.md; ADR-054): one call at the
+  // result/exit boundary. The policy layer only READS analysis/runs and
+  // returns a disposition + exit code; the serialized report is untouched
+  // (JSON/SARIF bytes unchanged). Absent `policy` config = no policy layer.
+  // Evaluated before serialization so the html/markdown views can surface the
+  // recorded disposition in their separate policy section (P6.2 §6).
+  const policyConfig = options.config?.policy;
+  const policyEvaluation =
+    policyConfig === undefined ? undefined : evaluatePolicy(policyConfig, buildPolicyInput(analysis, runs));
+  const report = serializeReport(options, analysis, runs, first, policyEvaluation);
   // Exit code maps on the SET of scope evaluations; the full rationale (UD-8
   // no-tests bucket, FAILED-first order) lives on computeExitCode. Behavior is
   // byte-identical to the former inline block.
   const baseExitCode = computeExitCode(runs);
-  // Policy boundary (docs/policy-contract.md; ADR-054): one call at the
-  // result/exit boundary. The policy layer only READS analysis/runs and
-  // returns a disposition + exit code; the serialized report above is
-  // untouched. Absent `policy` config = no policy layer (base exit unchanged).
-  const policyConfig = options.config?.policy;
-  const policyEvaluation =
-    policyConfig === undefined ? undefined : evaluatePolicy(policyConfig, buildPolicyInput(analysis, runs));
   const exitCode = policyEvaluation === undefined ? baseExitCode : policyEvaluation.exitCode;
   writeProvenanceIfRequested(
     options,
