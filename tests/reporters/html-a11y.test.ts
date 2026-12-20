@@ -187,7 +187,7 @@ describe('HTML report a11y — WCAG 2.1 AA contrast (spec §8, computed from CSS
     text: '#1a1a1a',
     bg: '#ffffff',
     link: '#0b4f8a',
-    border: '#c9ced6',
+    border: '#90959d',
     alertText: '#1a1a1a',
     alertBg: '#fff4e5',
   };
@@ -195,7 +195,7 @@ describe('HTML report a11y — WCAG 2.1 AA contrast (spec §8, computed from CSS
     text: '#f2f2f2',
     bg: '#111111',
     link: '#8ecbff',
-    border: '#4a4f57',
+    border: '#5c6169',
     alertText: '#f2f2f2',
     alertBg: '#33270f',
   };
@@ -212,21 +212,18 @@ describe('HTML report a11y — WCAG 2.1 AA contrast (spec §8, computed from CSS
     expect(contrastRatio(DARK.alertText, DARK.alertBg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('records section/table border contrast (UI boundary) as a measured limitation', () => {
-    // WCAG 2.1 1.4.11 non-text contrast asks 3:1 for UI component boundaries.
-    // Current palette borders are decorative dividers (content is separated by
-    // spacing/headings too); measured ratios are below 3:1 — documented as a
-    // limitation, not a src change (P6.5 scope = tests/docs only).
+  it('meets WCAG 1.4.11 3:1 section/table border contrast (UI boundary) in both palettes', () => {
+    // WCAG 2.1 1.4.11 non-text contrast asks 3:1 for UI component boundaries
+    // (section/finding/table borders); fixed in Milestone M (owner decision,
+    // 2026-12-20) — palette change in STYLES (src/reporters/html.ts).
     const lightBorder = contrastRatio(LIGHT.border, LIGHT.bg);
     const darkBorder = contrastRatio(DARK.border, DARK.bg);
-    expect(lightBorder).toBeGreaterThan(1);
-    expect(lightBorder).toBeLessThan(3);
-    expect(darkBorder).toBeGreaterThan(1);
-    expect(darkBorder).toBeLessThan(3);
+    expect(lightBorder).toBeGreaterThanOrEqual(3);
+    expect(darkBorder).toBeGreaterThanOrEqual(3);
     // keep the actual ratios visible in test output for the validation record
     // eslint-disable-next-line no-console
     console.log(
-      `P6.5 border contrast (limitation): light=${lightBorder.toFixed(2)} dark=${darkBorder.toFixed(2)} (WCAG 1.4.11 target 3:1)`,
+      `M.1 border contrast: light=${lightBorder.toFixed(2)} dark=${darkBorder.toFixed(2)} (WCAG 1.4.11 target 3:1)`,
     );
   });
 

@@ -1083,7 +1083,7 @@ const STYLES = `
 body { margin: 0; padding: 1rem; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; color: #1a1a1a; background: #ffffff; }
 main { max-width: 72rem; margin: 0 auto; }
 header, nav, footer { max-width: 72rem; margin: 0 auto 1rem; }
-section { border: 1px solid #c9ced6; border-radius: 0.4rem; padding: 1rem; margin: 0 0 1rem; }
+section { border: 1px solid #90959d; border-radius: 0.4rem; padding: 1rem; margin: 0 0 1rem; }
 h1 { font-size: 1.5rem; }
 h2 { font-size: 1.2rem; margin-top: 0; }
 h3 { font-size: 1.05rem; }
@@ -1097,20 +1097,20 @@ a:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visib
 .counts, .policy-note, .rule-authored-note, .limitations-note { font-size: 0.95rem; }
 .filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin: 0.75rem 0; }
 .filter-field { display: inline-flex; flex-direction: column; }
-.finding { border-top: 1px solid #c9ced6; padding: 0.5rem 0; }
+.finding { border-top: 1px solid #90959d; padding: 0.5rem 0; }
 .finding details summary { cursor: pointer; }
 .finding-fields { display: grid; grid-template-columns: minmax(10rem, 15rem) 1fr; gap: 0.25rem 0.75rem; }
 .finding-fields dt { font-weight: 700; }
 .finding-fields dd { margin: 0; overflow-wrap: anywhere; }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
-th, td { border: 1px solid #c9ced6; padding: 0.35rem 0.5rem; text-align: left; vertical-align: top; }
+th, td { border: 1px solid #90959d; padding: 0.35rem 0.5rem; text-align: left; vertical-align: top; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 40rem) { .finding-fields { grid-template-columns: 1fr; } }
 @media (prefers-color-scheme: dark) {
   body { color: #f2f2f2; background: #111111; }
   a { color: #8ecbff; }
-  section, .finding, th, td { border-color: #4a4f57; }
+  section, .finding, th, td { border-color: #5c6169; }
   .alert { background: #33270f; border-left-color: #ffb65c; }
   .skip-link { background: #111111; }
   a:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visible { outline-color: #8ecbff; }

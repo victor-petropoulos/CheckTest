@@ -332,5 +332,6 @@ The installed CLI (`npm i -g checktest-cli`) behaves identically; use
 
 Accessibility and large-report validation for the shipped viewer, including
 documented manual-only surfaces (live screen-reader, rendered contrast) and
-the spec §8 lazy-rendering deviation deferred to Milestone M, are recorded in
+the spec §8 lazy-rendering deviation (resolved at Milestone M 2026-12-20:
+keep-documented per D-20261220-9; criterion remains UNMET), are recorded in
 [report-viewer-a11y-validation.md](./report-viewer-a11y-validation.md).
