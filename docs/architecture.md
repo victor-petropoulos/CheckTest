@@ -7,7 +7,7 @@ consumers who need to trace the evaluation flow from CLI invocation to report.
 below were audited at that historical baseline and may drift at current HEAD (package
 version 2.10.1 at last check, 2026-12-21) — verify before relying. This document maps
 responsibilities and stages; it authors no new policy. Where it restates a
-guarantee that lives in docs/product-contract.md, the
+guarantee that lives in [docs/product-contract.md](product-contract.md), the
 contract is the authority and this document is the map.
 
 Verdict, evidence, rule, and evidence-model semantics are specified in
@@ -135,7 +135,7 @@ How this holds in the implementation:
 
 - JSON: `toJson` is serialization only; the envelope keeps `analysisStatus`,
   `evaluationStatus` and `completeness` top-level and separate from
-  `ruleResults` (`docs/product-contract.md` §3, §5.3); every finding carries its
+  `ruleResults` ([docs/product-contract.md](product-contract.md) §3, §5.3); every finding carries its
   `reason` (`src/core/result.ts:77` comment, `RuleFinding.reason` `:81`). Wire version
   `REPORT_SCHEMA_VERSION = '0.6'`, additive-only changes (`src/reporters/json.ts:43-52`,
   key emitted `:412`).
@@ -144,13 +144,13 @@ How this holds in the implementation:
   FAIL→`warning`, INDETERMINATE→`note`, PASS/N-A→`none`
   (`src/reporters/sarif.ts:79-84`). UNSUPPORTED/FAILED analyses surface as
   diagnostics, not as invented findings (`docs/limitations.md` §SARIF section,
-  §286-316 as cited by `docs/product-contract.md` §5.4).
+  §286-316 as cited by [docs/product-contract.md](product-contract.md) §5.4).
 - CLI summary and exit codes are covered by the exit-code contract
-  (`docs/product-contract.md` §6): exit 0 ≠ PASS.
+  ([docs/product-contract.md](product-contract.md) §6): exit 0 ≠ PASS.
 
 The two formats render the same underlying evaluation facts; presentation may
 differ in detail but must not contradict the result model. The report shape
-itself is owned by docs/product-contract.md and the authoritative reporting-contract document; this document does not restate the schema.
+itself is owned by [docs/product-contract.md](product-contract.md) and the authoritative [reporting-contract document](reporting-contract.md); this document does not restate the schema.
 
 ---
 
