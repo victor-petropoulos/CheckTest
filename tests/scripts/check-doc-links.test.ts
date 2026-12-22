@@ -9,7 +9,11 @@ import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import {
   GATE_FILES,
+  checkAdapterCapabilities,
   checkAdrIndex,
+  checkCliCommands,
+  checkConfigConsistency,
+  checkDocClaims,
   checkDocs,
   checkLinks,
   checkRepoPaths,
@@ -19,6 +23,7 @@ import {
   headingSlugs,
   run,
   slugify,
+  Issue,
 } from '../../scripts/check-doc-links';
 
 const repoRoot = join(__dirname, '..', '..');
@@ -598,6 +603,331 @@ describe('anchor and image validation via the issue model (Layer A)', () => {
     write('a.md', '[out](../../outside.md)\n');
     expect(checkDocs(root, ['a.md'])).toEqual([
       expect.objectContaining({ check: 'link-escapes-repo', severity: 'error', file: 'a.md', line: 1 }),
+    ]);
+  });
+});
+
+const CONFIG_TS_FIXTURE = [
+  'function parseJsonTopLevel(parsed: Record<string, unknown>): Record<string, unknown> {',
+  '  for (const key of Object.keys(parsed)) {',
+  "    if (key !== 'rules' && key !== 'sourceRevision' && key !== 'frameworkOverride' && key !== 'policy') {",
+  "      throw new UsageError(`invalid --config: unknown top-level key '${key}'`);",
+  '    }',
+  '  }',
+  '  return parsed;',
+  '}',
+  "const RULE_OVERRIDE_KEYS = ['enabled', 'thresholds', 'severity', 'execution_proof', 'mock_dependency_flag'] as const;",
+  "const THRESHOLD_KEYS = ['passAtLeast', 'failAtMost'] as const;",
+  "const VALID_SEVERITIES = ['error', 'warning', 'info'] as const;",
+  '',
+].join('\n');
+
+describe('CLI command consistency (Layer D)', () => {
+  let root: string;
+  const write = (rel: string, content: string): void => {
+    const abs = join(root, rel);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, content);
+  };
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'ct-cli-'));
+    write(
+      'src/cli.ts',
+      [
+        'function main(argv: string[]) {',
+        '  let args = argv;',
+        "  if (args[0] === 'check') {",
+        '    args = args.slice(1);',
+        '  }',
+        '  switch (args[0]) {',
+        "    case 'doctor':",
+        '      return runDoctor(args.slice(1));',
+        "    case 'plan':",
+        '      return runPlan(args.slice(1));',
+        '  }',
+        '}',
+      ].join('\n'),
+    );
+  });
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('passes when documented commands match the dispatch switch', () => {
+    write('a.md', 'Run `checktest doctor --json`, checktest plan --test <file>, or checktest check --test <file>.\n');
+    expect(checkCliCommands(root, ['a.md'])).toEqual([]);
+  });
+
+  it('warns on a documented command that has no dispatch case', () => {
+    write('a.md', 'Probe with `checktest frobnicate --test <file>`.\n');
+    expect(checkCliCommands(root, ['a.md'])).toEqual([
+      {
+        check: 'cli-command-unknown',
+        severity: 'warning',
+        file: 'a.md',
+        line: 1,
+        message: 'Documented CLI command is not dispatched by src/cli.ts: frobnicate',
+        evidence: { command: 'frobnicate' },
+        suggestedAction: 'Verify the command name or update the documentation.',
+        autofix: false,
+      },
+    ]);
+  });
+
+  it('does not flag flag tokens or the implicit check subcommand', () => {
+    write('a.md', 'Use `checktest check --test <file>`, `checktest --help`, or `checktest --version`.\n');
+    expect(checkCliCommands(root, ['a.md'])).toEqual([]);
+  });
+});
+
+describe('config documentation consistency (Layer D)', () => {
+  let root: string;
+  const write = (rel: string, content: string): void => {
+    const abs = join(root, rel);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, content);
+  };
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'ct-config-'));
+    write('src/core/config.ts', CONFIG_TS_FIXTURE);
+    write('src/rules/ct-int-003.ts', 'return context.rule?.execution_proof === false ? undefined : x;\n');
+    write('src/rules/ct-int-005.ts', 'mock_dependency_flag: true,\n');
+    write('schemas/baseline.schema.json', '{"properties":{"baselineFormatVersion":{"const":1}}}\n');
+  });
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('passes when documented keys, enum, default, and example match the parser', () => {
+    write(
+      'a.md',
+      [
+        'Top-level keys are `rules`, `sourceRevision`, `frameworkOverride`, and `policy`.',
+        '',
+        "Each rule entry is an override with the keys `enabled`, `thresholds` (`{ passAtLeast?, failAtMost? }`), `severity` (`'error' | 'warning' | 'info'`), `execution_proof`, and `mock_dependency_flag`.",
+        'The `execution_proof` kill-switch default ON. Unknown top-level keys are rejected.',
+        'The `baselineFormatVersion: 1` discriminator is stable.',
+        '',
+        '```json',
+        '{"rules":{"CT-INT-001":{"enabled":false,"severity":"warning","thresholds":{"passAtLeast":1}}}}',
+        '```',
+        '',
+      ].join('\n'),
+    );
+    expect(checkConfigConsistency(root, ['a.md'])).toEqual([]);
+  });
+
+  it('warns when the documented key inventory omits or invents keys', () => {
+    write(
+      'a.md',
+      [
+        'Top-level keys are `rules` and `sourceRevision`.',
+        'Each rule entry permits override keys — `enabled`, `thresholds`, and `severity`.',
+        '',
+      ].join('\n'),
+    );
+    const issues = checkConfigConsistency(root, ['a.md']);
+    expect(issues.map((i: Issue) => [i.check, i.line, i.evidence])).toEqual([
+      ['config-key-undocumented', 1, { key: 'frameworkOverride', scope: 'top-level' }],
+      ['config-key-undocumented', 1, { key: 'policy', scope: 'top-level' }],
+      ['config-key-undocumented', 2, { key: 'execution_proof', scope: 'rule override' }],
+      ['config-key-undocumented', 2, { key: 'mock_dependency_flag', scope: 'rule override' }],
+    ]);
+  });
+
+  it('warns on unknown config keys, invalid severity enum, and a drifted default', () => {
+    write(
+      'a.md',
+      [
+        'The `execution_proof` kill-switch default OFF.',
+        '',
+        '```json',
+        '{"rules":{"CT-INT-001":{"frobnicate":true,"severity":"fatal"}}}',
+        '```',
+        '',
+      ].join('\n'),
+    );
+    const issues = checkConfigConsistency(root, ['a.md']);
+    expect(issues.map((i: Issue) => [i.check, i.line, i.evidence])).toEqual([
+      ['config-default-drift', 1, { key: 'execution_proof', documented: 'OFF', canonical: 'ON' }],
+      ['config-key-unknown', 4, { key: 'frobnicate', scope: 'rule override' }],
+      ['config-enum-invalid', 4, { value: 'fatal', allowed: ['error', 'warning', 'info'] }],
+    ]);
+  });
+
+  it('warns on a stale quoted RULE_OVERRIDE_KEYS literal and stale baseline version', () => {
+    write(
+      'a.md',
+      [
+        "The parser rejects keys outside `RULE_OVERRIDE_KEYS = ['enabled', 'thresholds', 'severity', 'execution_proof']`.",
+        'Docs cite `baselineFormatVersion: 2` as the format.',
+        '',
+      ].join('\n'),
+    );
+    const issues = checkConfigConsistency(root, ['a.md']);
+    expect(issues.map((i: Issue) => [i.check, i.line, i.evidence])).toEqual([
+      ['config-key-undocumented', 1, { key: 'mock_dependency_flag', scope: 'rule override' }],
+      ['baseline-format-version-stale', 2, { cited: 2, expected: 1 }],
+    ]);
+  });
+});
+
+const CAPABILITIES_TS_FIXTURE = [
+  '/** capability vocabulary */',
+  "export const SUPPORTED_FRAMEWORKS: readonly string[] = ['jest', 'vitest'];",
+  "export const SUPPORTED_ASSERTION_FORMS: readonly string[] = ['expect-to-be', 'expect-to-equal'];",
+  '',
+].join('\n');
+
+const MATRIX_HEADER =
+  '| Language + framework | Feature / evidence type | TypeScript adapter | Python adapter | Grounding |\n| --- | --- | --- | --- | --- |\n';
+
+describe('adapter capability consistency (Layer E)', () => {
+  let root: string;
+  const write = (rel: string, content: string): void => {
+    const abs = join(root, rel);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, content);
+  };
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'ct-capability-'));
+    write('src/adapters/typescript/capabilities.ts', CAPABILITIES_TS_FIXTURE);
+    write(
+      'src/adapters/python/capabilities.ts',
+      "export const SUPPORTED_FRAMEWORKS: readonly string[] = ['pytest'];\nexport const SUPPORTED_ASSERTION_FORMS: readonly string[] = ['assert'];\n",
+    );
+  });
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('passes when the matrix rows match the declared framework and form counts', () => {
+    write(
+      'docs/adapter-capability-matrix.md',
+      [
+        '# Adapter capability matrix',
+        '',
+        `${MATRIX_HEADER}| TypeScript / jest | framework claim | SUPPORTED | NOT_APPLICABLE | probe |`,
+        '| TypeScript / vitest | discovery | PARTIALLY_SUPPORTED | NOT_APPLICABLE | probe |',
+        '| TypeScript / any | assertion forms (declared vocabulary) | PARTIALLY_SUPPORTED | NOT_APPLICABLE | 2 forms declared |',
+        '| Python / pytest | descriptor | NOT_APPLICABLE | PARTIALLY_SUPPORTED | 1 form declared |',
+        '',
+      ].join('\n'),
+    );
+    expect(checkAdapterCapabilities(root)).toEqual([]);
+  });
+
+  it('warns on claimed-but-undeclared framework and stale form count', () => {
+    write(
+      'docs/adapter-capability-matrix.md',
+      [
+        '# Adapter capability matrix',
+        '',
+        `${MATRIX_HEADER}| TypeScript / jest | framework claim | SUPPORTED | NOT_APPLICABLE | probe |`,
+        '| TypeScript / vitest | discovery | PARTIALLY_SUPPORTED | NOT_APPLICABLE | probe |',
+        '| TypeScript / mocha | framework claim | NOT_VERIFIED | NOT_APPLICABLE | probe |',
+        '| TypeScript / any | assertion forms (declared vocabulary) | PARTIALLY_SUPPORTED | NOT_APPLICABLE | 11 forms declared |',
+        '| Python / pytest | descriptor | NOT_APPLICABLE | PARTIALLY_SUPPORTED | 1 form declared |',
+        '',
+      ].join('\n'),
+    );
+    const issues = checkAdapterCapabilities(root);
+    expect(issues.map((i: Issue) => [i.check, i.line, i.evidence])).toEqual([
+      ['capability-form-count-stale', 8, { adapter: 'typescript', cited: 11, actual: 2 }],
+      ['capability-claimed-undeclared', 7, { adapter: 'typescript', framework: 'mocha' }],
+    ]);
+  });
+
+  it('warns on a generic disabled-test claim only in user-facing docs', () => {
+    // User-facing scope: only docs named in scripts/export-public-repo.sh ALLOWLIST
+    // (plus README.md) are scanned — capability claims matter where users read them.
+    write('scripts/export-public-repo.sh', 'ALLOWLIST=(\n  "docs/guide.md"\n  "docs/ok.md"\n)\n');
+    write('docs/guide.md', 'CheckTest supports disabled-test detection works everywhere.\n');
+    write(
+      'docs/ok.md',
+      'Generic claim: disabled-test detection works everywhere.\nPython skips are a documented limitation.\n',
+    );
+    write('docs/planning-notes.md', 'Internal planning: disabled-test detection works everywhere.\n');
+    const issues = checkAdapterCapabilities(root);
+    // Filter to only python-limitation-claim issues
+    const pyIssues = issues.filter((i) => i.check === 'python-limitation-claim');
+    expect(pyIssues.map((i) => [i.check, i.file, i.line])).toEqual([
+      ['python-limitation-claim', 'docs/guide.md', 1],
+      ['python-limitation-claim', 'docs/ok.md', 1],
+    ]);
+  });
+
+  it('exempts user-facing docs carrying the HISTORICAL banner', () => {
+    write(
+      'scripts/export-public-repo.sh',
+      'ALLOWLIST=(\n  "docs/guide.md"\n  "docs/status.md"\n  "docs/missing.md"\n)\n',
+    );
+    write('docs/guide.md', '> **HISTORICAL** — superseded draft.\n\nDisabled-test detection works everywhere.\n');
+    write('docs/status.md', '**Status:** historical\n\nDisabled-test detection works everywhere.\n');
+    expect(checkAdapterCapabilities(root).filter((i) => i.check === 'python-limitation-claim')).toEqual([]);
+  });
+});
+
+describe('documentation claims (Layer G)', () => {
+  let root: string;
+  const write = (rel: string, content: string): void => {
+    const abs = join(root, rel);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, content);
+  };
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'ct-claims-'));
+  });
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('flags a curated claim phrase for human review', () => {
+    write('a.md', 'CheckTest identifies flaky tests from static signals.\n');
+    expect(checkDocClaims(root, ['a.md'])).toEqual([
+      {
+        check: 'claim-needs-review',
+        severity: 'warning',
+        file: 'a.md',
+        line: 1,
+        message: 'Claim needs human review (flaky-test-identification): identifies flaky tests',
+        evidence: { pattern: 'flaky-test-identification', matched: 'identifies flaky tests' },
+        suggestedAction:
+          'Manually verify the claim against adapter capabilities (docs/development-path.md Documentation maintenance checklist).',
+        autofix: false,
+      },
+    ]);
+  });
+
+  it('defaults to GATE_FILES and skips absent files', () => {
+    write('README.md', 'The checker validates local links and anchors.\n');
+    expect(checkDocClaims(root)).toEqual([]);
+  });
+
+  it('flags curated claim phrases even in quoted examples (flags only, no semantic judgment)', () => {
+    write(
+      'a.md',
+      [
+        'The checker validates local links and anchors.',
+        'A quoted example: "the analysis detects duplicate assertions".',
+        'Formatters may mention `this command is the recommended workflow` in docs.',
+        '',
+      ].join('\n'),
+    );
+    const issues = checkDocClaims(root, ['a.md']);
+    expect(issues.map((i: Issue) => [i.check, i.line, i.evidence.pattern])).toEqual([
+      ['claim-needs-review', 2, 'duplicate-assertions'],
+      ['claim-needs-review', 3, 'recommended-workflow'],
+    ]);
+  });
+
+  it('orders mixed severities deterministically by file, line, and check', () => {
+    write('a.md', 'CheckTest identifies flaky tests.\n\nThe checker supports [ok](./b.md).\n\n[dead](./gone.md)\n');
+    write('b.md', 'ok\n');
+    const issues = checkDocs(root, ['a.md']);
+    expect(issues.map((i: Issue) => [i.file, i.line, i.check, i.severity])).toEqual([
+      ['a.md', 1, 'claim-needs-review', 'warning'],
+      ['a.md', 5, 'link-dead-path', 'error'],
     ]);
   });
 });
