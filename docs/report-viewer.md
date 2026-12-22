@@ -300,6 +300,460 @@ Policy disposition not available — policy was not evaluated.
 (Sections 2–5 of the Markdown summary contain the same scope/limitation/evidence
 lines as the HTML report; abridged here.)
 
+## Full JSON examples
+
+The default `--format json` report is the authoritative machine interface
+([reporting-contract.md](./reporting-contract.md)). The full envelope below is
+verbatim CLI output at package `2.10.1` (`schemaVersion` 0.6).
+
+### Single declaration
+
+`checktest check --test examples/agent-workflow/fixtures/sample.ts --type UNIT`
+(exit `0`) over the `examples/agent-workflow` fixture — one `it` with a
+straight-line `expect(...).toBe(110)` assertion:
+
+```json
+{
+  "test": {
+    "id": "examples/agent-workflow/fixtures/sample.ts",
+    "name": "sample.ts",
+    "file": "examples/agent-workflow/fixtures/sample.ts",
+    "language": "typescript",
+    "framework": "jest",
+    "type": "UNIT"
+  },
+  "analysisStatus": "SUCCESS",
+  "evaluationStatus": "EVALUATED",
+  "completeness": "COMPLETE",
+  "scope": "test-body",
+  "test_type": {
+    "value": "UNIT",
+    "source": "EXPLICIT"
+  },
+  "capabilities": {
+    "assertion_forms": "AVAILABLE",
+    "custom_helper_resolution": "UNAVAILABLE",
+    "runtime_execution": "UNAVAILABLE",
+    "framework_detection": "PARTIAL"
+  },
+  "evidence": {
+    "assertion_count": {
+      "value": 1,
+      "availability": "KNOWN",
+      "provenance": "DIRECT",
+      "source": "typescript-jest-adapter",
+      "collector_version": "0.1.0",
+      "scope": "test-body",
+      "coverage": {
+        "status": "COMPLETE",
+        "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
+        "supported_assertion_forms": [
+          "expect-to-be",
+          "expect-to-equal",
+          "expect-to-be-truthy",
+          "expect-to-be-falsy",
+          "expect-to-throw",
+          "expect-rejects-to-throw",
+          "expect-to-match-snapshot",
+          "expect-to-contain",
+          "expect-matcher-utils",
+          "expect-to-match-object",
+          "expect-to-have-been-called-times",
+          "expect-to-be-undefined",
+          "expect-to-have-property",
+          "expect-to-be-defined",
+          "expect-to-have-length",
+          "expect-to-be-greater-than",
+          "expect-to-be-null",
+          "expect-to-match",
+          "expect-to-have-been-called",
+          "expect-to-have-been-called-with",
+          "expect-to-match-inline-snapshot",
+          "expect-to-be-greater-than-or-equal",
+          "expect-to-be-less-than",
+          "expect-to-be-less-than-or-equal",
+          "expect-to-be-close-to",
+          "expect-to-be-instance-of",
+          "expect-to-strict-equal",
+          "expect-to-be-type-of",
+          "expect-to-have-been-last-called-with",
+          "expect-to-have-been-nth-called-with",
+          "expect-not-to-be-less-than",
+          "expect-not-to-be-less-than-or-equal",
+          "expect-not-to-be-close-to",
+          "expect-not-to-be-instance-of",
+          "expect-not-to-strict-equal",
+          "expect-not-to-be-type-of",
+          "expect-not-to-have-been-called",
+          "expect-not-to-be",
+          "expect-not-to-contain",
+          "expect-not-to-have-property",
+          "expect-not-to-be-null",
+          "expect-not-to-throw",
+          "supertest-expect-status",
+          "supertest-expect-body",
+          "chai-to-equal",
+          "should-to-equal"
+        ]
+      },
+      "reason": "framework 'jest' derived from bare-global test declarations and expect() usage with no framework import; bare globals cannot distinguish jest from mocha/chai/jasmine, so assertions are counted only when the matcher matches a supported form",
+      "location": {
+        "file": "examples/agent-workflow/fixtures/sample.ts",
+        "line": 5
+      },
+      "evidenceStrength": "EXECUTION_ESTABLISHED",
+      "evidence_id": "file:assertion_count",
+      "origin": "static_collector"
+    },
+    "unestablished_assertion": {
+      "value": 0,
+      "availability": "KNOWN",
+      "provenance": "DIRECT",
+      "source": "typescript-jest-adapter",
+      "collector_version": "0.1.0",
+      "scope": "test-body",
+      "coverage": {
+        "status": "COMPLETE",
+        "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
+        "supported_assertion_forms": [
+          "expect-to-be",
+          "expect-to-equal",
+          "expect-to-be-truthy",
+          "expect-to-be-falsy",
+          "expect-to-throw",
+          "expect-rejects-to-throw",
+          "expect-to-match-snapshot",
+          "expect-to-contain",
+          "expect-matcher-utils",
+          "expect-to-match-object",
+          "expect-to-have-been-called-times",
+          "expect-to-be-undefined",
+          "expect-to-have-property",
+          "expect-to-be-defined",
+          "expect-to-have-length",
+          "expect-to-be-greater-than",
+          "expect-to-be-null",
+          "expect-to-match",
+          "expect-to-have-been-called",
+          "expect-to-have-been-called-with",
+          "expect-to-match-inline-snapshot",
+          "expect-to-be-greater-than-or-equal",
+          "expect-to-be-less-than",
+          "expect-to-be-less-than-or-equal",
+          "expect-to-be-close-to",
+          "expect-to-be-instance-of",
+          "expect-to-strict-equal",
+          "expect-to-be-type-of",
+          "expect-to-have-been-last-called-with",
+          "expect-to-have-been-nth-called-with",
+          "expect-not-to-be-less-than",
+          "expect-not-to-be-less-than-or-equal",
+          "expect-not-to-be-close-to",
+          "expect-not-to-be-instance-of",
+          "expect-not-to-strict-equal",
+          "expect-not-to-be-type-of",
+          "expect-not-to-have-been-called",
+          "expect-not-to-be",
+          "expect-not-to-contain",
+          "expect-not-to-have-property",
+          "expect-not-to-be-null",
+          "expect-not-to-throw",
+          "supertest-expect-status",
+          "supertest-expect-body",
+          "chai-to-equal",
+          "should-to-equal"
+        ]
+      },
+      "unestablished_assertions": {
+        "count": 0,
+        "reasons": []
+      },
+      "evidenceStrength": "SYNTAX_OBSERVED",
+      "evidence_id": "file:unestablished_assertion",
+      "origin": "static_collector"
+    }
+  },
+  "ruleResults": [
+    {
+      "rule_id": "CT-INT-001",
+      "result": "PASS",
+      "reason": "CT-INT-001: assertion_count=1 >= 1",
+      "evidence": ["assertion_count"],
+      "ruleStatus": "active",
+      "description": "A test should contain at least one executable verification of an observable outcome.",
+      "rationale": "A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence.",
+      "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
+      "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
+      "evidenceStrength": "EXECUTION_ESTABLISHED",
+      "ruleVersion": "1.0",
+      "provenance": "DIRECT",
+      "availability": "KNOWN",
+      "test_id": "examples/agent-workflow/fixtures/sample.ts#it@2:0",
+      "completeness": "COMPLETE",
+      "location": {
+        "file": "examples/agent-workflow/fixtures/sample.ts",
+        "line": 5
+      },
+      "evaluation": {
+        "applicability": "APPLICABLE",
+        "sufficiency": "SUFFICIENT",
+        "reason_code": "THRESHOLD_SATISFIED"
+      },
+      "evidence_refs": ["examples/agent-workflow/fixtures/sample.ts#it@2:0:assertion_count"],
+      "finding_identity": {
+        "finding_id": "v1|CT-INT-001|examples%2Fagent-workflow%2Ffixtures%2Fsample.ts|jest|it||adds%20tax%20to%20the%20subtotal|",
+        "status": "resolved",
+        "basis": "declaration",
+        "confidence": "medium",
+        "subject": {
+          "file": "examples/agent-workflow/fixtures/sample.ts",
+          "framework": "jest",
+          "kind": "it",
+          "name": "adds tax to the subtotal"
+        }
+      }
+    }
+  ],
+  "schemaVersion": "0.6",
+  "run_identity": {
+    "id": "run:c79554d73ea3e12d",
+    "revPinned": false
+  },
+  "adapter": "typescript-jest-adapter",
+  "decidedBy": "manifest",
+  "config": {
+    "fingerprint": "sha256:c374d038a2c4c449e7edd99effbae3116520c58c1d56fe9c02f3cf764e337aff",
+    "summary": {
+      "rules": ["CT-INT-001"],
+      "type": "UNIT",
+      "adapter": "typescript-jest-adapter"
+    }
+  },
+  "testResults": [
+    {
+      "test": {
+        "id": "examples/agent-workflow/fixtures/sample.ts#it@2:0",
+        "name": "adds tax to the subtotal",
+        "line": 2,
+        "declaration": "it"
+      },
+      "analysisStatus": "SUCCESS",
+      "evaluationStatus": "EVALUATED",
+      "completeness": "COMPLETE",
+      "evidence": {
+        "assertion_count": {
+          "value": 1,
+          "availability": "KNOWN",
+          "provenance": "DIRECT",
+          "source": "typescript-jest-adapter",
+          "collector_version": "0.1.0",
+          "scope": "test-body",
+          "coverage": {
+            "status": "COMPLETE",
+            "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
+            "supported_assertion_forms": [
+              "expect-to-be",
+              "expect-to-equal",
+              "expect-to-be-truthy",
+              "expect-to-be-falsy",
+              "expect-to-throw",
+              "expect-rejects-to-throw",
+              "expect-to-match-snapshot",
+              "expect-to-contain",
+              "expect-matcher-utils",
+              "expect-to-match-object",
+              "expect-to-have-been-called-times",
+              "expect-to-be-undefined",
+              "expect-to-have-property",
+              "expect-to-be-defined",
+              "expect-to-have-length",
+              "expect-to-be-greater-than",
+              "expect-to-be-null",
+              "expect-to-match",
+              "expect-to-have-been-called",
+              "expect-to-have-been-called-with",
+              "expect-to-match-inline-snapshot",
+              "expect-to-be-greater-than-or-equal",
+              "expect-to-be-less-than",
+              "expect-to-be-less-than-or-equal",
+              "expect-to-be-close-to",
+              "expect-to-be-instance-of",
+              "expect-to-strict-equal",
+              "expect-to-be-type-of",
+              "expect-to-have-been-last-called-with",
+              "expect-to-have-been-nth-called-with",
+              "expect-not-to-be-less-than",
+              "expect-not-to-be-less-than-or-equal",
+              "expect-not-to-be-close-to",
+              "expect-not-to-be-instance-of",
+              "expect-not-to-strict-equal",
+              "expect-not-to-be-type-of",
+              "expect-not-to-have-been-called",
+              "expect-not-to-be",
+              "expect-not-to-contain",
+              "expect-not-to-have-property",
+              "expect-not-to-be-null",
+              "expect-not-to-throw",
+              "supertest-expect-status",
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
+            ]
+          },
+          "location": {
+            "file": "examples/agent-workflow/fixtures/sample.ts",
+            "line": 5
+          },
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "evidence_id": "examples/agent-workflow/fixtures/sample.ts#it@2:0:assertion_count",
+          "origin": "static_collector"
+        },
+        "unestablished_assertion": {
+          "value": 0,
+          "availability": "KNOWN",
+          "provenance": "DIRECT",
+          "source": "typescript-jest-adapter",
+          "collector_version": "0.1.0",
+          "scope": "test-body",
+          "coverage": {
+            "status": "COMPLETE",
+            "supported_frameworks": ["jest", "vitest", "mocha", "bun"],
+            "supported_assertion_forms": [
+              "expect-to-be",
+              "expect-to-equal",
+              "expect-to-be-truthy",
+              "expect-to-be-falsy",
+              "expect-to-throw",
+              "expect-rejects-to-throw",
+              "expect-to-match-snapshot",
+              "expect-to-contain",
+              "expect-matcher-utils",
+              "expect-to-match-object",
+              "expect-to-have-been-called-times",
+              "expect-to-be-undefined",
+              "expect-to-have-property",
+              "expect-to-be-defined",
+              "expect-to-have-length",
+              "expect-to-be-greater-than",
+              "expect-to-be-null",
+              "expect-to-match",
+              "expect-to-have-been-called",
+              "expect-to-have-been-called-with",
+              "expect-to-match-inline-snapshot",
+              "expect-to-be-greater-than-or-equal",
+              "expect-to-be-less-than",
+              "expect-to-be-less-than-or-equal",
+              "expect-to-be-close-to",
+              "expect-to-be-instance-of",
+              "expect-to-strict-equal",
+              "expect-to-be-type-of",
+              "expect-to-have-been-last-called-with",
+              "expect-to-have-been-nth-called-with",
+              "expect-not-to-be-less-than",
+              "expect-not-to-be-less-than-or-equal",
+              "expect-not-to-be-close-to",
+              "expect-not-to-be-instance-of",
+              "expect-not-to-strict-equal",
+              "expect-not-to-be-type-of",
+              "expect-not-to-have-been-called",
+              "expect-not-to-be",
+              "expect-not-to-contain",
+              "expect-not-to-have-property",
+              "expect-not-to-be-null",
+              "expect-not-to-throw",
+              "supertest-expect-status",
+              "supertest-expect-body",
+              "chai-to-equal",
+              "should-to-equal"
+            ]
+          },
+          "unestablished_assertions": {
+            "count": 0,
+            "reasons": []
+          },
+          "evidenceStrength": "SYNTAX_OBSERVED",
+          "evidence_id": "examples/agent-workflow/fixtures/sample.ts#it@2:0:unestablished_assertion",
+          "origin": "static_collector"
+        }
+      },
+      "ruleResults": [
+        {
+          "rule_id": "CT-INT-001",
+          "result": "PASS",
+          "reason": "CT-INT-001: assertion_count=1 >= 1",
+          "evidence": ["assertion_count"],
+          "ruleStatus": "active",
+          "description": "A test should contain at least one executable verification of an observable outcome.",
+          "rationale": "A test without an executable assertion verifies nothing, so its verdict would rest on the absence of evidence.",
+          "limitations": "Executability after return/throw and inside callbacks is unresolved (plan A7); unestablished assertion constructs are excluded from the count, so a helper-built assertion is not established.",
+          "docsUrl": "https://github.com/victor-petropoulos/CheckTest/blob/main/docs/supported-syntax.md#assertion-forms-11-forms-a9",
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "ruleVersion": "1.0",
+          "provenance": "DIRECT",
+          "availability": "KNOWN",
+          "test_id": "examples/agent-workflow/fixtures/sample.ts#it@2:0",
+          "completeness": "COMPLETE",
+          "location": {
+            "file": "examples/agent-workflow/fixtures/sample.ts",
+            "line": 5
+          },
+          "evaluation": {
+            "applicability": "APPLICABLE",
+            "sufficiency": "SUFFICIENT",
+            "reason_code": "THRESHOLD_SATISFIED"
+          },
+          "evidence_refs": ["examples/agent-workflow/fixtures/sample.ts#it@2:0:assertion_count"],
+          "finding_identity": {
+            "finding_id": "v1|CT-INT-001|examples%2Fagent-workflow%2Ffixtures%2Fsample.ts|jest|it||adds%20tax%20to%20the%20subtotal|",
+            "status": "resolved",
+            "basis": "declaration",
+            "confidence": "medium",
+            "subject": {
+              "file": "examples/agent-workflow/fixtures/sample.ts",
+              "framework": "jest",
+              "kind": "it",
+              "name": "adds tax to the subtotal"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "pass": 1,
+    "fail": 0,
+    "indeterminate": 0,
+    "not_applicable": 0,
+    "failed": 0
+  }
+}
+```
+
+**schemaVersion 0.6.** The report envelope carries `run_identity`
+(`{ id, revPinned }`), optional `adapter`, optional `decidedBy` (dispatch layer:
+`flag`/`manifest`/`extension`/`unsupported`), and `config` (`fingerprint`,
+`summary`) keys between `schemaVersion` and `testResults`. Each finding carries
+`ruleVersion`, `evidenceStrength`, `provenance`, `evaluation` (`applicability`,
+`sufficiency`, `reason_code`), `evidence_refs`, and `finding_identity`. The block
+above is the full live envelope for this fixture.
+
+### Two declarations — established and unestablished
+
+The current JSON envelope for `tests/fixtures/int003-probes/probe-mixed.test.ts`
+is the same run whose HTML/Markdown views appear in "Representative output"
+above. It is pinned verbatim as the reporter golden
+`tests/reporters/fixtures/case-26.json` (paths normalized to `<fixture-root>`),
+so it is not duplicated here. Generate it with:
+
+```sh
+node dist/src/cli.js check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type UNIT --no-log
+```
+
+- `established scope` (line 1): straight-line `expect(10).toBe(10)` — executing the test proves the assertion ran, so its `assertion_count` evidence record and its `PASS` finding both carry `evidenceStrength: "EXECUTION_ESTABLISHED"`.
+- `unestablished scope` (line 5): `expect(20).toBe(20)` inside `[1].forEach(...)` — the assertion form is visible in source, but callback execution cannot be established statically. Its evidence record carries `evidenceStrength: "SYNTAX_OBSERVED"` and `unestablished_assertions: { "count": 1, "reasons": [...] }`, and its finding is `INDETERMINATE` (unestablished evidence never produces `FAIL`).
+- The file-level `evidence.assertion_count` aggregate carries the weakest strength (`SYNTAX_OBSERVED`) and `availability: "UNKNOWN"`. Strength and availability are independent axes: a strength value never turns `UNKNOWN` into `KNOWN`. An omitted `evidenceStrength` means no strength value was supplied and MUST NOT be read as `EXECUTION_ESTABLISHED`.
+
 ## Reproduce it yourself
 
 ```sh
