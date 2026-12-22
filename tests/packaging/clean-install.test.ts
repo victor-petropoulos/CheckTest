@@ -24,7 +24,8 @@ describe('packaging (CAM-7)', () => {
     const start = script.indexOf('ALLOWLIST=(');
     const block = script.slice(start, script.indexOf('\n)', start));
     for (const f of pkg.files) {
-      if (f === 'dist') continue;
+      // dist* entries are build artifacts (derived from allowlisted src), not exported paths.
+      if (f === 'dist' || f.startsWith('dist/')) continue;
       // Covered when some allowlist entry is f itself or a subtree of it.
       const covered = (script.match(/"[^"]+"/g) || []).some(
         (q) => q.slice(1, -1) === f || f.startsWith(q.slice(1, -1) + '/'),
