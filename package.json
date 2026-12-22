@@ -11,7 +11,7 @@
     "checktest": "bin/checktest.js"
   },
   "files": [
-    "dist",
+    "dist/src",
     "bin",
     "README.md",
     "LICENSE",

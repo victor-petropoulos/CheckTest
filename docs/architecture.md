@@ -3,7 +3,9 @@
 **Type:** Reference (Diátaxis). **Audience:** contributors, reviewers, and agent
 consumers who need to trace the evaluation flow from CLI invocation to report.
 
-**Baseline:** historical audit at v1.15.0 (`checktest-cli@1.15.0`). Current product baseline: v1.15.3; file:line citations below were audited at the historical baseline and may drift at current HEAD — verify before relying. This document maps
+**Baseline:** historical audit at v1.15.0 (`checktest-cli@1.15.0`). File:line citations
+below were audited at that historical baseline and may drift at current HEAD (package
+version 2.10.1 at last check, 2026-12-21) — verify before relying. This document maps
 responsibilities and stages; it authors no new policy. Where it restates a
 guarantee that lives in docs/product-contract.md, the
 contract is the authority and this document is the map.
