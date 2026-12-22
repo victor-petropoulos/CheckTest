@@ -195,7 +195,7 @@ External-evidence flags: `--coverage-report <path>`, `--coverage-map <from>=<to>
 
 Config is explicit-only: pass `--config <path>`; there is no implicit discovery of `checktest.config.json`.
 
-Top-level keys are `rules`, `sourceRevision`, and `frameworkOverride`. Unknown top-level keys are rejected, and `sourceRevision`/`frameworkOverride` must be strings. The explicit `--framework` flag beats `frameworkOverride`. Each rule entry is an override with the keys `enabled`, `thresholds` (`{ passAtLeast?, failAtMost? }`), `severity` (`'error' | 'warning' | 'info'`), `execution_proof`, and `mock_dependency_flag`:
+Top-level keys are `rules`, `sourceRevision`, `frameworkOverride`, and `policy`. Unknown top-level keys are rejected, and `sourceRevision`/`frameworkOverride` must be strings. `policy` is the optional policy contract v1 section (`docs/policy-contract.md`); when absent there is no policy layer. The explicit `--framework` flag beats `frameworkOverride`. Each rule entry is an override with the keys `enabled`, `thresholds` (`{ passAtLeast?, failAtMost? }`), `severity` (`'error' | 'warning' | 'info'`), `execution_proof`, and `mock_dependency_flag`:
 
 ```json
 {
