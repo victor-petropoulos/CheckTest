@@ -69,11 +69,11 @@ evaluation status, analysis status, completeness (`src/core/result.ts:2-5`,
 `src/core/analysis.ts:4-7`, `docs/product-contract.md` §5).
 
 **CT-DEMO-001 note.** `src/rules/ct-demo-001.ts` exists and exports
-`CT_DEMO_001` (`:17`) but is registered nowhere in `src/` — the seven registered
-rules are the seven `registerRule` calls in `src/cli.ts` `main()` (re-verified
-2026-12-16 at `:1007-1013`): CT-INT-001, CT-INT-003, CT-INT-004, CT-INT-005,
-CT-COV-001, CT-MUT-001, CT-FRESH-001. The unregistered demo rule is the engine's N/A-path witness
-(fixture `case-14-not-applicable`); it stays unregistered. This is the model working as specified, not a gap.
+`CT_DEMO_001` (`:17`) but is registered nowhere in `src/` — the ten registered
+rules are the ten `registerRule` calls in `src/cli.ts` `main()` (re-verified
+2026-12-22): CT-INT-001, CT-INT-003, CT-INT-004, CT-INT-005,
+CT-COV-001, CT-MUT-001, CT-FRESH-001, CT-INT-006, CT-DET-001, CT-EXC-001. The unregistered demo rule is the engine's N/A-path witness
+(fixture `case-14-not-applicable`); it stays unregistered. `CT-DUP-001` is an unregistered DRAFT prototype (NOT a production capability). This is the model working as specified, not a gap.
 
 ---
 

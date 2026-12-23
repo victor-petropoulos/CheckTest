@@ -13,7 +13,7 @@ It is an evidence collector and rule engine, not a judge. Every verdict rests on
 ## What it does
 
 - **Static source analysis (no execution).** Reads one test file (`--test`), collects assertion evidence from the AST, and classifies each test declaration. `--type` is declared by you and never inferred from the file.
-- **Rule evaluation.** Evaluates registered rules against normalized evidence and returns one of four verdicts per finding: `PASS`, `FAIL`, `INDETERMINATE`, or `N/A`. Seven rules are registered today — four integrity checks, one coverage check, one mutation-score check, and one external-artifact freshness check. The [rule catalog](./docs/rules/catalog.md) is the canonical inventory (generated; CI checks it for drift).
+- **Rule evaluation.** Evaluates registered rules against normalized evidence and returns one of four verdicts per finding: `PASS`, `FAIL`, `INDETERMINATE`, or `N/A`. Ten rules are registered today — seven integrity checks, one coverage check, one mutation-score check, and one external-artifact freshness check. The [rule catalog](./docs/rules/catalog.md) is the canonical inventory (generated; CI checks it for drift).
 - **Imported external evidence (parse-only).** Attaches coverage reports (`--coverage-report`), Stryker mutation reports (`--mutation-report`, file-level only), and Jest `--json` reports (`--jest-report`, advisory flaky signal). CheckTest parses these artifacts; it never produces them.
 - **Reports.** JSON (default), SARIF 2.1.0, a self-contained offline HTML report, and a concise Markdown summary; optional baseline comparison in the HTML/Markdown views; optional provenance manifest sidecar.
 - **Read-only probes.** `doctor` (environment and adapter dispatch), `plan` (which rules a file can satisfy and what external evidence they need), and `explain` (a rule's full metadata).
@@ -335,16 +335,16 @@ Adapter: typescript-jest-adapter (manifest) resolved
 
 ### Rule lifecycle and applicability
 
-Rule status is one of `active` (evaluated by default), `draft` (excluded by default; opt in via `--rule <id>`), or `deprecated` (still evaluated and reported until removal; reports carry `deprecatedSince`). All seven registered rules are currently active; no draft or deprecated rule is registered. `src/rules/ct-demo-001.ts` is an unregistered N/A-path stub used only in tests — it is not a shipped rule. See the [rule catalog](./docs/rules/catalog.md) and [docs/evaluation-model.md](./docs/evaluation-model.md) §4.
+Rule status is one of `active` (evaluated by default), `draft` (excluded by default; opt in via `--rule <id>`), or `deprecated` (still evaluated and reported until removal; reports carry `deprecatedSince`). All ten registered rules are currently active; no draft or deprecated rule is registered. `src/rules/ct-demo-001.ts` is an unregistered N/A-path stub used only in tests — it is not a shipped rule. `src/rules/ct-dup-001.ts` is an unregistered DRAFT prototype (NOT a production capability). See the [rule catalog](./docs/rules/catalog.md) and [docs/evaluation-model.md](./docs/evaluation-model.md) §4.
 
 `--type` is caller-declared and never inferred from a file (default `UNKNOWN`; `UNKNOWN` yields `INDETERMINATE`, never `N/A`). Each rule declares `applies_to`, and `registerRule` rejects any declared/derived mismatch, so a registered rule never ships outside its category's allowed set: integrity and coverage rules allow `UNIT`, `COMPONENT`, `INTEGRATION`, `CONTRACT`, `E2E`; mutation rules allow `UNIT` and `COMPONENT` only. See [docs/evaluation-model.md](./docs/evaluation-model.md) §3.
 
-### Running all seven rules on one file
+### Running all ten rules on one file
 
 `--all-rules` evaluates every ACTIVE registered rule in one run (DRAFT rules stay excluded unless also named via `--rule`; there is no `--ruleset`). To emit a separate single-rule report per rule instead, loop over the ids:
 
 ```sh
-for rule in CT-INT-001 CT-INT-003 CT-INT-004 CT-INT-005 CT-COV-001 CT-MUT-001 CT-FRESH-001; do
+for rule in CT-INT-001 CT-INT-003 CT-INT-004 CT-INT-005 CT-COV-001 CT-MUT-001 CT-FRESH-001 CT-INT-006 CT-DET-001 CT-EXC-001; do
   echo "== $rule =="
   checktest --test path/to/file.test.ts --rule "$rule" \
     --coverage-report coverage.json \

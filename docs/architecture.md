@@ -157,7 +157,7 @@ itself is owned by [docs/product-contract.md](product-contract.md) and the autho
 ## 5. Current versus intended
 
 - **Current:** two adapters shipped (TypeScript: jest/vitest/mocha/bun; Python:
-  pytest/unittest), seven registered rules, one analysis scope (`test-body`),
+  pytest/unittest), ten registered rules, one analysis scope (`test-body`),
   single-file `--test` input. There is no repo-wide scan mode and no per-test
   selection beyond the single file.
 - **Expectation-gap resolution status:** the expectation-gap clusters
