@@ -28,6 +28,7 @@ import { CT_INT_004 } from '../src/rules/ct-int-004';
 import { CT_INT_005 } from '../src/rules/ct-int-005';
 import { CT_MUT_001 } from '../src/rules/ct-mut-001';
 import { CT_FRESH_001 } from '../src/rules/ct-fresh-001';
+import { CT_INT_006 } from '../src/rules/ct-int-006';
 import { allRules, registerRule } from '../src/rules/registry';
 
 export const BEGIN_MARKER =
@@ -43,6 +44,7 @@ export const PRODUCTION_RULES: readonly RuleMetadata[] = [
   CT_COV_001,
   CT_MUT_001,
   CT_FRESH_001,
+  CT_INT_006,
 ];
 
 export function registerProductionRules(): void {
