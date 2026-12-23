@@ -49,6 +49,7 @@ import { applyCoverageReport, parseCoverageReport } from '../../src/providers/co
 import { applyMutationReport } from '../../src/providers/mutation';
 import { toJson } from '../../src/reporters/json';
 import { CT_DEMO_001 } from '../../src/rules/ct-demo-001';
+import { CT_EXC_001 } from '../../src/rules/ct-exc-001';
 import { CT_INT_001 } from '../../src/rules/ct-int-001';
 import { getRule, registerRule } from '../../src/rules/registry';
 
@@ -133,6 +134,18 @@ const CASES = [
   // the `vi.*` member-call signal is suppressed, so the file is UNSUPPORTED
   // instead of being mislabelled vitest. case-28 is the globals-only control.
   'case-61-local-vi',
+  // WP3 task 8 (regression pins) — a custom matcher is not one of the
+  // supported assertion forms: the record is INCOMPLETE / UNKNOWN / PARTIAL with
+  // NO value, so CT-INT-001 reports INDETERMINATE (never a silent PASS).
+  'case-62-custom-matcher',
+  // WP3 task 8 — per-declaration CT-EXC-001 exception specificity. The file
+  // scope still PASSes CT-INT-001 (the assertion count is established); the
+  // broadness verdict is per declaration (`decl_rule` / `decl_rule_result`) and
+  // is never laundered into the file scope (contract §5). Dynamic → INDETERMINATE,
+  // base class → FAIL, specific subclass → PASS.
+  'case-63-dynamic-exception',
+  'case-64-broad-exception',
+  'case-65-specific-exception',
 ] as const;
 
 interface ExpectedSidecar {
@@ -166,6 +179,16 @@ interface ExpectedSidecar {
    * line of that finding. Never fabricated; absent when no finding exists.
    */
   evidence_location?: { file_suffix: string; line: number };
+  /**
+   * WP3 task 8 (cases 63-65 only): a per-DECLARATION verdict pin. The rule is
+   * evaluated with `evaluateTests` over each per-declaration scope, separate
+   * from the file-scope `rule` / `rule_result` above — the contract makes
+   * exception specificity a per-declaration signal only
+   * (`docs/rules/ct-exc-001-contract.md` §5), so it must never be laundered
+   * into the file-scope CT-INT-001 verdict.
+   */
+  decl_rule?: string;
+  decl_rule_result?: string;
 }
 
 /** Exact projection the sidecar is compared against. */
@@ -235,6 +258,9 @@ function withStubConflict(analysis: AnalysisOutput, sourceText: string): Analysi
 }
 
 registerRule(CT_INT_001);
+// WP3 task 8: cases 63-65 resolve their per-declaration `decl_rule` through the
+// registry — the same lookup the CLI performs (main() registers CT_EXC_001).
+registerRule(CT_EXC_001);
 
 function load(caseName: string): { path: string; expected: ExpectedSidecar } {
   // The fixture file name lives in the sidecar, so each case directory stays
@@ -256,8 +282,8 @@ function manifestExists(path: string): boolean {
 }
 
 describe('CT-INT-001 fixtures (plan §4)', () => {
-  it('declares exactly the planned cases (41 original + 6 Phase 1d adversarial + 3 matcher-expansion + 2 it.each-literal/dynamic + 1 supertest-local-var + 1 cjs-extension + 2 supertest binding-resolution (TRUE + NEAR-MISS) + 1 bun-standard + 1 local-vi = 58), each with a sidecar', () => {
-    expect(CASES).toHaveLength(58);
+  it('declares exactly the planned cases (41 original + 6 Phase 1d adversarial + 3 matcher-expansion + 2 it.each-literal/dynamic + 1 supertest-local-var + 1 cjs-extension + 2 supertest binding-resolution (TRUE + NEAR-MISS) + 1 bun-standard + 1 local-vi + 1 custom-matcher + 3 exception-specificity = 62), each with a sidecar', () => {
+    expect(CASES).toHaveLength(62);
     for (const caseName of CASES) {
       expect(load(caseName).expected.case).toBe(caseName);
     }
@@ -321,6 +347,22 @@ describe('CT-INT-001 fixtures (plan §4)', () => {
       if (finding !== null) {
         expect(finding.rule_id).toBe(expected.rule);
         expect(finding.reason).not.toBe('');
+      }
+
+      // WP3 task 8 (cases 63-65): per-DECLARATION verdict pin. The rule reads
+      // the additive, present-only `exception_specificity` field on the
+      // per-declaration `assertion_count` record; the verdict is per declaration
+      // by contract (`docs/rules/ct-exc-001-contract.md` §5) and is never
+      // laundered into the file-scope verdict asserted above.
+      if (expected.decl_rule !== undefined) {
+        const declRule = getRule(expected.decl_rule);
+        expect(declRule).toBeDefined();
+        const evaluations = evaluateTests(declRule as NonNullable<typeof declRule>, analysis);
+        expect(evaluations).toHaveLength(1);
+        expect(evaluations[0].test).not.toBeNull();
+        expect(evaluations[0].finding?.rule_id).toBe(expected.decl_rule);
+        expect(evaluations[0].finding?.result).toBe(expected.decl_rule_result);
+        expect(evaluations[0].finding?.reason).not.toBe('');
       }
     });
   });
