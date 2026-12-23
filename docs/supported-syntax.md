@@ -303,6 +303,25 @@ Every collected declaration gets identity `<file>#<name>@<line>` with `declarati
 
 **Source:** `src/adapters/python/collector.ts:315-319` (`isTestFunction` — a `function_definition` whose `name` starts with `test_`), `:372-380` (`class_definition` whose `name` starts with `Test`, members scanned for `test_*` methods), `:668-674` (declaration identity).
 
+### Python declaration state (WP3, CT-INT-006)
+
+The Python adapter recognizes state-modifier decorators and records a present-only `declaration_state` on the per-declaration `assertion_count` record, classified by `classifyPythonDeclarationState` in `src/adapters/python/support.ts` (both substrates):
+
+| Decorator form              | Classification          | `condition_evaluable` |
+| --------------------------- | ----------------------- | --------------------- |
+| `@pytest.mark.skip`         | `unconditional-skip`    | false                 |
+| `@unittest.skip`            | `unconditional-skip`    | false                 |
+| `@pytest.mark.xfail`        | `xfail`                 | false                 |
+| `@unittest.expectedFailure` | `xfail`                 | false                 |
+| `@pytest.mark.skipif(cond)` | `conditional-uncertain` | false                 |
+| `@unittest.skipIf(cond)`    | `conditional-uncertain` | false                 |
+
+Ceilings (stated honestly, no generic "disabled-test detection works everywhere" claim):
+
+- **Class-level `@unittest.skip` is NOT inherited to methods** — a skip on the class does not mark its methods skipped; only method-level decorators classify.
+- **Conditional forms are `conditional-uncertain` with `condition_evaluable: false`** — no static condition evaluator exists, so the condition source is preserved verbatim and never evaluated.
+- Recognition is exact dotted form only (`pytest.mark.skipif`, `unittest.skipIf`, …); anything else returns `undefined` (present-only, no guessing). Both tree-sitter walk and the python3-ast fallback carry the same set.
+
 ### Assertion forms
 
 | Form ID                  | Syntax example                         |

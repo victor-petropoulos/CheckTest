@@ -1133,3 +1133,32 @@ stage:
 pinned by `tests/baseline/` (`validate.test.ts`, `storage.test.ts`,
 `project.test.ts`, `cli.test.ts`, `compare.test.ts`,
 `comparability.test.ts`, `report.test.ts`).
+
+---
+
+## 51. Python declaration state (skip/xfail) — ceilings, WP3
+
+Python skip/xfail detection is static and subject to two stated ceilings (no generic "disabled-test detection works everywhere" claim):
+
+- **Class-level `@unittest.skip` is NOT inherited to methods.** A skip decorator on the class does not mark its `test_*` methods skipped; only method-level decorators classify. `classifyPythonDeclarationState` in `src/adapters/python/support.ts` reads decorators attached to the function node (tree-sitter walk and python3-ast fallback) and never propagates class-level state.
+- **Conditional forms are `conditional-uncertain` with `condition_evaluable: false`.** `@pytest.mark.skipif(cond)` / `@unittest.skipIf(cond)` preserve the condition source verbatim; no static condition evaluator exists, so the condition is never evaluated and never resolves to a verdict on its own.
+
+Recognized forms (both substrates): `pytest.mark.skip`, `pytest.mark.skipif`, `pytest.mark.xfail`, `unittest.skip`, `unittest.skipIf`, `unittest.expectedFailure`. Anything else returns `undefined` (present-only, no guessing).
+
+**Source:** `src/adapters/python/support.ts` (`classifyPythonDeclarationState`), `src/adapters/python/collector.ts` (`pythonDeclarationState`, `decoratorNodes`); `docs/supported-syntax.md` (Python declaration state subsection); `docs/rules/ct-int-006-contract.md` §3/§9.
+
+---
+
+## 52. Python adapter does not collect nondeterminism signals (WP3)
+
+The TypeScript adapter collects nondeterminism signals (CT-DET-001: unseeded `Math.random` → warning; `Date.now`/`performance.now` etc per ADR-056; seeded/fake-timers → info) via `collectNondeterminismSignals` in `src/adapters/typescript/collector.ts`. The Python adapter does **not**: `random.random()` and similar calls are unrecognized, and `src/adapters/python/collector.ts` attaches no `nondeterminism_signal` field. A Python test that uses unseeded randomness or wall-clock reads is therefore not flagged by CT-DET-001. This is a stated limitation, not a silent pass.
+
+**Source:** `src/adapters/typescript/collector.ts` (`collectNondeterminismSignals`), `src/adapters/python/collector.ts` (no `nondeterminism_signal` attachment); `docs/adr/ADR-056-nondeterminism-signal-set.md`.
+
+---
+
+## 53. Exception specificity scope parity (WP3)
+
+`exception_specificity` is per-declaration only (contract `docs/rules/ct-exc-001-contract.md` §evidence-type). Both adapters attach it to per-declaration `assertion_count` records (TS: `toThrow`/`rejects.toThrow`; Python: `pytest.raises`/`assertRaises`). Neither adapter's file-level/subject aggregate record carries it: the file-scope hook returns INDETERMINATE via absentSignalVerdict. (An earlier "TS file-level carries it" claim could not be verified against `src/adapters/typescript/collector.ts` — the aggregate record there carries no `exception_specificity`, matching the Python subject record and the contract; `tests/rules/wp3-task8-regression.test.ts` pins the absence.)
+
+**Source:** `src/adapters/typescript/collector.ts` (per-declaration attachment only), `src/adapters/python/collector.ts` (`buildSubjectEvidence` carries none), `tests/rules/wp3-task8-regression.test.ts` ("file-scope verdicts are per-declaration-only").
