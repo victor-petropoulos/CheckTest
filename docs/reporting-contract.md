@@ -343,6 +343,13 @@ Commands:
 
 Exit codes: `0` = at least one scope reached EVALUATED (any verdict, including FAIL); `2` = the single no-verdict bucket (all scopes aborted, zero scopes, no adapter matched); `1` = usage error or crash. See §4.8 and `docs/exit-codes.md`.
 
+Doctor env mode (`checktest doctor --json` without `--test`) carries an additive
+`agentSkill` key (`probeAgentSkill` in `src/cli.ts`): `{ "status": "present",
+"path": "<absolute path to .agents/skills/using-checktest/SKILL.md>" }`, or
+`{ "status": "absent", "path": null, "remediation": "..." }` when the bundled
+skill file is missing. Env mode only — dispatch mode (`doctor --test`) is
+unchanged. Additive key; `schemaVersion` stays 0.6.
+
 Report-field disambiguation (analysisStatus / evaluationStatus / exit code):
 findings present vs clean evaluation vs incomplete analysis vs operational error
 are distinguished by the combination of `analysisStatus` (SUCCESS/UNSUPPORTED/FAILED),
@@ -367,6 +374,7 @@ CAM-2 test inventory (pins, all pre-existing except noted):
 - exit 2 (no-verdict): `tests/cli.test.ts` "case-11 FAILED -> exit 2" (pre-existing).
 - exit 1 (usage error): `tests/cli.test.ts` "usage error (missing --test) -> exit 1" (pre-existing).
 - CAM-4 doctor effective settings: `tests/cli-doctor.test.ts` test 1 + test 2 extended (this unit).
+- WS2 doctor agentSkill probe: `tests/cli-doctor.test.ts` "doctor agentSkill probe (WS2)" (env JSON + text path, absent/remediation, src vs dist/src root derivation, dispatch unchanged).
 
 ## 4.13 Rule version on findings (Unit 3)
 

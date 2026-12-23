@@ -52,20 +52,83 @@ Known gaps and intentional boundaries (control flow, cross-file helpers, runtime
 
 See [supported syntax](./docs/supported-syntax.md) for the 46 recognized assertion forms, declaration forms, and [framework detection](./docs/supported-syntax.md#framework-detection) rules, and [docs/limitations.md](./docs/limitations.md) for declared gaps. Coverage rule CT-COV-001 is Active; with an explicit `--coverage-map` it evaluates mapped coverage ([limitations §14](./docs/limitations.md)).
 
-## Quick start
+# Install
 
-### Install
+The package is published on npm as `checktest-cli`. Check the current published version with `npm view checktest-cli version`.
+
+### npm
 
 ```sh
-npm i -g checktest-cli
+npm install -g checktest-cli
+checktest --help
 ```
 
-From source:
+Without a global install:
 
 ```sh
+npx checktest-cli check --test path/to/your.test.ts --type UNIT
+```
+
+The npm tarball ships `.agents/skills/using-checktest/SKILL.md` — see [For AI agents (skill file)](#for-ai-agents-skill-file).
+
+### pnpm
+
+```sh
+pnpm add -g checktest-cli
+```
+
+Without a global install:
+
+```sh
+pnpm dlx checktest-cli check --test path/to/your.test.ts --type UNIT
+```
+
+The npm tarball ships `.agents/skills/using-checktest/SKILL.md` — see [For AI agents (skill file)](#for-ai-agents-skill-file).
+
+### From source
+
+```sh
+git clone https://github.com/victor-petropoulos/CheckTest.git
+cd CheckTest
 npm install
 npm run build
+node dist/src/cli.js check --test path/to/your.test.ts --type UNIT
 ```
+
+Note: the repository uses npm (`package-lock.json` is committed); the entry point is `dist/src/cli.js`. There is no pnpm or corepack step — CheckTest is npm-based.
+
+### Updating an existing npm install
+
+```sh
+npm install -g checktest-cli@latest
+```
+
+or, for a local dependency:
+
+```sh
+npm install checktest-cli@latest
+```
+
+Verify with `checktest --version` and `npm view checktest-cli version`. To pin a specific release, install `checktest-cli@<version>`; list available versions with `npm view checktest-cli versions`.
+
+### For AI agents (skill file)
+
+The npm tarball ships `.agents/skills/using-checktest/SKILL.md` inside the installed package. npm does not install it into any agent's skills directory, and the CLI never writes to your agent config. `checktest doctor` reports the exact path under the `agentSkill` probe (text output or `doctor --json`).
+
+```sh
+cp node_modules/checktest-cli/.agents/skills/using-checktest/SKILL.md ~/.config/opencode/skills/using-checktest/SKILL.md
+```
+
+Use `npm root -g` instead of `node_modules/checktest-cli` for a global install, or copy into `.agents/skills/using-checktest/SKILL.md` in your repo. Create the destination directory first if it does not exist.
+
+# Requirements
+
+- Node **18** or newer to run the published CLI (`engines` in `package.json`); the repository develops against Node **24** (`.nvmrc`).
+- npm — the repository uses npm (`package-lock.json`), not pnpm.
+- Git.
+- For repositories using the Python analysis path, Python 3 plus the relevant testing tooling (pytest / unittest) may also be required.
+
+## Quick start
 
 ### Analyze a test file
 
@@ -316,6 +379,8 @@ Logging is on by default. `--no-log` opts out of both the run write and the `.gi
 Log writes are best-effort: a write or prune failure emits a `checktest: warning: ...` line on stderr and leaves the run's exit code, verdict, stdout and report schema unchanged. Retention is unlimited by default; opt in to bounding the directory with `--log-retention <N>` (keep the newest N runs) or bound one file with `--log-max <bytes>` (oversized reports log a truncation stub). Both flags are opt-in. See [docs/limitations.md](./docs/limitations.md) §46.
 
 Inspect the effective log dir with `checktest doctor --json` (env mode): its `logDir` object reports `path`, `exists`, `runCount` and `lastRunAt`, resolved against `CHECKTEST_LOG_DIR` when set.
+
+The same env-mode payload carries an `agentSkill` probe (`probeAgentSkill` in `src/cli.ts`) for the bundled agent skill: `status: "present"` with the absolute `path` to `.agents/skills/using-checktest/SKILL.md`, or `status: "absent"` with a `remediation` hint to copy the bundled skill into your agent's skills directory. The human-readable `checktest doctor` output prints an `Agent skill:` line with the same information.
 
 ### Discoverability
 

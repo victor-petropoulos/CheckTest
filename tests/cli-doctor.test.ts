@@ -6,10 +6,10 @@
  * rules[].status values with a clear UsageError.
  */
 
-import { join } from 'path';
+import { isAbsolute, join } from 'path';
 import { mkdirSync, writeFileSync, mkdtempSync, rmSync, readFileSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
-import { main, runAnalysis, UsageError } from '../src/cli';
+import { main, probeAgentSkill, runAnalysis, UsageError } from '../src/cli';
 import { loadConfig } from '../src/core/config';
 import { getRule, registerRule } from '../src/rules/registry';
 import { CT_INT_001 } from '../src/rules/ct-int-001';
@@ -256,5 +256,82 @@ describe('doctor --json logDir status (T8, Amendment B)', () => {
     expect(main(['doctor', '--json'])).toBe(0);
     expect(existsSync(join(root, '.checktest'))).toBe(false);
     expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe('keep/\n');
+  });
+});
+
+/**
+ * WS2: doctor env mode surfaces the bundled agent-skill file as an `agentSkill`
+ * probe (present/absent + remediation). Dispatch mode stays untouched.
+ */
+describe('doctor agentSkill probe (WS2)', () => {
+  const SKILL_REL = join('.agents', 'skills', 'using-checktest', 'SKILL.md');
+  const tmpRoots: string[] = [];
+
+  function freshTmp(prefix: string): string {
+    const dir = mkdtempSync(join(tmpdir(), prefix));
+    tmpRoots.push(dir);
+    return dir;
+  }
+
+  afterAll(() => {
+    for (const dir of tmpRoots) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('doctor --json (env mode): agentSkill present with an absolute skill path', () => {
+    const code = main(['doctor', '--json']);
+    expect(code).toBe(0);
+    const json = report();
+    expect(json.schemaVersion).toBe('0.6');
+    expect(json.agentSkill.status).toBe('present');
+    expect(isAbsolute(json.agentSkill.path)).toBe(true);
+    expect(json.agentSkill.path.endsWith(SKILL_REL)).toBe(true);
+    expect(json.agentSkill.remediation).toBeUndefined();
+  });
+
+  it('doctor text mode: output contains the skill path', () => {
+    const code = main(['doctor']);
+    expect(code).toBe(0);
+    const skillPath = join(__dirname, '..', SKILL_REL);
+    expect(stdout).toContain(skillPath);
+  });
+
+  it('stripped moduleDir (no package.json): reports absent + remediation', () => {
+    const stripped = freshTmp('ct-doctor-skill-stripped-');
+    const probe = probeAgentSkill(stripped);
+    expect(probe.status).toBe('absent');
+    expect(probe.path).toBeNull();
+    expect(probe.remediation).toMatch(/copy/i);
+    expect(probe.remediation).toContain('skills');
+  });
+
+  it('package root with package.json but no skill file: reports absent + remediation', () => {
+    const root = freshTmp('ct-doctor-skill-nofile-');
+    mkdirSync(join(root, 'src'), { recursive: true });
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '0.0.0' }), 'utf8');
+    const probe = probeAgentSkill(join(root, 'src'));
+    expect(probe.status).toBe('absent');
+    expect(probe.path).toBeNull();
+    expect(probe.remediation).toContain('.agents/skills/using-checktest/SKILL.md');
+  });
+
+  it('derives the package root for both src/ and dist/src/ module layouts', () => {
+    const root = freshTmp('ct-doctor-skill-layouts-');
+    const expected = join(root, SKILL_REL);
+    mkdirSync(join(root, '.agents', 'skills', 'using-checktest'), { recursive: true });
+    mkdirSync(join(root, 'src'), { recursive: true });
+    mkdirSync(join(root, 'dist', 'src'), { recursive: true });
+    writeFileSync(expected, '---\nname: using-checktest\n---\n', 'utf8');
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '0.0.0' }), 'utf8');
+
+    expect(probeAgentSkill(join(root, 'src'))).toEqual({ status: 'present', path: expected });
+    expect(probeAgentSkill(join(root, 'dist', 'src'))).toEqual({ status: 'present', path: expected });
+  });
+
+  it('dispatch mode (doctor --test) is unchanged: no agentSkill key', () => {
+    const LOG_FIXTURE = join(__dirname, 'fixtures', 'ct-int-001', 'case-01-standard-assertion', 'sample.test.ts');
+    const code = main(['doctor', '--test', LOG_FIXTURE, '--json']);
+    expect(code).toBe(0);
+    expect(report().mode).toBe('dispatch');
+    expect(report().agentSkill).toBeUndefined();
   });
 });

@@ -80,12 +80,16 @@ import { readLogStatus, resolveLogRoot, writeRunLog, type RunLogLimits } from '.
 import { buildPolicyInput, evaluatePolicy, formatPolicyDisclosure, type PolicyEvaluation } from './policy';
 
 // Single source of truth: package.json. Resolved relative to this module so it
-// works under ts-jest (src/), compiled output (dist/src/), and global install.
+// works under ts-jest (src/), compiled output (dist/src/), and global install:
+// the package root is one hop up from src/, two hops up from dist/src/.
+function packageRootCandidates(moduleDir: string): string[] {
+  return [join(moduleDir, '..'), join(moduleDir, '..', '..')];
+}
+
 function readVersion(): string {
-  const candidates = [join(__dirname, '..', 'package.json'), join(__dirname, '..', '..', 'package.json')];
-  for (const candidate of candidates) {
+  for (const root of packageRootCandidates(__dirname)) {
     try {
-      const pkg = JSON.parse(readFileSync(candidate, 'utf8')) as { version?: string };
+      const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version?: string };
       if (pkg.version) return pkg.version;
     } catch {
       // try next candidate
@@ -95,6 +99,33 @@ function readVersion(): string {
 }
 
 const VERSION = readVersion();
+
+/** Bundled agent skill shipped in the npm tarball (package.json `files`). */
+const AGENT_SKILL_REL_PATH = join('.agents', 'skills', 'using-checktest', 'SKILL.md');
+
+export interface AgentSkillProbe {
+  status: 'present' | 'absent';
+  path: string | null;
+  remediation?: string;
+}
+
+/**
+ * Doctor env-mode probe for the bundled agent skill. Reuses readVersion's
+ * dual-candidate package-root walk (CJS __dirname — never import.meta).
+ */
+export function probeAgentSkill(moduleDir: string = __dirname): AgentSkillProbe {
+  const root = packageRootCandidates(moduleDir).find((dir) => existsSync(join(dir, 'package.json')));
+  const skillPath = root === undefined ? null : join(root, AGENT_SKILL_REL_PATH);
+  if (skillPath !== null && existsSync(skillPath)) {
+    return { status: 'present', path: skillPath };
+  }
+  return {
+    status: 'absent',
+    path: null,
+    remediation:
+      'Bundled agent skill not found. Copy .agents/skills/using-checktest/SKILL.md into your agent skills directory.',
+  };
+}
 
 /** A dispatch failure: no adapter matched the test file (ADR-034). Exit 2 —
  * the same "no verdict produced" bucket as an all-FAILED run — NOT exit 1,
@@ -633,6 +664,8 @@ function runDoctorEnv(configPath: string | undefined, json: boolean): number {
   // Read-only: readLogStatus only reads the index and degrades to a not-present
   // status on any error, so doctor never fails on a missing/unreadable log dir.
   const logDir = readLogStatus(resolveLogRoot());
+  // WS2: report the bundled agent-skill file (present path / absent + remediation).
+  const agentSkill = probeAgentSkill();
 
   const payload = {
     kind: 'doctor',
@@ -642,6 +675,7 @@ function runDoctorEnv(configPath: string | undefined, json: boolean): number {
     manifests,
     adapters,
     logDir,
+    agentSkill,
     config: {
       supplied: configPath !== undefined,
       status: configStatus,
@@ -673,6 +707,11 @@ function runDoctorEnv(configPath: string | undefined, json: boolean): number {
     } else {
       lines.push(`Run log: ${logDir.path} (none yet)`);
     }
+    lines.push(
+      agentSkill.status === 'present'
+        ? `Agent skill: ${agentSkill.path}`
+        : `Agent skill: absent (${agentSkill.remediation})`,
+    );
     lines.push(`Config: ${configStatus === 'valid' ? 'valid' : 'not supplied (validity checked only with --config)'}`);
     lines.push(`Effective source revision: ${effective.sourceRevision ?? 'none'}`);
     if (effective.overrides.length > 0) {
