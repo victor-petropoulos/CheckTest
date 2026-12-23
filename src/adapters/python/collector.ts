@@ -38,7 +38,9 @@ import {
   Availability,
   CollectionStatus,
   EvidenceCoverage,
+  EvidenceLocation,
   EvidenceStrength,
+  ExceptionSpecificity,
   Provenance,
   deriveAvailability,
   makeEvidenceRecord,
@@ -293,6 +295,12 @@ interface AssertCount {
    * context only; never changes `established`. Optional (fallback omits).
    */
   mockDependentCount?: MockDependentAssertion;
+  /**
+   * CT-EXC-001 — exception specificity for pytest.raises and assertRaises
+   * assertions. Present-only: only set when an exception-accepting assertion
+   * is detected. Optional (fallback omits).
+   */
+  exceptionSpecificity?: ExceptionSpecificity[];
 }
 
 /** Plan D (task 4) — the reason class behind an unestablished assertion. */
@@ -1656,6 +1664,79 @@ function unresolvedCallReasonForName(
 }
 
 /**
+ * CT-EXC-001 — classify exception specificity for pytest.raises and assertRaises.
+ *
+ * R6 classification:
+ *   - omitted → no argument to raises/assertRaises
+ *   - base-class → Exception/BaseException (or Error for pytest.raises)
+ *   - specific-subclass → a specific exception class like ValueError
+ *   - dynamic → a variable/identifier (not a literal class reference)
+ */
+function classifyPythonExceptionSpecificity(
+  n: StNode,
+  form: 'pytest.raises' | 'assertRaises',
+  localNames: ReadonlySet<string>,
+): ExceptionSpecificity | undefined {
+  // Get the arguments of the call
+  const args = n.childForFieldName('arguments');
+  if (args === null) return undefined;
+
+  // Get the first argument (exception class)
+  const firstArg = args.child(0);
+  if (firstArg === null) {
+    // No argument → omitted
+    return {
+      form,
+      expected: 'omitted',
+      is_base_class: true,
+      literal: false,
+      location: { file: '', line: n.startPosition.row + 1 },
+    };
+  }
+
+  // Check if it's an identifier (class reference)
+  if (firstArg.type === 'identifier') {
+    const typeName = firstArg.text;
+    // Check if it's a local variable → dynamic
+    if (localNames.has(typeName)) {
+      return {
+        form,
+        expected: 'dynamic',
+        is_base_class: false,
+        literal: false,
+        location: { file: '', line: n.startPosition.row + 1 },
+      };
+    }
+    const isBaseClass = isBaseExceptionClass(typeName);
+    return {
+      form,
+      expected: isBaseClass ? 'base-class' : 'specific-subclass',
+      expected_type: typeName,
+      is_base_class: isBaseClass,
+      literal: true,
+      location: { file: '', line: n.startPosition.row + 1 },
+    };
+  }
+
+  // Variable/expression → dynamic
+  return {
+    form,
+    expected: 'dynamic',
+    is_base_class: false,
+    literal: false,
+    location: { file: '', line: n.startPosition.row + 1 },
+  };
+}
+
+/**
+ * Check if a type name is a base exception class (Exception, BaseException).
+ * Note: Python's Error is not a base class, but pytest.raises can accept Error.
+ */
+function isBaseExceptionClass(typeName: string): boolean {
+  return typeName === 'Exception' || typeName === 'BaseException' || typeName === 'Error';
+}
+
+/**
  * Plan D (task 4) — classify one node as a recognized assertion. `direct` marks
  * the recognized direct-assertion classes (assert statement, assert* method,
  * pytest.raises) that the TS adapter's `unestablished_assertions` counts; helper
@@ -1666,7 +1747,7 @@ function classifyPythonAssertion(
   ctx: FileCallContext | undefined,
   localNames: ReadonlySet<string>,
   unresolvedCallReasons: string[],
-): { kind: EvidenceStrength; direct: boolean; helper: boolean } | null {
+): { kind: EvidenceStrength; direct: boolean; helper: boolean; exceptionSpecificity?: ExceptionSpecificity } | null {
   if (n.type === 'assert_statement') {
     return { kind: EvidenceStrength.EXECUTION_ESTABLISHED, direct: true, helper: false };
   }
@@ -1679,10 +1760,22 @@ function classifyPythonAssertion(
     if (attr.text === 'raises') {
       const receiver = fn!.childForFieldName('object');
       const isPytest = receiver !== null && receiver.type === 'identifier' && receiver.text === 'pytest';
+      const specificity = classifyPythonExceptionSpecificity(n, 'pytest.raises', localNames);
       return {
         kind: isPytest ? EvidenceStrength.EXECUTION_ESTABLISHED : EvidenceStrength.UNSUPPORTED,
         direct: isPytest,
         helper: false,
+        exceptionSpecificity: specificity,
+      };
+    }
+    // Check for assertRaises (unittest.TestCase method)
+    if (attr.text === 'assertRaises') {
+      const specificity = classifyPythonExceptionSpecificity(n, 'assertRaises', localNames);
+      return {
+        kind: EvidenceStrength.EXECUTION_ESTABLISHED,
+        direct: true,
+        helper: false,
+        exceptionSpecificity: specificity,
       };
     }
     return { kind: EvidenceStrength.EXECUTION_ESTABLISHED, direct: true, helper: false };
@@ -1920,6 +2013,7 @@ function countAsserts(node: StNode, ctx?: FileCallContext): AssertCount {
   const unresolvedCallReasons: string[] = [];
   const unestablishedCategories: UnestablishedCategory[] = [];
   const candidates: AssertCandidate[] = [];
+  const exceptionSpecificities: ExceptionSpecificity[] = [];
   const localNames = new Set<string>();
   if (ctx !== undefined) collectLocalNames(node, localNames);
   // Plan D (task 4/6) — `reason` carries the outermost disqualifier; a loop with
@@ -1939,6 +2033,10 @@ function countAsserts(node: StNode, ctx?: FileCallContext): AssertCount {
       total += 1;
       const nested = reason !== undefined;
       strength.push(nested ? EvidenceStrength.SYNTAX_OBSERVED : classified.kind);
+      // CT-EXC-001 — collect exception specificity
+      if (classified.exceptionSpecificity !== undefined) {
+        exceptionSpecificities.push(classified.exceptionSpecificity);
+      }
       if (classified.helper && ctx !== undefined) {
         // P2-17: the counted same-file helper call resolves the helper's
         // body — its direct assert nodes count (SYNTAX_OBSERVED only,
@@ -2005,6 +2103,7 @@ function countAsserts(node: StNode, ctx?: FileCallContext): AssertCount {
     unresolvedCallReasons,
     unestablished: { count: unestablishedCount, categories: unestablishedCategories },
     candidates,
+    ...(exceptionSpecificities.length > 0 ? { exceptionSpecificity: exceptionSpecificities } : {}),
   };
 }
 
@@ -2387,6 +2486,12 @@ function buildAssertionCountRecord(
     evidenceStrength: computeTestStrength(test),
   });
   addParametrizeCases(record, test);
+  // CT-EXC-001 — present-only exception_specificity for exception-accepting assertions
+  // (pytest.raises / assertRaises), mirroring the TS collector's attachment.
+  const exceptionSpecificities = test.asserts.exceptionSpecificity;
+  if (exceptionSpecificities !== undefined && exceptionSpecificities.length > 0) {
+    record.exception_specificity = exceptionSpecificities;
+  }
   return record;
 }
 

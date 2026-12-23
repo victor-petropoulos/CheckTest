@@ -100,10 +100,19 @@ describe('CLI plan: JSON shape (ts fixture, success, exit 0)', () => {
       'CT-FRESH-001',
       'CT-INT-006',
       'CT-DET-001',
+      'CT-EXC-001',
     ]);
     const byId = Object.fromEntries(rules.map((r: any) => [r.id, r]));
     // integrity rules: source-satisfiable, no external flags, applies_to all-five
-    for (const id of ['CT-INT-001', 'CT-INT-003', 'CT-INT-004', 'CT-INT-005', 'CT-INT-006', 'CT-DET-001']) {
+    for (const id of [
+      'CT-INT-001',
+      'CT-INT-003',
+      'CT-INT-004',
+      'CT-INT-005',
+      'CT-INT-006',
+      'CT-DET-001',
+      'CT-EXC-001',
+    ]) {
       expect(byId[id].readiness).toBe('source-satisfiable');
       expect(byId[id].requiredFlags).toEqual([]);
       expect(byId[id].applies_to).toEqual(['UNIT', 'COMPONENT', 'INTEGRATION', 'CONTRACT', 'E2E']);
@@ -136,6 +145,7 @@ describe('CLI plan: JSON shape (ts fixture, success, exit 0)', () => {
       'CT-INT-005',
       'CT-INT-006',
       'CT-DET-001',
+      'CT-EXC-001',
     ]);
   });
 
@@ -255,6 +265,7 @@ describe('CLI plan: --json and --type', () => {
       'CT-INT-005',
       'CT-INT-006',
       'CT-DET-001',
+      'CT-EXC-001',
     ]);
   });
 });

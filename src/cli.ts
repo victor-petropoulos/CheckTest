@@ -70,6 +70,7 @@ import { CT_MUT_001 } from './rules/ct-mut-001';
 import { CT_FRESH_001 } from './rules/ct-fresh-001';
 import { CT_INT_006 } from './rules/ct-int-006';
 import { CT_DET_001 } from './rules/ct-det-001';
+import { CT_EXC_001 } from './rules/ct-exc-001';
 import { allRules, getRule, localDecisionRuleIds, registerRule, thresholdsInertRuleIds } from './rules/registry';
 import { runMutationSandbox, MUTATION_SANDBOX_USAGE } from './sandbox/cli';
 import { BaselineError, compareBaselines, readAndValidateBaseline, type Baseline } from './baseline';
@@ -1113,6 +1114,7 @@ export function main(argv: readonly string[]): number {
   registerRule(CT_FRESH_001);
   registerRule(CT_INT_006);
   registerRule(CT_DET_001);
+  registerRule(CT_EXC_001);
 
   // Allow a leading 'check' subcommand (npm global usage) without changing
   // the flat flag contract: 'checktest check ...' ≡ 'checktest ...'.

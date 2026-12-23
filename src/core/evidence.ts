@@ -215,6 +215,26 @@ export interface NondeterminismSignal {
 }
 
 /**
+ * CT-EXC-001 — exception specificity record captured by the collector
+ * (contract §3). R6 classification: omitted/base-class = broad, specific-subclass = narrow,
+ * dynamic = INDETERMINATE.
+ */
+export interface ExceptionSpecificity {
+  /** The assertion form: toThrow, rejects.toThrow, pytest.raises, assertRaises. */
+  form: 'toThrow' | 'rejects.toThrow' | 'pytest.raises' | 'assertRaises';
+  /** R6 classification: omitted (no arg), base-class (Error/Exception), specific-subclass, or dynamic (variable). */
+  expected: 'omitted' | 'base-class' | 'specific-subclass' | 'dynamic';
+  /** The literal type name when statically known, e.g. 'TypeError'. */
+  expected_type?: string;
+  /** True when expected resolves to Error/Exception/BaseException (or framework default). */
+  is_base_class: boolean;
+  /** True when the expectation is a literal class reference. */
+  literal: boolean;
+  /** Per-assertion location (R11) — the call site, not the declaration. */
+  location?: EvidenceLocation;
+}
+
+/**
  * One normalized evidence item. Field names follow the report JSON shape
  * (SPEC:247-269) so serialization stays a rename-free copy.
  */
@@ -292,6 +312,15 @@ export interface EvidenceRecord {
    * wire stays 0.6 (R9).
    */
   nondeterminism_signal?: NondeterminismSignal[];
+  /**
+   * CT-EXC-001 — broad exception assertion evidence (contract §4.3).
+   * Additive, present-only: absent unless the adapter captured an exception
+   * expectation on an exception-accepting assertion (`toThrow`, `rejects.toThrow`,
+   * `pytest.raises`, `assertRaises`). Never synthesized on ordinary records.
+   * Each entry records the form, expected classification, and location.
+   * Wire stays 0.6 (R9).
+   */
+  exception_specificity?: ExceptionSpecificity[];
   /**
    * ADR-050 — mock-interception-unverified evidence (gap-vocabulary signal, present-only).
    * Additive, optional: absent (undefined) when no assertions depend on mocks whose

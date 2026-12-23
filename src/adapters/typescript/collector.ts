@@ -47,8 +47,10 @@ import {
 import {
   Availability,
   CollectionStatus,
+  EvidenceLocation,
   EvidenceRecord,
   EvidenceStrength,
+  ExceptionSpecificity,
   NondeterminismSignal,
   NondeterminismSignalKind,
   NondeterminismTier,
@@ -148,6 +150,11 @@ interface AssertionFinding {
    * Diagnostic context only; does NOT change `established` (assertion executes).
    */
   mockDependent?: boolean;
+  /**
+   * CT-EXC-001 — exception specificity for toThrow/rejects.toThrow assertions.
+   * Present-only: only set when the form is an exception-accepting assertion.
+   */
+  exceptionSpecificity?: ExceptionSpecificity;
 }
 
 /** One D1 loop-candidate proof (task 5). */
@@ -621,6 +628,15 @@ function testScopeResult(filePath: string, declaredType: TestType, entry: Declar
     record.nondeterminism_signal = entry.signals;
   }
 
+  // CT-EXC-001 — present-only exception_specificity for exception-accepting assertions.
+  // Collected from findings that have exceptionSpecificity set (toThrow/rejects.toThrow).
+  const exceptionSpecificities = findings
+    .map((finding) => finding.exceptionSpecificity)
+    .filter((spec): spec is ExceptionSpecificity => spec !== undefined);
+  if (exceptionSpecificities.length > 0) {
+    record.exception_specificity = exceptionSpecificities;
+  }
+
   // Plan D.1 (K1) — DIRECT-tier static size proof candidates on this
   // declaration. The collector supplies the adjudication input only; it never
   // sets `established` or a verdict (Q1/ADR-048 §6).
@@ -841,6 +857,7 @@ function scanTestBody(
   declarations: ReadonlySet<ts.Node>,
   out: AssertionFinding[],
   mockBindings: ReadonlySet<string>,
+  localNames: ReadonlySet<string>,
 ): void {
   if (ts.isBlock(body)) {
     // Rule 2 — first top-level return/throw ends the straight-line region. A
@@ -872,7 +889,7 @@ function scanTestBody(
     if (declarations.has(node)) {
       return;
     }
-    const finding = describeAssertion(sourceFile, node, reason, mockBindings);
+    const finding = describeAssertion(sourceFile, node, reason, mockBindings, localNames);
     if (finding !== null) {
       // Plan D (task 5) — candidate supply only, never `established` (Q1).
       if (candidate !== undefined) {
@@ -1508,7 +1525,8 @@ function collectTestBodyFindings(
           ? declarationGapReason(site)
           : undefined;
       const mockBindings = collectMockBindings(site.body);
-      scanTestBody(sourceFile, site.body, declarationReason, declarations, findings, mockBindings);
+      const localNames = collectLocalNames(site.body);
+      scanTestBody(sourceFile, site.body, declarationReason, declarations, findings, mockBindings, localNames);
     }
     // WP3 plan task 3 (CT-DET-001, contract §2) — nondeterminism source
     // signals: a per-declaration observation over the SAME body (present-only,
@@ -1821,11 +1839,178 @@ function isMockDependentAssertion(
   return root !== null && mockBindings.has(root);
 }
 
+/**
+ * CT-EXC-001 — collect local variable names in a test body.
+ * Used to distinguish between type references and variable references
+ * in exception specificity classification.
+ */
+function collectLocalNames(node: ts.Node, out: Set<string> = new Set()): Set<string> {
+  collectFromNode(node, out);
+  return out;
+}
+
+function collectFromNode(node: ts.Node, out: Set<string>): void {
+  collectVariableDeclaration(node, out);
+  collectFunctionParams(node, out);
+  collectLoopVars(node, out);
+  ts.forEachChild(node, (child) => collectFromNode(child, out));
+}
+
+function collectVariableDeclaration(node: ts.Node, out: Set<string>): void {
+  if (!ts.isVariableDeclaration(node)) return;
+  if (ts.isIdentifier(node.name)) {
+    out.add(node.name.text);
+  } else {
+    collectDestructuredNames(node.name, out);
+  }
+}
+
+function collectDestructuredNames(pattern: ts.ObjectBindingPattern | ts.ArrayBindingPattern, out: Set<string>): void {
+  for (const elem of pattern.elements) {
+    const name = (elem as { name?: ts.Identifier }).name;
+    if (name) out.add(name.text);
+  }
+}
+
+function collectFunctionParams(node: ts.Node, out: Set<string>): void {
+  if (!ts.isFunctionDeclaration(node) && !ts.isFunctionExpression(node) && !ts.isArrowFunction(node)) return;
+  for (const param of node.parameters) {
+    if (ts.isIdentifier(param.name)) out.add(param.name.text);
+  }
+}
+
+function collectLoopVars(node: ts.Node, out: Set<string>): void {
+  if (ts.isForOfStatement(node) && ts.isIdentifier(node.expression)) {
+    out.add(node.expression.getText());
+  }
+  if (ts.isForInStatement(node) && ts.isIdentifier(node.expression)) {
+    out.add(node.expression.getText());
+  }
+}
+
+/**
+ * CT-EXC-001 — classify exception specificity for toThrow/rejects.toThrow assertions.
+ *
+ * R6 classification:
+ *   - omitted → no argument to toThrow()
+ *   - base-class → Error/Exception/BaseException (or framework default)
+ *   - specific-subclass → a specific error class like TypeError
+ *   - dynamic → a variable/identifier (not a literal class reference)
+ */
+function classifyExceptionSpecificity(
+  sourceFile: ts.SourceFile,
+  node: ts.CallExpression,
+  form: string,
+  localNames: ReadonlySet<string>,
+): ExceptionSpecificity | null {
+  // Only classify for exception-accepting forms
+  if (form !== 'expect-to-throw' && form !== 'expect-rejects-to-throw') {
+    return null;
+  }
+
+  const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+  const location: EvidenceLocation = { file: sourceFile.fileName, line };
+
+  // Get the toThrow call itself (unwrap any .not)
+  const toThrowCall = getToThrowCall(node);
+  if (toThrowCall === null) return null;
+
+  // Check for argument
+  const args = toThrowCall.arguments;
+  if (args.length === 0) {
+    // toThrow() with no argument → omitted
+    return {
+      form: form === 'expect-to-throw' ? 'toThrow' : 'rejects.toThrow',
+      expected: 'omitted',
+      is_base_class: true,
+      literal: false,
+      location,
+    };
+  }
+
+  const arg = args[0];
+  if (arg === undefined) return null;
+
+  // Check if it's a literal identifier (class reference)
+  if (ts.isIdentifier(arg)) {
+    const typeName = arg.text;
+    // Check if it's a local variable → dynamic
+    if (localNames.has(typeName)) {
+      return {
+        form: form === 'expect-to-throw' ? 'toThrow' : 'rejects.toThrow',
+        expected: 'dynamic',
+        is_base_class: false,
+        literal: false,
+        location,
+      };
+    }
+    const isBaseClass = isBaseExceptionClass(typeName);
+    return {
+      form: form === 'expect-to-throw' ? 'toThrow' : 'rejects.toThrow',
+      expected: isBaseClass ? 'base-class' : 'specific-subclass',
+      expected_type: typeName,
+      is_base_class: isBaseClass,
+      literal: true,
+      location,
+    };
+  }
+
+  // Variable/expression → dynamic
+  return {
+    form: form === 'expect-to-throw' ? 'toThrow' : 'rejects.toThrow',
+    expected: 'dynamic',
+    is_base_class: false,
+    literal: false,
+    location,
+  };
+}
+
+/**
+ * Get the toThrow call from an expect chain, handling .not negation.
+ * Returns the toThrow call expression or null if not found.
+ */
+function getToThrowCall(node: ts.CallExpression): ts.CallExpression | null {
+  let current: ts.Node | undefined = node;
+  while (current !== undefined) {
+    if (ts.isCallExpression(current)) {
+      const callee = current.expression;
+      if (ts.isPropertyAccessExpression(callee)) {
+        if (callee.name.text === 'toThrow') return current;
+        if (isNotToThrow(callee)) return callee.expression as unknown as ts.CallExpression;
+      }
+    }
+    current = getParentNode(current);
+  }
+  return null;
+}
+
+function isNotToThrow(callee: ts.PropertyAccessExpression): boolean {
+  return (
+    callee.name.text === 'not' &&
+    ts.isPropertyAccessExpression(callee.expression) &&
+    callee.expression.name.text === 'toThrow'
+  );
+}
+
+function getParentNode(node: ts.Node): ts.Node | undefined {
+  if (ts.isPropertyAccessExpression(node)) return node.expression;
+  if (ts.isCallExpression(node)) return node.expression as ts.Node;
+  return undefined;
+}
+
+/**
+ * Check if a type name is a base exception class (Error, Exception, BaseException).
+ */
+function isBaseExceptionClass(typeName: string): boolean {
+  return typeName === 'Error' || typeName === 'Exception' || typeName === 'BaseException';
+}
+
 function describeAssertion(
   sourceFile: ts.SourceFile,
   node: ts.Node,
   executability: string | undefined,
   mockBindings: ReadonlySet<string>,
+  localNames: ReadonlySet<string>,
 ): AssertionFinding | null {
   if (!ts.isCallExpression(node)) {
     return null;
@@ -1835,7 +2020,7 @@ function describeAssertion(
 
   const form = classifyForm(node);
   if (form !== null) {
-    return {
+    const finding: AssertionFinding = {
       form,
       established: executability === undefined,
       reason: executability ?? '',
@@ -1843,6 +2028,12 @@ function describeAssertion(
       line,
       mockDependent: isMockDependentAssertion(node, form, mockBindings),
     };
+    // CT-EXC-001 — classify exception specificity for toThrow/rejects.toThrow
+    const specificity = classifyExceptionSpecificity(sourceFile, node, form, localNames);
+    if (specificity !== null) {
+      finding.exceptionSpecificity = specificity;
+    }
+    return finding;
   }
 
   // expect(x)[matcher]() — the matcher name is computed, not resolvable here.
