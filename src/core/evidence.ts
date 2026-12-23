@@ -149,6 +149,37 @@ export interface EvidenceConflict {
 }
 
 /**
+ * WP3 plan task 1 (CT-INT-006, contract §3; ADR-055) — the normalized
+ * declaration-state classification vocabulary. This is the VALUE vocabulary of
+ * one additive field, not an evidence type: `EVIDENCE_TYPES` stays closed
+ * (ADR-035) and the report wire stays 0.6 (R9).
+ */
+export type DeclarationStateClassification =
+  'unconditional-skip' | 'conditional-skip' | 'xfail' | 'focused' | 'pending' | 'conditional-uncertain' | 'none';
+
+/**
+ * WP3 plan task 1 (CT-INT-006, contract §3) — the state record riding on a
+ * per-declaration `assertion_count` record (additive, present-only).
+ *
+ * `availability` is the STATE observation's availability, not the assertion
+ * count's: a present state is directly observed from source syntax (provenance
+ * DIRECT), so it is `KNOWN` by construction even when the parent record's count
+ * availability stays `UNKNOWN` under the assertion-count executability gap
+ * (gap (a); contract §6). The field never changes the parent record's own
+ * `availability`/`coverage`.
+ */
+export interface DeclarationState {
+  classification: DeclarationStateClassification;
+  /** Verbatim condition source; present only for conditional forms (contract §3). */
+  condition?: string;
+  /** `true` only when a static evaluator decided the condition (contract §3). */
+  condition_evaluable: boolean;
+  /** The recognized framework form that produced the classification, e.g. `it.skip`. */
+  framework_form: string;
+  availability: Availability;
+}
+
+/**
  * One normalized evidence item. Field names follow the report JSON shape
  * (SPEC:247-269) so serialization stays a rename-free copy.
  */
@@ -208,6 +239,15 @@ export interface EvidenceRecord {
    * records; file-level aggregate records leave it unset.
    */
   unclassified_constructs?: { count: number; reasons: string[] };
+  /**
+   * WP3 plan task 1 (CT-INT-006, contract §3) — per-declaration execution-state
+   * classification. Additive, present-only: absent unless the adapter classified
+   * a recognized state modifier (`it.skip` → `unconditional-skip`); never
+   * synthesized as `{classification:'none'}` on ordinary records (contract §3).
+   * Only meaningful on per-declaration records; file-level aggregate records
+   * leave it unset (the `allScanned` gate is unchanged).
+   */
+  declaration_state?: DeclarationState;
   /**
    * ADR-050 — mock-interception-unverified evidence (gap-vocabulary signal, present-only).
    * Additive, optional: absent (undefined) when no assertions depend on mocks whose

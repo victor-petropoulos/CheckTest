@@ -13,7 +13,7 @@
 
 import ts from 'typescript';
 
-import { EVIDENCE_SCOPE_TEST_BODY } from '../../core/evidence';
+import { Availability, DeclarationState, EVIDENCE_SCOPE_TEST_BODY } from '../../core/evidence';
 
 /**
  * Adapter-side alias for EVIDENCE_SCOPE_TEST_BODY (core is single source of truth).
@@ -1102,6 +1102,13 @@ export interface DeclarationSite {
   gap: DeclarationGap;
   syntax: string;
   /**
+   * WP3 plan task 1 (CT-INT-006, contract §3) — verbatim condition source for
+   * a conditional declaration form: `it.skipIf(c)(...)` → `c`, `(c ? it.skip :
+   * it)(...)` → the deciding expression as written. Absent for non-conditional
+   * forms; preserved verbatim, never normalized or evaluated.
+   */
+  condition?: string;
+  /**
    * T9 — how many times this declaration's body runs: the row count of a
    * statically countable `it.each`/`test.each` literal table, else 1. A
    * countable table multiplies the established assertion count (xN aggregation,
@@ -1122,6 +1129,42 @@ export function isCapabilityGap(gap: DeclarationGap): boolean {
 /** Human-readable name of a declaration: `it` or `it.each`. */
 export function declarationName(declaration: TestDeclaration): string {
   return declaration.modifier === null ? declaration.root : `${declaration.root}.${declaration.modifier}`;
+}
+
+/**
+ * WP3 plan task 1 (CT-INT-006, contract §3/§9) — the execution-state
+ * classification of one declaration site, or `undefined` when the form is not
+ * classified (ordinary `it(...)`; unmapped modifiers `each`/`failing`/
+ * `concurrent`/unknown; `aliased`) — contract §9: no guessing, present-only.
+ *
+ * Gap (a) disposition (contract §6): a present state is directly observed from
+ * source syntax, so it carries its own `availability: KNOWN`; the caller's
+ * assertion-count record keeps its own count availability/coverage untouched.
+ *
+ * shortcut: no static condition evaluator exists in this repo, so every
+ * conditional form is `conditional-uncertain` with `condition_evaluable: false`
+ * (contract §3 default: uncertainty defaults to false). Upgrade only when a
+ * fixture needs literal-`true` evaluation (contract §10 case-04).
+ */
+export function classifyDeclarationState(site: DeclarationSite): DeclarationState | undefined {
+  const framework_form = declarationName(site.declaration);
+  const base = { condition_evaluable: false, framework_form, availability: Availability.KNOWN } as const;
+  switch (site.declaration.modifier) {
+    case 'skip':
+      return { ...base, classification: 'unconditional-skip' };
+    case 'only':
+      return { ...base, classification: 'focused' };
+    case 'todo':
+      return { ...base, classification: 'pending' };
+    case 'skipIf':
+    case 'runIf':
+    case 'conditional':
+      return site.condition !== undefined
+        ? { ...base, classification: 'conditional-uncertain', condition: site.condition }
+        : { ...base, classification: 'conditional-uncertain' };
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -1282,8 +1325,34 @@ export function declarationSite(
     body: callback?.body ?? null,
     gap,
     syntax: shortText(sourceFile, node),
+    condition: declarationCondition(declaration, node, sourceFile),
     rowCount: countableRows ?? 1,
   };
+}
+
+/**
+ * WP3 plan task 1 (CT-INT-006, contract §3) — the verbatim condition source of
+ * a conditional declaration form, or undefined for non-conditional forms:
+ *   `it.skipIf(c)(name, fn)` / `it.runIf(c)(name, fn)` → the `skipIf`/`runIf`
+ *     argument as written;
+ *   `(c ? it.skip : it)(name, fn)` / `(c && it.skip)(name, fn)` → the deciding
+ *     conditional/short-circuit expression as written (parens included).
+ * Preserved verbatim, never normalized or evaluated (contract §3).
+ */
+function declarationCondition(
+  declaration: TestDeclaration,
+  node: ts.CallExpression,
+  sourceFile: ts.SourceFile,
+): string | undefined {
+  if (declaration.modifier === 'skipIf' || declaration.modifier === 'runIf') {
+    const callee = node.expression;
+    const argument = ts.isCallExpression(callee) ? callee.arguments[0] : undefined;
+    return argument?.getText(sourceFile);
+  }
+  if (declaration.modifier === 'conditional') {
+    return node.expression.getText(sourceFile);
+  }
+  return undefined;
 }
 
 /** Test name: literal text when the first argument is a literal, else its source rendering. */

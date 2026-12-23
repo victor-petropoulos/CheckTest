@@ -67,6 +67,7 @@ import {
   TestDeclaration,
   DeclarationGap,
   DeclarationSite,
+  classifyDeclarationState,
   classifyForm,
   classifyTestDeclaration,
   collectTestAliases,
@@ -591,6 +592,17 @@ function testScopeResult(filePath: string, declaredType: TestType, entry: Declar
       count: unclassified.length,
       reasons: [...new Set(unclassified.map((finding) => finding.reason))],
     };
+  }
+
+  // WP3 plan task 1 (CT-INT-006, contract §3) — present-only declaration_state
+  // for recognized state modifiers. Gap (a) disposition (contract §6): the state
+  // is directly observed, so the field carries its own KNOWN availability while
+  // this record's count availability/coverage stay deriveAvailability(
+  // coverageStatus) (UNKNOWN/PARTIAL under the executability gap) and the
+  // file-level aggregate (allScanned) is untouched.
+  const declarationState = classifyDeclarationState(site);
+  if (declarationState !== undefined) {
+    record.declaration_state = declarationState;
   }
 
   // Plan D.1 (K1) — DIRECT-tier static size proof candidates on this
