@@ -670,6 +670,9 @@ function serializeFinding(
   setIfPresent(json, 'docsUrl', finding.docsUrl);
   setIfPresent(json, 'evidenceStrength', finding.evidenceStrength);
   setIfPresent(json, 'ruleVersion', finding.ruleVersion);
+  // WP3 task 4 (R10): per-finding severity, present-when-present — omitted,
+  // never null, when the producing rule claimed no tier for this verdict.
+  setIfPresent(json, 'severity', finding.severity);
   // 6.2 / provenance §2.8: provenance/availability derived from the referenced
   // records ONLY when they agree (or a single record resolves); disagreement
   // omits both keys — never "first record wins".

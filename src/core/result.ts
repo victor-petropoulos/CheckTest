@@ -97,6 +97,21 @@ export interface FindingEvaluation {
   limitations?: FindingLimitation[];
 }
 
+/**
+ * Per-finding severity carrier (WP3 task 4; contract §3.3 gap (c); ruling R10
+ * "one rule, two severities").
+ *
+ * The SAME vocabulary as RuleMetadata.severity (src/core/rule.ts) — a finding
+ * may claim 'error' | 'warning' | 'info' for itself, so a single rule ID can
+ * express two severities without a second rule (R10) and without overloading
+ * the rule-level metadata (which would lose the informational tier).
+ *
+ * Additive and PRESENT-ONLY: omitted entirely when the producing rule claims
+ * no tier for the verdict — never null, never an empty string, never a default.
+ * Severity is advisory metadata, never a verdict or exit-code driver.
+ */
+export type FindingSeverity = 'error' | 'warning' | 'info';
+
 /** One rule's verdict for one subject. Reason is always present — no silent verdicts. */
 export interface RuleFinding {
   rule_id: string;
@@ -160,4 +175,12 @@ export interface RuleFinding {
    * hand-built finding (pre-P2.4 shape) omits it; the engine always fills it.
    */
   evaluation?: FindingEvaluation;
+  /**
+   * Per-finding severity (WP3 task 4; contract §3.3 gap (c); R10 one rule, two
+   * severities). Additive and PRESENT-ONLY: set only when the producing rule
+   * claims a tier for THIS verdict (e.g. CT-DET-001 informational PASS →
+   * 'info', high-confidence FAIL → the rule's own 'warning'); omitted for every
+   * other verdict. Advisory metadata only — never a verdict or exit-code driver.
+   */
+  severity?: FindingSeverity;
 }

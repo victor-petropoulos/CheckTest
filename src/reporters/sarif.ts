@@ -146,6 +146,13 @@ function serializeResult(finding: RuleFinding, test: TestIdentity | null): Json 
   if (finding.evidenceStrength !== undefined) {
     properties.evidenceStrength = finding.evidenceStrength;
   }
+  // WP3 task 4 (R10): per-finding severity on the RESULT (present-only). The
+  // rule's declared severity stays where it belongs — on the rule descriptor
+  // below — so one rule can carry two per-finding severities without touching
+  // rule-level metadata or `level` (which is verdict-derived, never severity).
+  if (finding.severity !== undefined) {
+    properties.severity = finding.severity;
+  }
   const result: Json = {
     ruleId: finding.rule_id,
     level: SARIF_LEVEL_BY_RESULT[finding.result],

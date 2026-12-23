@@ -115,6 +115,8 @@ export const CT_DET_001: RuleMetadata = {
         location: decisive.location ?? record.location,
         reason_code: 'NONDET_HIGH_CONFIDENCE_SIGNAL',
         sufficiency: 'SUFFICIENT',
+        // R10: high-confidence tier carries the RULE's own declared severity.
+        severity: CT_DET_001.severity,
       };
     }
 
@@ -142,6 +144,8 @@ export const CT_DET_001: RuleMetadata = {
       location: record.location,
       reason_code: 'NONDET_INFORMATIONAL_ONLY',
       sufficiency: 'SUFFICIENT',
+      // R10: informational tier is recorded as severity info, never a FAIL (R5).
+      severity: 'info',
     };
   },
   rationale:

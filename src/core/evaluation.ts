@@ -247,7 +247,7 @@ function localDecision(
     typeof decision.reason === 'string' && decision.reason.trim() !== ''
       ? decision.reason
       : `${rule.id}: local decision returned ${String(decision.result)}`;
-  return finding(
+  const out = finding(
     rule,
     decision.result,
     reason,
@@ -259,6 +259,12 @@ function localDecision(
       decision.reason_code ?? defaultHookReasonCode(decision.result),
     ),
   );
+  // WP3 task 4 (R10): copy the hook's per-finding severity, present-only —
+  // a hook that claims no tier leaves the field absent, never a default.
+  if (decision.severity !== undefined) {
+    out.severity = decision.severity;
+  }
+  return out;
 }
 
 /**

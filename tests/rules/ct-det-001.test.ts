@@ -530,6 +530,39 @@ describe('CT-DET-001 determinism (identical input → identical verdict)', () =>
   });
 });
 
+describe('CT-DET-001 per-finding severity (WP3 task 4 — R10 one rule, two severities; contract §3.3 gap (c))', () => {
+  it('an informational-tier PASS finding carries severity info (R5)', () => {
+    const finding = findingOf({ signals: [infoSignal()] });
+    expect(finding?.result).toBe(RuleResult.PASS);
+    expect(finding?.severity).toBe('info');
+  });
+
+  it('a high-confidence FAIL finding carries the rule severity warning (R4/R10)', () => {
+    const finding = findingOf({ signals: [highSignal()] });
+    expect(finding?.result).toBe(RuleResult.FAIL);
+    expect(finding?.severity).toBe('warning');
+    // The carrier is the RULE's own declared severity, never a re-typed copy.
+    expect(finding?.severity).toBe(CT_DET_001.severity);
+  });
+
+  it('verdicts with no tier claim carry NO severity field (present-only)', () => {
+    // Ordinary declaration: no signal at all.
+    expect(findingOf({ signals: null })?.severity).toBeUndefined();
+    // Exempt high-confidence record: reports an exemption, claims no tier.
+    expect(
+      findingOf({
+        signals: [highSignal({ exempt: true, exemption_reason: 'constant seed statically visible in the same test' })],
+      })?.severity,
+    ).toBeUndefined();
+    // Undecidable exemption settles INDETERMINATE — uncertainty claims no tier.
+    expect(
+      findingOf({
+        signals: [highSignal({ exempt: false, exemption_decidable: false, exemption_reason: 'scope undecided' })],
+      })?.severity,
+    ).toBeUndefined();
+  });
+});
+
 // Type-level assertion: the exported metadata satisfies RuleMetadata.
 const _typed: RuleMetadata = CT_DET_001;
 void _typed;

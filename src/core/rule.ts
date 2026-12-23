@@ -9,7 +9,7 @@
 
 import { AnalysisSummary, TestType } from './analysis';
 import { CollectionStatus, EvidenceLocation, EvidenceRecord, EvidenceType } from './evidence';
-import { FindingSufficiency, RuleFinding, RuleResult } from './result';
+import { FindingSeverity, FindingSufficiency, RuleFinding, RuleResult } from './result';
 
 /**
  * Rule lifecycle status — the CLOSED SET of lifecycle states a rule may be in
@@ -123,6 +123,13 @@ export interface RuleLocalDecision {
   reason_code?: string;
   /** Provenance contract §2.8 evidence sufficiency; omitted defaults to SUFFICIENT. */
   sufficiency?: FindingSufficiency;
+  /**
+   * Per-finding severity the hook claims for THIS verdict (WP3 task 4; R10 one
+   * rule, two severities). Present-only: omitted when the hook claims no tier.
+   * The engine copies it onto the RuleFinding (src/core/evaluation.ts
+   * `localDecision`) — never a rule-level override.
+   */
+  severity?: FindingSeverity;
 }
 
 export interface RuleLocalDecisionContext extends EvidenceRecord {
