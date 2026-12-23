@@ -180,6 +180,41 @@ export interface DeclarationState {
 }
 
 /**
+ * WP3 plan task 3 (CT-DET-001, contract §2.1) — the two signal tiers. The
+ * high-confidence tier (ruling R4) can support a FAIL verdict; the informational
+ * tier (ruling R5) is an observation that never FAILs. Value vocabulary of one
+ * additive field, not an evidence type: `EVIDENCE_TYPES` stays closed (ADR-035)
+ * and the report wire stays 0.6 (R9).
+ */
+export type NondeterminismTier = 'high-confidence' | 'informational';
+
+/** Contract §2/§2.1 — the closed set of recognized signal kinds. */
+export type NondeterminismSignalKind =
+  'unseeded_randomness' | 'wall_clock_read' | 'timing_wait' | 'environment_dependency';
+
+/**
+ * WP3 plan task 3 (CT-DET-001, contract §2) — ONE recorded source signal.
+ *
+ * `exemption_decidable` is `false` when the static exemption check itself could
+ * not be decided (contract §2.2 uncertain-exemption row): the signal is still
+ * recorded — never silently dropped — and the rule yields INDETERMINATE for it
+ * (contract §3.2). `location` points at the offending expression (contract §2).
+ */
+export interface NondeterminismSignal {
+  tier: NondeterminismTier;
+  signal_kind: NondeterminismSignalKind;
+  /** The specific API observed, e.g. 'Math.random'. */
+  api: string;
+  /** Whether a static exemption (constant seed / fake timers) applied (§2.2). */
+  exempt: boolean;
+  /** `false` when seed/fake-timer visibility could not be decided statically. */
+  exemption_decidable: boolean;
+  /** Why exempt (or, when decidable false, what could not be decided) (§2.2). */
+  exemption_reason?: string;
+  location?: EvidenceLocation;
+}
+
+/**
  * One normalized evidence item. Field names follow the report JSON shape
  * (SPEC:247-269) so serialization stays a rename-free copy.
  */
@@ -248,6 +283,15 @@ export interface EvidenceRecord {
    * leave it unset (the `allScanned` gate is unchanged).
    */
   declaration_state?: DeclarationState;
+  /**
+   * WP3 plan task 3 (CT-DET-001, contract §2) — per-declaration nondeterminism
+   * source signals. Additive, present-only: absent unless the adapter observed
+   * at least one signal; never synthesized as `[]` on ordinary records. Only
+   * meaningful on per-declaration records; file-level aggregate records leave it
+   * unset. Zero or more signals, each with its own source location (§2.1);
+   * wire stays 0.6 (R9).
+   */
+  nondeterminism_signal?: NondeterminismSignal[];
   /**
    * ADR-050 — mock-interception-unverified evidence (gap-vocabulary signal, present-only).
    * Additive, optional: absent (undefined) when no assertions depend on mocks whose

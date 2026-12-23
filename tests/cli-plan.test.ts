@@ -99,10 +99,11 @@ describe('CLI plan: JSON shape (ts fixture, success, exit 0)', () => {
       'CT-MUT-001',
       'CT-FRESH-001',
       'CT-INT-006',
+      'CT-DET-001',
     ]);
     const byId = Object.fromEntries(rules.map((r: any) => [r.id, r]));
     // integrity rules: source-satisfiable, no external flags, applies_to all-five
-    for (const id of ['CT-INT-001', 'CT-INT-003', 'CT-INT-004', 'CT-INT-005', 'CT-INT-006']) {
+    for (const id of ['CT-INT-001', 'CT-INT-003', 'CT-INT-004', 'CT-INT-005', 'CT-INT-006', 'CT-DET-001']) {
       expect(byId[id].readiness).toBe('source-satisfiable');
       expect(byId[id].requiredFlags).toEqual([]);
       expect(byId[id].applies_to).toEqual(['UNIT', 'COMPONENT', 'INTEGRATION', 'CONTRACT', 'E2E']);
@@ -128,7 +129,14 @@ describe('CLI plan: JSON shape (ts fixture, success, exit 0)', () => {
 
   it('satisfiableRuleIds lists only the source-satisfiable rules', () => {
     expect(main(['plan', '--test', TS_FIXTURE, '--json'])).toBe(0);
-    expect(plan().satisfiableRuleIds).toEqual(['CT-INT-001', 'CT-INT-003', 'CT-INT-004', 'CT-INT-005', 'CT-INT-006']);
+    expect(plan().satisfiableRuleIds).toEqual([
+      'CT-INT-001',
+      'CT-INT-003',
+      'CT-INT-004',
+      'CT-INT-005',
+      'CT-INT-006',
+      'CT-DET-001',
+    ]);
   });
 
   it('suggestedCommand: binary form, repeated --rule per satisfiable id, no external flags, no npx, carries the passed --test path', () => {
@@ -240,7 +248,14 @@ describe('CLI plan: --json and --type', () => {
     expect(byId['CT-COV-001'].requiredFlags).toEqual(['--coverage-report']);
     expect(byId['CT-MUT-001'].requiredFlags).toEqual(['--mutation-report']);
     expect(byId['CT-FRESH-001'].requiredFlags).toEqual(['--coverage-report', '--mutation-report']);
-    expect(json.satisfiableRuleIds).toEqual(['CT-INT-001', 'CT-INT-003', 'CT-INT-004', 'CT-INT-005', 'CT-INT-006']);
+    expect(json.satisfiableRuleIds).toEqual([
+      'CT-INT-001',
+      'CT-INT-003',
+      'CT-INT-004',
+      'CT-INT-005',
+      'CT-INT-006',
+      'CT-DET-001',
+    ]);
   });
 });
 

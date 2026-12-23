@@ -69,6 +69,7 @@ import { CT_COV_001 } from './rules/ct-cov-001';
 import { CT_MUT_001 } from './rules/ct-mut-001';
 import { CT_FRESH_001 } from './rules/ct-fresh-001';
 import { CT_INT_006 } from './rules/ct-int-006';
+import { CT_DET_001 } from './rules/ct-det-001';
 import { allRules, getRule, localDecisionRuleIds, registerRule, thresholdsInertRuleIds } from './rules/registry';
 import { runMutationSandbox, MUTATION_SANDBOX_USAGE } from './sandbox/cli';
 import { BaselineError, compareBaselines, readAndValidateBaseline, type Baseline } from './baseline';
@@ -402,6 +403,7 @@ function parseArgs(argv: readonly string[]): Options {
             CT_MUT_001.id,
             CT_FRESH_001.id,
             CT_INT_006.id,
+            CT_DET_001.id,
           ],
           localDecisionRuleIds(),
           thresholdsInertRuleIds(),
@@ -590,6 +592,7 @@ function runDoctorEnv(configPath: string | undefined, json: boolean): number {
         CT_MUT_001.id,
         CT_FRESH_001.id,
         CT_INT_006.id,
+        CT_DET_001.id,
       ],
       localDecisionRuleIds(),
       thresholdsInertRuleIds(),
@@ -1109,6 +1112,7 @@ export function main(argv: readonly string[]): number {
   registerRule(CT_MUT_001);
   registerRule(CT_FRESH_001);
   registerRule(CT_INT_006);
+  registerRule(CT_DET_001);
 
   // Allow a leading 'check' subcommand (npm global usage) without changing
   // the flat flag contract: 'checktest check ...' ≡ 'checktest ...'.

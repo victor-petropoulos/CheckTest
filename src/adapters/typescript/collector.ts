@@ -49,6 +49,9 @@ import {
   CollectionStatus,
   EvidenceRecord,
   EvidenceStrength,
+  NondeterminismSignal,
+  NondeterminismSignalKind,
+  NondeterminismTier,
   Provenance,
   deriveAvailability,
   makeEvidenceRecord,
@@ -174,6 +177,11 @@ interface DeclarationFindings {
   findings: AssertionFinding[];
   /** 0-based index of this declaration among the declarations sharing its line. */
   index: number;
+  /**
+   * WP3 plan task 3 (CT-DET-001, contract §2) — nondeterminism signals observed
+   * in THIS declaration's body. Present-only: omitted when none were observed.
+   */
+  signals?: NondeterminismSignal[];
 }
 
 /** Phase 6 decision B — .js/.jsx files whose source carries a likely JSX tag
@@ -603,6 +611,14 @@ function testScopeResult(filePath: string, declaredType: TestType, entry: Declar
   const declarationState = classifyDeclarationState(site);
   if (declarationState !== undefined) {
     record.declaration_state = declarationState;
+  }
+
+  // WP3 plan task 3 (CT-DET-001, contract §2) — present-only nondeterminism
+  // signals observed in THIS declaration's body (collectNondeterminismSignals);
+  // absent when none were observed, never `[]`, and never set on the file-level
+  // aggregate (the allScanned gate is unchanged; R9, wire 0.6).
+  if (entry.signals !== undefined && entry.signals.length > 0) {
+    record.nondeterminism_signal = entry.signals;
   }
 
   // Plan D.1 (K1) — DIRECT-tier static size proof candidates on this
@@ -1494,11 +1510,213 @@ function collectTestBodyFindings(
       const mockBindings = collectMockBindings(site.body);
       scanTestBody(sourceFile, site.body, declarationReason, declarations, findings, mockBindings);
     }
+    // WP3 plan task 3 (CT-DET-001, contract §2) — nondeterminism source
+    // signals: a per-declaration observation over the SAME body (present-only,
+    // never an empty array on the record).
+    const signals = site.body === null ? undefined : collectNondeterminismSignals(sourceFile, site.body, declarations);
     const index = perLine.get(site.line) ?? 0;
     perLine.set(site.line, index + 1);
-    perDeclaration.push({ site, findings, index });
+    perDeclaration.push(
+      signals !== undefined && signals.length > 0 ? { site, findings, index, signals } : { site, findings, index },
+    );
   }
   return perDeclaration;
+}
+
+/* ------------------------------------------------------------------ *
+ * WP3 plan task 3 (CT-DET-001, contract §2) — nondeterminism signals
+ * ------------------------------------------------------------------ */
+
+/** High-confidence calls (ruling R4): dotted callee text → signal kind. */
+const HIGH_CONFIDENCE_CALLS: ReadonlyMap<string, NondeterminismSignalKind> = new Map([
+  ['Math.random', 'unseeded_randomness'],
+  ['crypto.getRandomValues', 'unseeded_randomness'],
+  ['crypto.randomUUID', 'unseeded_randomness'],
+  ['Date.now', 'wall_clock_read'],
+  ['performance.now', 'wall_clock_read'],
+]);
+
+/** Informational timing waits (ruling R5). `waitFor` counts only with time args. */
+const TIMING_CALLS = new Set(['setTimeout', 'setInterval', 'waitFor']);
+
+/** Receivers whose `.useFakeTimers()` call is statically decidable (contract §2.2). */
+const DECIDABLE_FAKE_TIMER_RECEIVERS = new Set(['jest', 'vi', 'sinon']);
+
+/** Dotted text for an identifier/property-access chain; null for anything else. */
+function propertyPath(node: ts.Expression): string | null {
+  if (ts.isIdentifier(node)) return node.text;
+  if (ts.isPropertyAccessExpression(node)) {
+    const base = propertyPath(node.expression);
+    return base === null ? null : `${base}.${node.name.text}`;
+  }
+  return null;
+}
+
+/** A statically constant seed argument (contract §2.2: visible constant seed). */
+function isStaticLiteral(node: ts.Expression): boolean {
+  return (
+    ts.isNumericLiteral(node) ||
+    ts.isStringLiteral(node) ||
+    ts.isNoSubstitutionTemplateLiteral(node) ||
+    (ts.isPrefixUnaryExpression(node) &&
+      node.operator === ts.SyntaxKind.MinusToken &&
+      ts.isNumericLiteral(node.operand))
+  );
+}
+
+/**
+ * Fake-timer setup classification (contract §2.2): 'decidable' = a direct
+ * `jest|vi|sinon.useFakeTimers()` call; 'uncertain' = an unresolvable receiver
+ * (a bare `useFakeTimers()`) — the uncertain-exemption carrier, recorded and
+ * never silently dropped.
+ */
+function fakeTimerKind(callee: ts.Expression): 'decidable' | 'uncertain' | null {
+  if (ts.isIdentifier(callee)) {
+    return callee.text === 'useFakeTimers' ? 'uncertain' : null;
+  }
+  if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'useFakeTimers') {
+    const receiver = callee.expression;
+    return ts.isIdentifier(receiver) && DECIDABLE_FAKE_TIMER_RECEIVERS.has(receiver.text) ? 'decidable' : 'uncertain';
+  }
+  return null;
+}
+
+interface SignalExemption {
+  exempt: boolean;
+  exemption_decidable: boolean;
+  exemption_reason?: string;
+}
+
+/**
+ * Recognize the contract §2 signal set in ONE declaration body (contract §7
+ * fixture classes). Two passes: pass 1 decides the static exemption context
+ * (constant seed / fake timers) over the WHOLE same-test body — a global setup
+ * in another file is never visible here (§2.2); pass 2 records each observed
+ * signal with its own source location. Dynamic access (`globalThis['Date']
+ * ['now']()`, `eval('Date.now()')`) and unknown APIs produce NO signal (§2
+ * not-classified row). Declaration-nested sites are skipped so a signal never
+ * lands on a sibling declaration.
+ */
+function collectNondeterminismSignals(
+  sourceFile: ts.SourceFile,
+  body: ts.Node,
+  declarations: ReadonlySet<ts.Node>,
+): NondeterminismSignal[] {
+  // Pass 1 — exemption context (contract §2.2, decided statically, same test).
+  let constantSeed = false;
+  let cleanFakeTimer: string | undefined;
+  let uncertainFakeTimer = false;
+  const scanExemptionContext = (node: ts.Node, conditional: boolean): void => {
+    if (declarations.has(node)) return;
+    if (ts.isCallExpression(node)) {
+      const calleeText = propertyPath(node.expression);
+      if (calleeText !== null && calleeText.endsWith('.seed') && node.arguments.length > 0) {
+        // §2.2: a computed/imported seed is NOT constant → decidable, unseeded.
+        if (isStaticLiteral(node.arguments[0])) constantSeed = true;
+      }
+      const kind = fakeTimerKind(node.expression);
+      if (kind === 'decidable' && !conditional) {
+        cleanFakeTimer = cleanFakeTimer ?? calleeText ?? 'useFakeTimers';
+      } else if (kind !== null) {
+        // A setup whose scope is not statically straight-line cannot be decided.
+        uncertainFakeTimer = true;
+      }
+    }
+    const nextConditional = conditional || isControlFlow(node) || isFunctionNode(node);
+    ts.forEachChild(node, (child) => scanExemptionContext(child, nextConditional));
+  };
+  // The body root's own Block-ness must NOT mark its DIRECT statements
+  // conditional: a test body's top-level statements run straight-line (the
+  // same rule scanTestBody applies to assertions). Nested blocks, control flow
+  // and callbacks below the root stay conditional — matching the repo's
+  // established "nested block ≠ established" conservatism.
+  if (ts.isBlock(body)) {
+    body.statements.forEach((statement) =>
+      scanExemptionContext(statement, isControlFlow(statement) || isFunctionNode(statement)),
+    );
+  } else {
+    scanExemptionContext(body, false);
+  }
+
+  const randomnessExemption = (): SignalExemption =>
+    constantSeed
+      ? {
+          exempt: true,
+          exemption_decidable: true,
+          exemption_reason: 'constant seed statically visible in the same test',
+        }
+      : { exempt: false, exemption_decidable: true };
+
+  const clockExemption = (): SignalExemption =>
+    cleanFakeTimer !== undefined
+      ? { exempt: true, exemption_decidable: true, exemption_reason: `${cleanFakeTimer} configured in the same test` }
+      : uncertainFakeTimer
+        ? {
+            exempt: false,
+            exemption_decidable: false,
+            exemption_reason: 'fake-timer setup referenced but its scope could not be decided statically',
+          }
+        : { exempt: false, exemption_decidable: true };
+
+  const signals: NondeterminismSignal[] = [];
+  const record = (
+    node: ts.Node,
+    tier: NondeterminismTier,
+    signal_kind: NondeterminismSignalKind,
+    api: string,
+    exemption: SignalExemption,
+  ): void => {
+    const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+    signals.push({
+      tier,
+      signal_kind,
+      api,
+      exempt: exemption.exempt,
+      exemption_decidable: exemption.exemption_decidable,
+      ...(exemption.exemption_reason === undefined ? {} : { exemption_reason: exemption.exemption_reason }),
+      location: { file: sourceFile.fileName, line },
+    });
+  };
+
+  // Pass 2 — the signals themselves, in source order (deterministic).
+  const scanSignals = (node: ts.Node): void => {
+    if (declarations.has(node)) return;
+    if (ts.isCallExpression(node)) {
+      const calleeText = propertyPath(node.expression);
+      if (calleeText !== null) {
+        const high = HIGH_CONFIDENCE_CALLS.get(calleeText);
+        if (high !== undefined) {
+          record(
+            node,
+            'high-confidence',
+            high,
+            calleeText,
+            high === 'unseeded_randomness' ? randomnessExemption() : clockExemption(),
+          );
+        } else if (TIMING_CALLS.has(calleeText) && (calleeText !== 'waitFor' || node.arguments.length >= 2)) {
+          record(node, 'informational', 'timing_wait', calleeText, clockExemption());
+        }
+      }
+      // Element-access callees and eval(...) fall through: dynamic access, no signal.
+    } else if (ts.isPropertyAccessExpression(node) && propertyPath(node.expression) === 'process.env') {
+      record(node, 'informational', 'environment_dependency', `process.env.${node.name.text}`, {
+        exempt: false,
+        exemption_decidable: true,
+      });
+    } else if (
+      ts.isElementAccessExpression(node) &&
+      propertyPath(node.expression) === 'process.env' &&
+      ts.isStringLiteral(node.argumentExpression)
+    ) {
+      record(node, 'informational', 'environment_dependency', `process.env['${node.argumentExpression.text}']`, {
+        exempt: false,
+        exemption_decidable: true,
+      });
+    }
+    ts.forEachChild(node, scanSignals);
+  };
+  scanSignals(body);
+  return signals;
 }
 
 const MOCK_INTERACTION_MATCHERS = new Set([
