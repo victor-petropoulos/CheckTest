@@ -30,6 +30,9 @@ import { CT_INT_001 } from '../../src/rules/ct-int-001';
 import { CT_INT_003 } from '../../src/rules/ct-int-003';
 import { CT_INT_004 } from '../../src/rules/ct-int-004';
 import { CT_INT_005 } from '../../src/rules/ct-int-005';
+import { CT_INT_006 } from '../../src/rules/ct-int-006';
+import { CT_DET_001 } from '../../src/rules/ct-det-001';
+import { CT_EXC_001 } from '../../src/rules/ct-exc-001';
 import { CT_COV_001 } from '../../src/rules/ct-cov-001';
 import { CT_MUT_001 } from '../../src/rules/ct-mut-001';
 
@@ -135,16 +138,20 @@ interface Ctx {
 }
 
 /**
- * The six registered rules imported directly from their rule modules — no registry side effects.
+ * The nine registered rules imported directly from their rule modules — no registry side effects.
  * CT-INT-005 is intentionally exempt from conformance evaluation: sidecarRuleIds derive from
  * expectedApplicability/expectedFindings (no CT-INT-005 rows), so evaluateRules never invokes it;
- * ALLOWED_RULE_IDS intentionally remains the five conformance-evaluated rules.
+ * ALLOWED_RULE_IDS intentionally remains the eight conformance-evaluated rules (CT-DUP-001 stays
+ * unwired: it is an unregistered prototype).
  */
 const REGISTERED_RULES: Record<string, RuleMetadata> = {
   'CT-INT-001': CT_INT_001,
   'CT-INT-003': CT_INT_003,
   'CT-INT-004': CT_INT_004,
   'CT-INT-005': CT_INT_005,
+  'CT-INT-006': CT_INT_006,
+  'CT-DET-001': CT_DET_001,
+  'CT-EXC-001': CT_EXC_001,
   'CT-COV-001': CT_COV_001,
   'CT-MUT-001': CT_MUT_001,
 };

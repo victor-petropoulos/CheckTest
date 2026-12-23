@@ -1748,8 +1748,9 @@ function classifyPythonExceptionSpecificity(
   const args = n.childForFieldName('arguments');
   if (args === null) return undefined;
 
-  // Get the first argument (exception class)
-  const firstArg = args.child(0);
+  // Get the first argument (exception class) — callArgs filters the anonymous
+  // '(' / ')' / ',' punctuation tokens that argument_list exposes as children.
+  const firstArg = callArgs(n)[0] ?? null;
   if (firstArg === null) {
     // No argument → omitted
     return {

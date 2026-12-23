@@ -46,7 +46,7 @@ import type { ConformanceResult } from './harness';
 
 jest.setTimeout(120_000);
 
-/** The 12 python-capable fixtures: all except CF-COV-001/CF-MUT-001 (TS-only by twin policy). */
+/** The 15 python-capable fixtures: all except CF-COV-001/CF-MUT-001 (TS-only by twin policy). */
 const PY_FIXTURE_IDS = [
   'CF-DISC-001',
   'CF-ASSERT-001',
@@ -61,15 +61,30 @@ const PY_FIXTURE_IDS = [
   'CF-UNSUP-001',
   'CF-INCOMP-001',
   'CF-NORULE-001',
+  'CF-INT-006',
+  'CF-DET-001',
+  'CF-EXC-001',
 ] as const;
+
+/** WP3 task 7 fixtures covering the three newly registered rules. */
+const NEW_RULE_FIXTURE_IDS = ['CF-INT-006', 'CF-DET-001', 'CF-EXC-001'] as const;
 
 const NOT_APPLICABLE_IDS = ['CF-COV-001', 'CF-MUT-001'] as const;
 
 /** Ruling D-WP6-1: sidecar framework lines expect concrete-type verdicts → UNIT. */
 const UNIT_OPTIONS = { declaredType: TestType.UNIT };
 const PY_ADAPTER_ID = 'python-pytest-adapter'; // src/adapters/python/support.ts:24
-/** §D step 4 / README: the five conformance-evaluated rules only (ALLOWED_RULE_IDS). */
-const ALLOWED_RULE_IDS = new Set(['CT-INT-001', 'CT-INT-003', 'CT-INT-004', 'CT-COV-001', 'CT-MUT-001']);
+/** §D step 4 / README: the eight conformance-evaluated rules only (ALLOWED_RULE_IDS). */
+const ALLOWED_RULE_IDS = new Set([
+  'CT-INT-001',
+  'CT-INT-003',
+  'CT-INT-004',
+  'CT-INT-006',
+  'CT-DET-001',
+  'CT-EXC-001',
+  'CT-COV-001',
+  'CT-MUT-001',
+]);
 /** §B cat 6 (schemas/checktest-report.schema.json:290): required per-record fields. */
 const REQUIRED_AC_FIELDS = [
   'value',
@@ -871,7 +886,7 @@ describe('GROUP A: harness-independent conformance invariants (python)', () => {
   });
 
   describe('§B cat 12 — no new rules', () => {
-    it('rule ids in actual findings are a subset of the five conformance-evaluated rules', () => {
+    it('rule ids in actual findings are a subset of the eight conformance-evaluated rules', () => {
       const seen = new Set<string>();
       for (const r of unitResults.values()) for (const f of r.actual.findings) seen.add(f.rule_id);
       expect(seen.size).toBeGreaterThan(0); // non-vacuous: findings were produced
@@ -1124,7 +1139,7 @@ describe('GROUP B: observation table + designated must-match assertions (roadmap
     writeFileSync(OBS_PATH, `${md.join('\n')}\n`, 'utf8');
   });
 
-  it('observation table has exactly 12 fixture rows (one per python-capable fixture, summary section)', () => {
+  it('observation table has exactly 15 fixture rows (one per python-capable fixture, summary section)', () => {
     const md = readFileSync(OBS_PATH, 'utf8');
     const summary = md.split('## Mismatch detail')[0];
     const rows = summary.split('\n').filter((l) => l.startsWith('| CF-'));
@@ -1246,6 +1261,12 @@ describe('GROUP B: observation table + designated must-match assertions (roadmap
         .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
       expect(offending).toEqual([]);
     });
+    it.each(NEW_RULE_FIXTURE_IDS)('%s: no availability/coverage.status mismatch recorded', (id) => {
+      const offending = unitResults
+        .get(id)!
+        .mismatches.filter((m) => /availability|coverage/i.test(m.diagnostics.reason));
+      expect(offending).toEqual([]);
+    });
 
     it('pinned availability + coverage.status equal the merged sidecar expectation (all fixtures)', () => {
       let compared = 0;
@@ -1319,6 +1340,9 @@ describe('GROUP B: observation table + designated must-match assertions (roadmap
     });
     it('CF-NORULE-001: verdicts match the sidecar (no verdict mismatch)', () => {
       expect(verdictMismatchesOf('CF-NORULE-001')).toEqual([]);
+    });
+    it.each(NEW_RULE_FIXTURE_IDS)('%s: verdicts match the sidecar (no verdict mismatch)', (id) => {
+      expect(verdictMismatchesOf(id)).toEqual([]);
     });
 
     it('CF-PARAM-002: the 4 legitimate verdict differences are pinned (INDETERMINATE expected vs PASS actual)', () => {

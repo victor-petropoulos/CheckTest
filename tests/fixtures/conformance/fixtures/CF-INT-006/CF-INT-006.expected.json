@@ -1,0 +1,133 @@
+{
+  "fixtureId": "CF-INT-006",
+  "schemaVersionExpectation": "0.5",
+  "expectedDiscovery": {
+    "ts": {
+      "count": 1,
+      "sites": [{ "line": 2, "declaration": "it.skip" }]
+    },
+    "python": {
+      "count": 1,
+      "sites": [{ "line": 5 }],
+      "declarationToken": "NOT_VERIFIED"
+    }
+  },
+  "expectedEnvelope": {
+    "analysisStatus": "SUCCESS",
+    "evaluationStatus": "EVALUATED",
+    "completeness": "INCOMPLETE"
+  },
+  "expectedEnvelopeByLanguage": {
+    "python": {
+      "completeness": "COMPLETE"
+    }
+  },
+  "expectedEvidence": {
+    "perTest": {
+      "assertion_count": {
+        "value": null,
+        "availability": "UNKNOWN",
+        "provenance": "DIRECT",
+        "source": "ADAPTER_SOURCE",
+        "collector_version": "0.1.0",
+        "scope": "test-body",
+        "evidenceStrength": "SYNTAX_OBSERVED",
+        "coverage": {
+          "status": "PARTIAL",
+          "supported_frameworks": "ADAPTER_FRAMEWORKS",
+          "supported_assertion_forms": "ADAPTER_FORMS"
+        },
+        "declaration_state": {
+          "classification": "unconditional-skip",
+          "condition_evaluable": false,
+          "availability": "KNOWN"
+        }
+      }
+    },
+    "fileLevel": {}
+  },
+  "expectedEvidenceByLanguage": {
+    "ts": {
+      "perTest": {
+        "assertion_count": {
+          "declaration_state": {
+            "framework_form": "it.skip"
+          }
+        }
+      }
+    },
+    "python": {
+      "perTest": {
+        "assertion_count": {
+          "value": 1,
+          "availability": "KNOWN",
+          "evidenceStrength": "EXECUTION_ESTABLISHED",
+          "coverage": {
+            "status": "COMPLETE"
+          },
+          "declaration_state": {
+            "framework_form": "pytest.mark.skip"
+          }
+        }
+      }
+    }
+  },
+  "expectedApplicability": ["CT-INT-001", "CT-INT-003", "CT-INT-004", "CT-INT-006"],
+  "expectedFindings": {
+    "ts": [
+      { "rule_id": "CT-INT-001", "result": "INDETERMINATE", "test_id_present": true },
+      { "rule_id": "CT-INT-003", "result": "FAIL", "test_id_present": true },
+      { "rule_id": "CT-INT-004", "result": "INDETERMINATE", "test_id_present": true },
+      { "rule_id": "CT-INT-006", "result": "INDETERMINATE", "test_id_present": true }
+    ],
+    "python": [
+      { "rule_id": "CT-INT-001", "result": "PASS", "test_id_present": true },
+      { "rule_id": "CT-INT-003", "result": "INDETERMINATE", "test_id_present": true },
+      { "rule_id": "CT-INT-004", "result": "PASS", "test_id_present": true },
+      { "rule_id": "CT-INT-006", "result": "PASS", "test_id_present": true }
+    ]
+  },
+  "expectedExplanation": "Skipped declaration: TS it.skip is a declaration gap, so the record is PARTIAL/UNKNOWN and CT-INT-006 stays INDETERMINATE at the engine completeness guard while declaration_state records unconditional-skip; Python pytest.mark.skip is COMPLETE/KNOWN and CT-INT-006 PASSes with the classification reported (never a skip-is-bad FAIL).",
+  "expectedDiagnostics": {
+    "reasons": []
+  },
+  "expectedDiagnosticsByLanguage": {
+    "ts": {
+      "reasons": ["'it.skip' is not a supported test declaration form; how often its body runs cannot be established statically"]
+    }
+  },
+  "attribution": {
+    "level": "individual-test"
+  },
+  "knownLimitations": [
+    "TS skip/pending modifier forms remain declaration gaps (executability PARTIAL), so the TS twin pins the engine completeness-guard INDETERMINATE rather than a PASS classification; declaration_state itself carries availability KNOWN.",
+    "Python has no pending form (pytest.mark.skip is the R1 unconditional-skip twin); declarationToken for Python is NOT_VERIFIED per README convention.",
+    "CT-INT-006 records classification, not a runtime skip claim (R3)."
+  ],
+  "justifiedDifferences": {
+    "completeness": {
+      "reason": "Language-specific override: TS it.skip is a declaration gap (INCOMPLETE) while Python pytest.mark.skip is COMPLETE",
+      "decisionRef": "—"
+    },
+    "perTest.assertion_count.value": {
+      "reason": "Language-specific override: TS declaration gap leaves the count value absent while Python reports the observed count 1",
+      "decisionRef": "—"
+    },
+    "perTest.assertion_count.availability": {
+      "reason": "Language-specific override: TS declaration gap yields UNKNOWN availability while Python yields KNOWN",
+      "decisionRef": "—"
+    },
+    "perTest.assertion_count.evidenceStrength": {
+      "reason": "Language-specific override: TS SYNTAX_OBSERVED under the skip gap vs Python EXECUTION_ESTABLISHED",
+      "decisionRef": "—"
+    },
+    "perTest.assertion_count.coverage.status": {
+      "reason": "Language-specific override: TS PARTIAL under the skip gap vs Python COMPLETE",
+      "decisionRef": "—"
+    },
+    "perTest.assertion_count.declaration_state.framework_form": {
+      "reason": "Language-specific framework form: TS it.skip vs Python pytest.mark.skip",
+      "decisionRef": "—"
+    }
+  }
+}

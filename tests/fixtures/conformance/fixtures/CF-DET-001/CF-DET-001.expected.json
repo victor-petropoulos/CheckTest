@@ -1,0 +1,81 @@
+{
+  "fixtureId": "CF-DET-001",
+  "schemaVersionExpectation": "0.5",
+  "expectedDiscovery": {
+    "ts": {
+      "count": 1,
+      "sites": [{ "line": 2, "declaration": "it" }]
+    },
+    "python": {
+      "count": 1,
+      "sites": [{ "line": 4 }],
+      "declarationToken": "NOT_VERIFIED"
+    }
+  },
+  "expectedEnvelope": {
+    "analysisStatus": "SUCCESS",
+    "evaluationStatus": "EVALUATED",
+    "completeness": "COMPLETE"
+  },
+  "expectedEvidence": {
+    "perTest": {
+      "assertion_count": {
+        "value": 1,
+        "availability": "KNOWN",
+        "provenance": "DIRECT",
+        "source": "ADAPTER_SOURCE",
+        "collector_version": "0.1.0",
+        "scope": "test-body",
+        "evidenceStrength": "EXECUTION_ESTABLISHED",
+        "coverage": {
+          "status": "COMPLETE",
+          "supported_frameworks": "ADAPTER_FRAMEWORKS",
+          "supported_assertion_forms": "ADAPTER_FORMS"
+        }
+      }
+    },
+    "fileLevel": {}
+  },
+  "expectedEvidenceByLanguage": {
+    "python": {
+      "perTest": {
+        "assertion_count": {
+          "nondeterminism_signal": "MUST_BE_ABSENT"
+        }
+      }
+    }
+  },
+  "expectedApplicability": ["CT-INT-001", "CT-INT-003", "CT-INT-004", "CT-DET-001"],
+  "expectedFindings": {
+    "ts": [
+      { "rule_id": "CT-INT-001", "result": "PASS", "test_id_present": true },
+      { "rule_id": "CT-INT-003", "result": "PASS", "test_id_present": true },
+      { "rule_id": "CT-INT-004", "result": "PASS", "test_id_present": true },
+      { "rule_id": "CT-DET-001", "result": "FAIL", "test_id_present": true }
+    ],
+    "python": [
+      { "rule_id": "CT-INT-001", "result": "PASS", "test_id_present": true },
+      { "rule_id": "CT-INT-003", "result": "INDETERMINATE", "test_id_present": true },
+      { "rule_id": "CT-INT-004", "result": "PASS", "test_id_present": true },
+      { "rule_id": "CT-DET-001", "result": "PASS", "test_id_present": true }
+    ]
+  },
+  "expectedExplanation": "Unseeded Math.random() in a TS test body records a high-confidence unseeded_randomness signal and CT-DET-001 FAILs with the non-claim reason; the Python twin's random.random() is not recognized by the Python adapter (nondeterminism recognition is TypeScript-only in WP3 task 3), so no signal is recorded and CT-DET-001 PASSes.",
+  "expectedDiagnostics": {
+    "reasons": []
+  },
+  "attribution": {
+    "level": "individual-test"
+  },
+  "knownLimitations": [
+    "Python nondeterminism recognition does not exist yet (WP3 task 3 is TS-only); the python branch pins the absence of nondeterminism_signal and the resulting PASS so the gap is explicit rather than silently asserted as deterministic.",
+    "A source signal is never proof of flakiness; CT-DET-001 reports the static signal only.",
+    "Signal detail (tier, signal_kind, api, location) is pinned by tests/rules/ct-det-001.test.ts; the sidecar pins verdict + availability/collection-status."
+  ],
+  "justifiedDifferences": {
+    "perTest.assertion_count.nondeterminism_signal": {
+      "reason": "Python adapter does not collect nondeterminism signals (TS-only recognition in WP3 task 3); MUST_BE_ABSENT pins the absence on the Python branch",
+      "decisionRef": "—"
+    }
+  }
+}

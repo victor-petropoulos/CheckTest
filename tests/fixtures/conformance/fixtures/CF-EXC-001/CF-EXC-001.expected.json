@@ -1,0 +1,66 @@
+{
+  "fixtureId": "CF-EXC-001",
+  "schemaVersionExpectation": "0.5",
+  "expectedDiscovery": {
+    "ts": {
+      "count": 1,
+      "sites": [{ "line": 2, "declaration": "it" }]
+    },
+    "python": {
+      "count": 1,
+      "sites": [{ "line": 4 }],
+      "declarationToken": "NOT_VERIFIED"
+    }
+  },
+  "expectedEnvelope": {
+    "analysisStatus": "SUCCESS",
+    "evaluationStatus": "EVALUATED",
+    "completeness": "COMPLETE"
+  },
+  "expectedEvidence": {
+    "perTest": {
+      "assertion_count": {
+        "value": 1,
+        "availability": "KNOWN",
+        "provenance": "DIRECT",
+        "source": "ADAPTER_SOURCE",
+        "collector_version": "0.1.0",
+        "scope": "test-body",
+        "evidenceStrength": "EXECUTION_ESTABLISHED",
+        "coverage": {
+          "status": "COMPLETE",
+          "supported_frameworks": "ADAPTER_FRAMEWORKS",
+          "supported_assertion_forms": "ADAPTER_FORMS"
+        }
+      }
+    },
+    "fileLevel": {}
+  },
+  "expectedApplicability": ["CT-INT-001", "CT-INT-003", "CT-INT-004", "CT-EXC-001"],
+  "expectedFindings": {
+    "ts": [
+      { "rule_id": "CT-INT-001", "result": "PASS", "test_id_present": true },
+      { "rule_id": "CT-INT-003", "result": "PASS", "test_id_present": true },
+      { "rule_id": "CT-INT-004", "result": "PASS", "test_id_present": true },
+      { "rule_id": "CT-EXC-001", "result": "FAIL", "test_id_present": true }
+    ],
+    "python": [
+      { "rule_id": "CT-INT-001", "result": "PASS", "test_id_present": true },
+      { "rule_id": "CT-INT-003", "result": "INDETERMINATE", "test_id_present": true },
+      { "rule_id": "CT-INT-004", "result": "PASS", "test_id_present": true },
+      { "rule_id": "CT-EXC-001", "result": "FAIL", "test_id_present": true }
+    ]
+  },
+  "expectedExplanation": "Broad exception assertions on both sides: TS toThrow() is recorded expected 'omitted' (framework default, is_base_class true) and Python pytest.raises(Exception) is recorded expected 'base-class'; CT-EXC-001 FAILs in both languages reporting shape, not a defect claim.",
+  "expectedDiagnostics": {
+    "reasons": []
+  },
+  "attribution": {
+    "level": "individual-test"
+  },
+  "knownLimitations": [
+    "TS and Python record distinct R6 classifications for the broad assertion (omitted vs base-class); both are FAIL-eligible by contract §5, so the verdict is shared while the evidence list values differ per framework.",
+    "exception_specificity.location is not pinned by the sidecar (absolute file path on TS, empty file on Python); R6 classifications are pinned by tests/rules/ct-exc-001.test.ts and the rule unit tests.",
+    "FAIL reports assertion shape, not a defect claim; an incomplete scan stays INDETERMINATE."
+  ]
+}

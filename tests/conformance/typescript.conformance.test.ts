@@ -41,14 +41,26 @@ const FIXTURE_IDS = [
   'CF-NORULE-001',
   'CF-COV-001',
   'CF-MUT-001',
+  'CF-INT-006',
+  'CF-DET-001',
+  'CF-EXC-001',
 ] as const;
 
 /** Ruling D-WP6-1: sidecar framework lines expect concrete-type verdicts → UNIT. */
 const UNIT_OPTIONS = { declaredType: TestType.UNIT };
 const TS_ADAPTER_ID = 'typescript-jest-adapter';
 const INT_RULES = ['CT-INT-001', 'CT-INT-003', 'CT-INT-004'] as const;
-/** §D step 4 / README: the five conformance-evaluated rules only (ALLOWED_RULE_IDS). */
-const ALLOWED_RULE_IDS = new Set(['CT-INT-001', 'CT-INT-003', 'CT-INT-004', 'CT-COV-001', 'CT-MUT-001']);
+/** §D step 4 / README: the eight conformance-evaluated rules only (ALLOWED_RULE_IDS). */
+const ALLOWED_RULE_IDS = new Set([
+  'CT-INT-001',
+  'CT-INT-003',
+  'CT-INT-004',
+  'CT-INT-006',
+  'CT-DET-001',
+  'CT-EXC-001',
+  'CT-COV-001',
+  'CT-MUT-001',
+]);
 /** §B cat 6 (schemas/checktest-report.schema.json:290): required per-record fields. */
 const REQUIRED_AC_FIELDS = [
   'value',
@@ -237,7 +249,7 @@ describe('GROUP A: harness-independent conformance invariants (ts)', () => {
   });
 
   describe('§B cat 12 — no new rules', () => {
-    it('rule ids in actual findings are a subset of the five conformance-evaluated rules', () => {
+    it('rule ids in actual findings are a subset of the eight conformance-evaluated rules', () => {
       const seen = new Set<string>();
       for (const r of unitResults.values()) for (const f of r.actual.findings) seen.add(f.rule_id);
       expect(seen.size).toBeGreaterThan(0); // non-vacuous: findings were produced
@@ -307,11 +319,11 @@ describe('GROUP B: observation pass — sidecar comparisons recorded, not assert
     writeFileSync(OBS_PATH, `${md.join('\n')}\n`, 'utf8');
   });
 
-  it('observation table has exactly 14 fixture rows (one per fixture, summary section)', () => {
+  it('observation table has exactly 17 fixture rows (one per fixture, summary section)', () => {
     const md = readFileSync(OBS_PATH, 'utf8');
     const summary = md.split('## Mismatch detail')[0];
     const rows = summary.split('\n').filter((l) => l.startsWith('| CF-'));
-    expect(rows.length).toBe(14);
+    expect(rows.length).toBe(17);
     const rowIds = rows.map((l) => l.split('|')[1].trim());
     expect(new Set(rowIds)).toEqual(new Set<string>(FIXTURE_IDS));
   });
