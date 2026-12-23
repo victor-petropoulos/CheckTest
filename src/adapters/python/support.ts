@@ -11,7 +11,7 @@
  * `src/rules`.
  */
 
-import { EVIDENCE_SCOPE_TEST_BODY } from '../../core/evidence';
+import { Availability, DeclarationState, EVIDENCE_SCOPE_TEST_BODY } from '../../core/evidence';
 
 /**
  * Adapter-side alias for EVIDENCE_SCOPE_TEST_BODY (core is single source of truth).
@@ -49,6 +49,37 @@ export const EVIDENCE_UNESTABLISHED_ASSERTION = 'unestablished_assertion';
  * the existing `./support` importers working unchanged.
  */
 export { SUPPORTED_ASSERTION_FORMS, SUPPORTED_FRAMEWORKS } from './capabilities';
+
+/**
+ * WP3 task 6 (R1/R2) — execution-state classification of the named Python
+ * state-modifier decorators, mirroring the TypeScript adapter's
+ * classifyDeclarationState (src/adapters/typescript/support.ts). Only exact
+ * dotted R1/R2 forms classify (contract docs/rules/ct-int-006-contract.md §9);
+ * anything else returns undefined (present-only, no guessing).
+ *
+ * shortcut: no static condition evaluator exists in this repo, so conditional
+ * forms are `conditional-uncertain` with `condition_evaluable: false` while the
+ * condition source is preserved verbatim. Upgrade only when a static evaluator
+ * lands.
+ */
+export function classifyPythonDeclarationState(form: string, condition?: string): DeclarationState | undefined {
+  const base = { condition_evaluable: false, framework_form: form, availability: Availability.KNOWN } as const;
+  switch (form) {
+    case 'pytest.mark.skip':
+    case 'unittest.skip':
+      return { ...base, classification: 'unconditional-skip' };
+    case 'pytest.mark.xfail':
+    case 'unittest.expectedFailure':
+      return { ...base, classification: 'xfail' };
+    case 'pytest.mark.skipif':
+    case 'unittest.skipIf':
+      return condition !== undefined
+        ? { ...base, classification: 'conditional-uncertain', condition }
+        : { ...base, classification: 'conditional-uncertain' };
+    default:
+      return undefined;
+  }
+}
 
 /**
  * ADR-033 — declared but unconsumed provider hints: analysis tooling the

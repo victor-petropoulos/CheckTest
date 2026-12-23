@@ -37,6 +37,7 @@ import {
 import {
   Availability,
   CollectionStatus,
+  DeclarationState,
   EvidenceCoverage,
   EvidenceLocation,
   EvidenceStrength,
@@ -67,6 +68,7 @@ import {
   REASON_NESTED_BLOCK,
   REASON_CALLBACK,
   REASON_LOOP_CANDIDATE,
+  classifyPythonDeclarationState,
   gapReason,
 } from './support';
 
@@ -335,6 +337,8 @@ interface PythonTest {
   cases?: { count: number; reason?: string };
   /** AD-2 C5 row 62: plain def with fixture-provided arg, no conftest (no parametrize). */
   fixtureArgReason?: string;
+  /** WP3 task 6 (R1/R2): present-only declared state from a recognized decorator. */
+  declarationState?: DeclarationState;
 }
 
 /** stdlib-ast fallback script: emits the SAME JSON shape the tree-sitter walk builds. */
@@ -583,16 +587,48 @@ const AST_SCRIPT = [
   '    for c in classes:',
   '        count *= c["count"]',
   '    return {"cases": {"count": count}}',
-  'tree = ast.parse(open(sys.argv[1], "rb").read(), sys.argv[1])',
+  'raw = open(sys.argv[1], "rb").read()',
+  'src = raw.decode("utf-8", "replace")',
+  'tree = ast.parse(raw, sys.argv[1])',
   'ctx = collect_file_defs(tree)',
   'tests = []',
   'def is_test(n):',
   '    return isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name.startswith("test_")',
+  '# WP3 task 6 (R1/R2): recognized state-modifier decorators (exact dotted form)',
+  'STATE_FORMS = {"pytest.mark.skip": "unconditional-skip", "unittest.skip": "unconditional-skip", "pytest.mark.xfail": "xfail", "unittest.expectedFailure": "xfail", "pytest.mark.skipif": "conditional", "unittest.skipIf": "conditional"}',
+  'def dotted_decorator_name(d):',
+  '    cur = d.func if isinstance(d, ast.Call) else d',
+  '    parts = []',
+  '    while isinstance(cur, ast.Attribute):',
+  '        parts.append(cur.attr)',
+  '        cur = cur.value',
+  '    if not isinstance(cur, ast.Name):',
+  '        return None',
+  '    parts.append(cur.id)',
+  '    return ".".join(reversed(parts))',
+  'def classify_decl_state(node):',
+  '    for d in getattr(node, "decorator_list", []):',
+  '        name = dotted_decorator_name(d)',
+  '        if name not in STATE_FORMS:',
+  '            continue',
+  '        base = {"condition_evaluable": False, "framework_form": name, "availability": "KNOWN"}',
+  '        kind = STATE_FORMS[name]',
+  '        if kind == "conditional":',
+  '            st = dict(base, classification="conditional-uncertain")',
+  '            if isinstance(d, ast.Call) and len(d.args) >= 1:',
+  '                seg = ast.get_source_segment(src, d.args[0])',
+  '                if seg is not None:',
+  '                    st["condition"] = seg',
+  '            return st',
+  '        return dict(base, classification=kind)',
+  '    return None',
   'def mk_test(s, in_class, framework):',
   '    t = {"name": s.name, "line": s.lineno, "end": getattr(s, "end_lineno", None) or s.lineno, "given": "given" in decs(s), "asserts": count_asserts(s, ctx), "framework": framework}',
   '    extra = compute_cases(s, in_class)',
   '    if "cases" in extra: t["cases"] = extra["cases"]',
   '    if "fixtureArgReason" in extra: t["fixtureArgReason"] = extra["fixtureArgReason"]',
+  '    st = classify_decl_state(s)',
+  '    if st is not None: t["declarationState"] = st',
   '    return t',
   'for node in tree.body:',
   '    if isinstance(node, ast.ClassDef) and node.name.startswith("Test"):',
@@ -782,16 +818,47 @@ function isTestFunction(node: StNode): boolean {
 
 // Decorator call-name extraction, mirroring the fallback decs() name logic (:127-135):
 // the callee's id/attr tail only — comment prose inside argument lists never counts.
-function decoratorName(decorator: StNode): string | undefined {
+function decoratorCallee(decorator: StNode): StNode | null {
   const call = (decorator.children ?? []).find((child) => child.type === 'call');
-  const callee = call
+  return call
     ? call.childForFieldName('function')
     : ((decorator.children ?? []).find((child) => child.type === 'identifier' || child.type === 'attribute') ?? null);
+}
+
+function decoratorName(decorator: StNode): string | undefined {
+  const callee = decoratorCallee(decorator);
   if (callee === null || callee === undefined) return undefined;
   if (callee.type === 'identifier') return callee.text;
   if (callee.type === 'attribute') {
     const attr = callee.childForFieldName('attribute');
     return attr === null ? undefined : attr.text;
+  }
+  return undefined;
+}
+
+// WP3 task 6 (R1/R2) — full dotted decorator callee name (`pytest.mark.skipif`),
+// mirroring the fallback dotted_decorator_name(): exact-form match only.
+function decoratorDottedName(decorator: StNode): string | undefined {
+  const callee = decoratorCallee(decorator);
+  if (callee === null || callee === undefined) return undefined;
+  if (callee.type === 'identifier' || callee.type === 'attribute') return callee.text;
+  return undefined;
+}
+
+// WP3 task 6 (R1/R2) — present-only state from the first recognized decorator.
+function pythonDeclarationState(decorators: StNode[]): DeclarationState | undefined {
+  for (const decorator of decorators) {
+    const form = decoratorDottedName(decorator);
+    if (form === undefined) continue;
+    const call = callNodeFromDecorator(decorator);
+    let condition: string | undefined;
+    if (call !== null && (form === 'pytest.mark.skipif' || form === 'unittest.skipIf')) {
+      const first = callArgs(call)[0];
+      // Outer parens are not part of the Python AST segment (parity with fallback).
+      if (first !== undefined && first.type !== 'keyword_argument') condition = unwrapParens(first).text;
+    }
+    const state = classifyPythonDeclarationState(form, condition);
+    if (state !== undefined) return state;
   }
   return undefined;
 }
@@ -2151,6 +2218,7 @@ function walkNative(root: StNode): ParsedPython {
     const body = node.childForFieldName('body') ?? node;
     const mockBindings = collectPythonMockBindings(body, extractParamNames(node));
     const assertCounts = countAsserts(body, ctx);
+    const declarationState = pythonDeclarationState(decoratorNodes(node));
     tests.push({
       name: nameNode.text,
       // startPosition.row is 0-based; TestIdentity lines are 1-based.
@@ -2166,6 +2234,7 @@ function walkNative(root: StNode): ParsedPython {
       framework: inferPythonFramework(node, inClass),
       ...(cases !== undefined ? { cases } : {}),
       ...(fixtureArgReason !== undefined ? { fixtureArgReason } : {}),
+      ...(declarationState !== undefined ? { declarationState } : {}),
     });
   };
   for (const node of root.children ?? []) {
@@ -2491,6 +2560,11 @@ function buildAssertionCountRecord(
   const exceptionSpecificities = test.asserts.exceptionSpecificity;
   if (exceptionSpecificities !== undefined && exceptionSpecificities.length > 0) {
     record.exception_specificity = exceptionSpecificities;
+  }
+  // WP3 task 6 (CT-INT-006, R1/R2) — present-only declaration_state for
+  // recognized skip/skipif/xfail/expectedFailure decorators (contract §3).
+  if (test.declarationState !== undefined) {
+    record.declaration_state = test.declarationState;
   }
   return record;
 }
