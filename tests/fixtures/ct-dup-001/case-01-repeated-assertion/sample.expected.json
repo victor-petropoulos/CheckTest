@@ -1,0 +1,22 @@
+{
+  "case": "case-01-repeated-assertion",
+  "fixture": "sample.test.ts",
+  "design": "positive — the exact assertion expression `expect(total).toBe(2)` appears twice inside one test declaration. Designed evidence stands in for the collector evidence the prototype presupposes (contract §2.2): one candidate record with both occurrence locations. Expected: PASS (no FAIL path) + informational finding severity `info`.",
+  "designed_evidence": [
+    {
+      "test": "repeats the same assertion",
+      "duplicate_assertion_candidate": [
+        {
+          "fingerprint": "expect(total).toBe(2)",
+          "occurrences": 2,
+          "locations": [
+            { "file": "sample.test.ts", "line": 13 },
+            { "file": "sample.test.ts", "line": 16 }
+          ]
+        }
+      ],
+      "expected_result": "PASS",
+      "expected_severity": "info"
+    }
+  ]
+}

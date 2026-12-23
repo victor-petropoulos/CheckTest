@@ -1,0 +1,22 @@
+{
+  "case": "case-04-intervening-state-change",
+  "fixture": "sample.test.ts",
+  "design": "adversarial known false positive — `expect(count).toBe(0)` repeats with `count++` between the occurrences. No state-change analysis exists, so the repetition is reported anyway (contract §10). Designed evidence: one candidate record, both occurrence locations. Expected: PASS + informational finding severity `info`, never FAIL.",
+  "designed_evidence": [
+    {
+      "test": "repeats the assertion after a state change",
+      "duplicate_assertion_candidate": [
+        {
+          "fingerprint": "expect(count).toBe(0)",
+          "occurrences": 2,
+          "locations": [
+            { "file": "sample.test.ts", "line": 12 },
+            { "file": "sample.test.ts", "line": 14 }
+          ]
+        }
+      ],
+      "expected_result": "PASS",
+      "expected_severity": "info"
+    }
+  ]
+}

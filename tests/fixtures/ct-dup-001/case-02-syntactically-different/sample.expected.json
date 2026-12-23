@@ -1,0 +1,11 @@
+{
+  "case": "case-02-syntactically-different",
+  "fixture": "sample.test.ts",
+  "design": "negative — `expect(ready).toBe(true)` and `expect(ready).toBeTruthy()` differ in exact expression text, so no fingerprint repeats (text, not meaning, is compared). Designed evidence: the additive field is ABSENT (present-only, contract §2). Expected: PASS, no informational severity.",
+  "designed_evidence": [
+    {
+      "test": "asserts the same intent two ways",
+      "expected_result": "PASS"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "case": "case-03-sibling-declarations",
+  "fixture": "sample.test.ts",
+  "design": "boundary — `expect(value).toBe(1)` appears once in each of two sibling declarations. Scope is ONE declaration (no cross-test comparison), so neither declaration carries a candidate. Designed evidence: the additive field is ABSENT on both declarations. Expected: PASS on each, no informational severity.",
+  "designed_evidence": [
+    {
+      "test": "first sibling asserts",
+      "expected_result": "PASS"
+    },
+    {
+      "test": "second sibling asserts the same text",
+      "expected_result": "PASS"
+    }
+  ]
+}

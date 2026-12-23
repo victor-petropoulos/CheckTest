@@ -1,0 +1,22 @@
+{
+  "case": "case-05-loop-body",
+  "fixture": "sample.test.ts",
+  "design": "adversarial known false positive — `expect(i).toBeLessThan(3)` sits in a loop body. No loop analysis exists, so the one source line is reported as two occurrences at the same location (contract §6/§10). Designed evidence: one candidate record, both locations the loop-body line. Expected: PASS + informational finding severity `info`, never FAIL.",
+  "designed_evidence": [
+    {
+      "test": "repeats the assertion inside a loop body",
+      "duplicate_assertion_candidate": [
+        {
+          "fingerprint": "expect(i).toBeLessThan(3)",
+          "occurrences": 2,
+          "locations": [
+            { "file": "sample.test.ts", "line": 12 },
+            { "file": "sample.test.ts", "line": 12 }
+          ]
+        }
+      ],
+      "expected_result": "PASS",
+      "expected_severity": "info"
+    }
+  ]
+}
