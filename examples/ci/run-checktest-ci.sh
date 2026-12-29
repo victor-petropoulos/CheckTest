@@ -12,7 +12,7 @@
 #   CHECKTEST_TEST     explicit test file path (single file; CheckTest never infers scope)
 #   CHECKTEST_TYPE     declared test type (UNIT | INTEGRATION | ...; never inferred)
 # Optional env:
-#   CHECKTEST_CLI_VERSION   pinned npm version of checktest-cli (default: 2.8.0)
+#   CHECKTEST_CLI_VERSION   pinned npm version of checktest-cli (default: 2.13.0)
 #   CHECKTEST_BIN           local executable override (sample/offline runs only; CI uses the pin)
 #   CHECKTEST_BASELINE      baseline path; when set, runs read-only validate + compare
 #   CHECKTEST_REPOSITORY_ID caller-supplied repository id passed to baseline compare
@@ -29,7 +29,7 @@
 
 set -u
 
-CHECKTEST_CLI_VERSION="${CHECKTEST_CLI_VERSION:-2.8.0}"
+CHECKTEST_CLI_VERSION="${CHECKTEST_CLI_VERSION:-2.13.0}"
 CHECKTEST_CONFIG="${CHECKTEST_CONFIG:-}"
 CHECKTEST_TEST="${CHECKTEST_TEST:-}"
 CHECKTEST_TYPE="${CHECKTEST_TYPE:-}"
