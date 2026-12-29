@@ -20,7 +20,10 @@ import { TestType } from '../../src/core/analysis';
 import type { AnalysisOutput } from '../../src/core/analysis';
 import { Availability, CollectionStatus, Provenance } from '../../src/core/evidence';
 import type { EvidenceRecord } from '../../src/core/evidence';
-import { defaultRegistry } from '../../src/adapters/registry';
+import { createBuiltInAdapterRegistry } from '../../src/application/composition';
+
+/** The shipped built-in adapters, composed explicitly (no module-global default). */
+const adapterRegistry = createBuiltInAdapterRegistry();
 import { loadFixture, runFixture, selfCheck } from './harness';
 import type { ConformanceResult } from './harness';
 
@@ -80,7 +83,7 @@ const OBS_PATH = join(OBS_DIR, 'wp6-observation-ts.md');
 function collectDirect(fixtureId: string): AnalysisOutput {
   const source = loadFixture(fixtureId).sources.ts;
   if (source === undefined) throw new Error(`${fixtureId}: no ts source in catalog`);
-  const adapter = defaultRegistry.get(TS_ADAPTER_ID);
+  const adapter = adapterRegistry.get(TS_ADAPTER_ID);
   if (adapter === undefined) throw new Error(`adapter not registered: ${TS_ADAPTER_ID}`);
   return adapter.collectAnalysis(source, UNIT_OPTIONS);
 }

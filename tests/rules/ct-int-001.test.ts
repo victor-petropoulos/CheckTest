@@ -7,7 +7,7 @@
  */
 
 import { evaluateRule } from '../../src/core/evaluation';
-import { getRule, registerRule } from '../../src/rules/registry';
+import { RuleRegistry } from '../../src/rules/registry';
 import { CT_INT_001 } from '../../src/rules/ct-int-001';
 import { CT_COV_001 } from '../../src/rules/ct-cov-001';
 import { CT_DEMO_001 } from '../../src/rules/ct-demo-001';
@@ -176,20 +176,33 @@ describe('CT-DEMO-001 stub — the N/A path (plan A2 OPTION A)', () => {
 
 describe('registry', () => {
   it('registers and returns rules by id', () => {
-    registerRule(CT_INT_001);
-    registerRule(CT_COV_001);
-    expect(getRule(CT_INT_001.id)).toBe(CT_INT_001);
-    expect(getRule(CT_COV_001.id)).toBe(CT_COV_001);
+    const registry = new RuleRegistry();
+    registry.registerRule(CT_INT_001);
+    registry.registerRule(CT_COV_001);
+    expect(registry.getRule(CT_INT_001.id)).toBe(CT_INT_001);
+    expect(registry.getRule(CT_COV_001.id)).toBe(CT_COV_001);
   });
 
   it('returns undefined for an unregistered id', () => {
-    expect(getRule('CT-NOPE-999')).toBeUndefined();
+    expect(new RuleRegistry().getRule('CT-NOPE-999')).toBeUndefined();
   });
 
   it('re-registering an id replaces the entry rather than duplicating it', () => {
-    registerRule(CT_INT_001);
+    const registry = new RuleRegistry();
+    registry.registerRule(CT_INT_001);
     const replacement = { ...CT_INT_001, name: 'assertion-required-v2' };
-    registerRule(replacement);
-    expect(getRule(CT_INT_001.id)?.name).toBe('assertion-required-v2');
+    registry.registerRule(replacement);
+    expect(registry.getRule(CT_INT_001.id)?.name).toBe('assertion-required-v2');
+  });
+});
+
+describe('instance-registry', () => {
+  it('re-registering an id replaces the entry — last registration wins', () => {
+    const registry = new RuleRegistry();
+    registry.registerRule(CT_INT_001);
+    registry.registerRule({ ...CT_INT_001, name: 'assertion-required-v2' });
+    registry.registerRule({ ...CT_INT_001, name: 'assertion-required-v3' });
+    expect(registry.allRules()).toHaveLength(1);
+    expect(registry.getRule(CT_INT_001.id)?.name).toBe('assertion-required-v3');
   });
 });

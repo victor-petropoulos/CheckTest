@@ -16,11 +16,9 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { defaultRegistry } from '../../src/adapters/registry';
-import { runAnalysis } from '../../src/cli';
+import { createBuiltInAdapterRegistry, createDefaultCheckRunner } from '../../src/application/composition';
 import { AnalysisStatus, Completeness, TestType } from '../../src/core/analysis';
 import { evaluateRule, evaluateTests } from '../../src/core/evaluation';
-import { registerRule } from '../../src/rules/registry';
 import { CT_INT_001 } from '../../src/rules/ct-int-001';
 import { CT_INT_003 } from '../../src/rules/ct-int-003';
 import { CT_INT_004 } from '../../src/rules/ct-int-004';
@@ -45,9 +43,10 @@ const FIXTURE_MISSING = join(__dirname, '..', 'fixtures', 'conformance', 'probes
 const UNIT_RULES = [CT_INT_001, CT_INT_003, CT_INT_004, CT_INT_005] as const;
 const RULE_IDS = UNIT_RULES.map((r) => r.id);
 
-function ensureRules(): void {
-  for (const r of UNIT_RULES) registerRule(r);
-}
+/** The shipped built-in adapters, composed explicitly (no module-global default). */
+const adapterRegistry = createBuiltInAdapterRegistry();
+/** The real check pipeline over the composed built-in application. */
+const runAnalysis = createDefaultCheckRunner();
 
 function parseReport(json: string): Record<string, any> {
   return JSON.parse(json) as Record<string, any>;
@@ -71,16 +70,12 @@ function findingOrderKey(report: Record<string, any>): string[] {
 }
 
 function collect(adapterId: string, source: string) {
-  const adapter = defaultRegistry.get(adapterId);
+  const adapter = adapterRegistry.get(adapterId);
   if (!adapter) throw new Error(`adapter not registered: ${adapterId}`);
   return adapter.collectAnalysis(source, { declaredType: TestType.UNIT } as any);
 }
 
 describe('P5.6 repeatability — identical inputs/config/environment', () => {
-  beforeAll(() => {
-    ensureRules();
-  });
-
   it('JSON report is byte-identical across repeat runs (same inputs/config)', () => {
     const base = { test: FIXTURE_TS, type: TestType.UNIT, rules: [...RULE_IDS], format: 'json' as const, noLog: true };
     const a = runAnalysis(base);
@@ -134,10 +129,6 @@ describe('P5.6 repeatability — identical inputs/config/environment', () => {
 });
 
 describe('P5.6 repeatability — stable finding order where ordering is public', () => {
-  beforeAll(() => {
-    ensureRules();
-  });
-
   it('ruleResults order is stable across repeats (rule order × scope order)', () => {
     const base = { test: FIXTURE_TS, type: TestType.UNIT, rules: [...RULE_IDS], format: 'json' as const, noLog: true };
     const keysA = findingOrderKey(parseReport(runAnalysis(base).report));
@@ -173,10 +164,6 @@ describe('P5.6 repeatability — stable finding order where ordering is public',
 });
 
 describe('P5.6 repeatability — no false evidence differences (repeated/randomized order)', () => {
-  beforeAll(() => {
-    ensureRules();
-  });
-
   it('N-repeat invariant: 10 repeated runs produce identical reports', () => {
     const base = { test: FIXTURE_TS, type: TestType.UNIT, rules: [...RULE_IDS], format: 'json' as const, noLog: true };
     const first = runAnalysis(base).report;
@@ -214,10 +201,6 @@ describe('P5.6 repeatability — no false evidence differences (repeated/randomi
 });
 
 describe('P5.6 repeatability — collector failures represented consistently', () => {
-  beforeAll(() => {
-    ensureRules();
-  });
-
   it('missing-file failure is consistent across repeats (status/exit/report)', () => {
     const base = {
       test: FIXTURE_MISSING,
@@ -271,10 +254,6 @@ describe('P5.6 repeatability — collector failures represented consistently', (
 });
 
 describe('P5.6 repeatability — parallel collection no loss/duplication', () => {
-  beforeAll(() => {
-    ensureRules();
-  });
-
   it('parallel collector runs over a mixed corpus produce no lost/duplicated evidence', async () => {
     const items: Array<{ adapter: string; source: string; id: string }> = [
       { adapter: 'typescript-jest-adapter', source: FIXTURE_TS, id: 'ts' },
@@ -358,10 +337,6 @@ describe('P5.6 repeatability — parallel collection no loss/duplication', () =>
 });
 
 describe('P5.6 repeatability — reporter/collector determinism contract (explicit)', () => {
-  beforeAll(() => {
-    ensureRules();
-  });
-
   it('no timestamp/run-id leakage into report bytes; run_identity is the only run metadata and is deterministic', () => {
     const base = { test: FIXTURE_TS, type: TestType.UNIT, rules: [...RULE_IDS], format: 'json' as const, noLog: true };
     const r1 = parseReport(runAnalysis(base).report);

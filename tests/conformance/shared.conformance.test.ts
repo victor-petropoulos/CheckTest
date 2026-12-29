@@ -6,7 +6,10 @@
  * runs the associated checks. No per-adapter bespoke copies.
  */
 
-import { defaultRegistry } from '../../src/adapters/registry';
+import { createBuiltInAdapterRegistry } from '../../src/application/composition';
+
+/** The shipped built-in adapters, composed explicitly (no module-global default). */
+const adapterRegistry = createBuiltInAdapterRegistry();
 import { AnalysisStatus, Completeness } from '../../src/core/analysis';
 import { RuleResult } from '../../src/core/result';
 import {
@@ -16,23 +19,26 @@ import {
   auditProbe,
   capabilityViolations,
   collectProbe,
+  createConformanceRuleRegistry,
   evaluateUnitRules,
   explicitNonPassSignals,
   probeSourceExists,
 } from './shared';
 import type { AdapterDeclaration } from './shared';
 
+const ruleRegistry = createConformanceRuleRegistry();
+
 jest.setTimeout(120_000);
 
 function adapterFor(adapterId: string) {
-  const adapter = defaultRegistry.get(adapterId);
+  const adapter = adapterRegistry.get(adapterId);
   if (adapter === undefined) throw new Error(`adapter not registered: ${adapterId}`);
   return adapter;
 }
 
 describe('P5.3 shared conformance — declaration completeness (roadmap §5.3, §5.5)', () => {
   it('declares every registered adapter and no unregistered adapter', () => {
-    const registered = defaultRegistry
+    const registered = adapterRegistry
       .list()
       .map((a) => a.id)
       .sort();
@@ -105,7 +111,7 @@ describe('P5.3 shared conformance — explicit non-pass helper controls', () => 
     const probe = decl.capabilities['unsupported-syntax'].probes[0];
     const out = collectProbe(adapterFor('typescript-jest-adapter'), probe);
     expect(explicitNonPassSignals(out).length).toBeGreaterThan(0);
-    const ctInt001 = evaluateUnitRules(out).find((v) => v.ruleId === 'CT-INT-001');
+    const ctInt001 = evaluateUnitRules(ruleRegistry, out).find((v) => v.ruleId === 'CT-INT-001');
     expect(ctInt001).toBeDefined();
     const results = [ctInt001?.subject.finding, ...(ctInt001?.tests ?? []).map((t) => t.finding)].filter(
       (f) => f !== null && f !== undefined,

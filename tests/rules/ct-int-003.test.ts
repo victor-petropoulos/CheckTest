@@ -39,7 +39,7 @@ import { evaluateRule, evaluateTests } from '../../src/core/evaluation';
 import { EvaluationStatus, RuleResult } from '../../src/core/result';
 import { RuleMetadata } from '../../src/core/rule';
 import { CT_INT_003 } from '../../src/rules/ct-int-003';
-import { validateRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 
 const CALLBACK_REASON = 'assertion is inside a callback; callback execution cannot be established statically';
 const NESTED_REASON =
@@ -153,7 +153,7 @@ describe('CT-INT-003 metadata', () => {
   });
 
   it('passes validateRule with a local decision hook present', () => {
-    expect(validateRule(CT_INT_003)).toEqual([]);
+    expect(createDefaultRuleRegistry().validateRule(CT_INT_003)).toEqual([]);
   });
 
   it('is deterministic: identical input → identical finding', () => {

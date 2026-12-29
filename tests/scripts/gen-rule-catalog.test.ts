@@ -8,11 +8,10 @@ import {
   BEGIN_MARKER,
   END_MARKER,
   PRODUCTION_RULES,
-  registerProductionRules,
+  createProductionRuleRegistry,
   renderGeneratedBlock,
   replaceGeneratedRegion,
 } from '../../scripts/gen-rule-catalog';
-import { allRules } from '../../src/rules/registry';
 
 const catalogPath = join(__dirname, '..', '..', 'docs', 'rules', 'catalog.md');
 const catalog = readFileSync(catalogPath, 'utf8');
@@ -36,8 +35,7 @@ describe('gen-rule-catalog', () => {
   });
 
   it('renders every production rule metadata field into the tables', () => {
-    registerProductionRules();
-    const rules = allRules();
+    const rules = createProductionRuleRegistry().allRules();
     expect(rules.map((rule) => rule.id)).toEqual(PRODUCTION_RULES.map((rule) => rule.id));
     const block = renderGeneratedBlock(rules);
     for (const rule of rules) {
@@ -74,13 +72,19 @@ describe('gen-rule-catalog', () => {
     const stdout = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
     try {
       let cliIds: string[] = [];
-      // Fresh module registry so only main()'s own registrations are visible.
+      // Fresh module registry: the CLI's default main() runs against the
+      // composed application (WP-02 task 7), so the production rule set is the
+      // composition root's rule registry.
       jest.isolateModules(() => {
         const cli = require('../../src/cli') as typeof import('../../src/cli');
-        const registry = require('../../src/rules/registry') as typeof import('../../src/rules/registry');
-        // explain dispatches after registration and before parseArgs (no --test needed).
+        const composition =
+          require('../../src/application/composition') as typeof import('../../src/application/composition');
+        // explain resolves a built-in rule before parseArgs (no --test needed).
         expect(cli.main(['explain', '--rule', 'CT-INT-001', '--json'])).toBe(0);
-        cliIds = registry.allRules().map((rule) => rule.id);
+        cliIds = composition
+          .createApplication()
+          .rules.allRules()
+          .map((rule) => rule.id);
       });
       expect(PRODUCTION_RULES.map((rule) => rule.id)).toEqual(cliIds);
     } finally {

@@ -44,7 +44,9 @@ import { CT_MUT_001 } from '../../src/rules/ct-mut-001';
 import { CT_DEMO_001 } from '../../src/rules/ct-demo-001';
 import { CT_INT_005 } from '../../src/rules/ct-int-005';
 import { CT_FRESH_001 } from '../../src/rules/ct-fresh-001';
-import { derivedAppliesTo, getRule, registerRule, validateRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
+
+const registry = createDefaultRuleRegistry();
 
 /** Representative contract rule set: CT-INT-001 is one of the seven rules the
  * CLI registers (`registerRule` calls in `main()`, src/cli.ts). CT-DEMO-001 is
@@ -101,7 +103,7 @@ function analysisFor(rule: RuleMetadata): AnalysisOutput {
 
 describe('shipped rules validate cleanly', () => {
   it.each(CONTRACT_RULES)('%s passes validateRule with no errors', (rule) => {
-    expect(validateRule(rule)).toEqual([]);
+    expect(registry.validateRule(rule)).toEqual([]);
   });
 });
 
@@ -133,12 +135,14 @@ describe('malformed definitions rejected', () => {
     ['rationale empty when present', { rationale: '' }],
     ['limitations empty when present', { limitations: '' }],
   ])('%s rejected by validateRule', (_label, overrides) => {
-    const errors = validateRule({ ...base(), ...overrides } as RuleMetadata);
+    const errors = registry.validateRule({ ...base(), ...overrides } as RuleMetadata);
     expect(errors.length).toBeGreaterThan(0);
   });
 
   it('registerRule throws for a malformed definition', () => {
-    expect(() => registerRule({ ...base(), id: 'NOT-A-RULE-001' })).toThrow(/Invalid rule definition NOT-A-RULE-001/);
+    expect(() => registry.registerRule({ ...base(), id: 'NOT-A-RULE-001' })).toThrow(
+      /Invalid rule definition NOT-A-RULE-001/,
+    );
   });
 });
 
@@ -146,17 +150,19 @@ describe('incomplete definitions rejected', () => {
   const base = (): RuleMetadata => ({ ...CT_INT_001 });
 
   it('missing applies_to is rejected', () => {
-    const errors = validateRule({ ...base(), applies_to: undefined as unknown as TestType[] });
+    const errors = registry.validateRule({ ...base(), applies_to: undefined as unknown as TestType[] });
     expect(errors).toContain('applies_to must list at least one test type');
   });
 
   it('missing required_evidence is rejected', () => {
-    const errors = validateRule({ ...base(), required_evidence: undefined as unknown as EvidenceType[] });
+    const errors = registry.validateRule({ ...base(), required_evidence: undefined as unknown as EvidenceType[] });
     expect(errors).toContain('required_evidence must list at least one evidence type');
   });
 
   it('registerRule throws on an incomplete definition', () => {
-    expect(() => registerRule({ ...base(), required_evidence: [] })).toThrow(/Invalid rule definition CT-INT-001/);
+    expect(() => registry.registerRule({ ...base(), required_evidence: [] })).toThrow(
+      /Invalid rule definition CT-INT-001/,
+    );
   });
 });
 
@@ -196,8 +202,8 @@ describe.each(CONTRACT_RULES.map((rule) => [rule.id, rule] as [string, RuleMetad
   'rule contract: %s',
   (_id, rule) => {
     it('can be registered and looked up by id', () => {
-      registerRule(rule);
-      expect(getRule(rule.id)).toBe(rule);
+      registry.registerRule(rule);
+      expect(registry.getRule(rule.id)).toBe(rule);
     });
 
     it('evaluation.metric is declared in required_evidence — a rule never thresholds evidence it did not require', () => {
@@ -231,9 +237,9 @@ describe('throwaway rule exercises the untouched engine', () => {
       name: 'throwaway-contract-rule',
       description: 'a rule that exists only in this test',
     };
-    expect(validateRule(throwaway)).toEqual([]);
-    registerRule(throwaway);
-    expect(getRule('CT-THROW-001')).toBe(throwaway);
+    expect(registry.validateRule(throwaway)).toEqual([]);
+    registry.registerRule(throwaway);
+    expect(registry.getRule('CT-THROW-001')).toBe(throwaway);
 
     const result = evaluateRule(throwaway, analysisFor(throwaway));
     expect(result.status).toBe(EvaluationStatus.EVALUATED);
@@ -252,7 +258,7 @@ describe('validateRule — error branches with no coverage before task 66', () =
   const base = (): RuleMetadata => ({ ...CT_INT_001 });
 
   it('rejects an unknown test type in applies_to', () => {
-    const errors = validateRule({
+    const errors = registry.validateRule({
       ...base(),
       applies_to: ['NOT_A_TYPE' as unknown as TestType],
     });
@@ -260,12 +266,15 @@ describe('validateRule — error branches with no coverage before task 66', () =
   });
 
   it('rejects an empty evidence type in required_evidence', () => {
-    const errors = validateRule({ ...base(), required_evidence: ['' as unknown as EvidenceType, 'assertion_count'] });
+    const errors = registry.validateRule({
+      ...base(),
+      required_evidence: ['' as unknown as EvidenceType, 'assertion_count'],
+    });
     expect(errors).toEqual(['required_evidence contains an empty evidence type']);
   });
 
   it('rejects a duplicate evidence type in required_evidence', () => {
-    const errors = validateRule({
+    const errors = registry.validateRule({
       ...base(),
       required_evidence: ['assertion_count', 'assertion_count'],
     });
@@ -273,7 +282,7 @@ describe('validateRule — error branches with no coverage before task 66', () =
   });
 
   it('rejects a non-object evaluation', () => {
-    const errors = validateRule({
+    const errors = registry.validateRule({
       ...base(),
       evaluation: undefined as unknown as RuleEvaluation,
     });
@@ -281,7 +290,7 @@ describe('validateRule — error branches with no coverage before task 66', () =
   });
 
   it('rejects an empty evaluation metric', () => {
-    const errors = validateRule({
+    const errors = registry.validateRule({
       ...base(),
       evaluation: { metric: '' as unknown as EvidenceType, pass_at_least: 1, fail_at_most: 0 },
     });
@@ -289,7 +298,7 @@ describe('validateRule — error branches with no coverage before task 66', () =
   });
 
   it('rejects a non-finite threshold', () => {
-    const errors = validateRule({
+    const errors = registry.validateRule({
       ...base(),
       evaluation: { metric: 'assertion_count', pass_at_least: Number.NaN, fail_at_most: 0 },
     });
@@ -354,13 +363,13 @@ describe('validateRule — behaviour parity with the pre-decomposition implement
   ];
 
   it('reports every defect of a malformed rule — same strings, same order', () => {
-    expect(validateRule(MALFORMED)).toEqual(MALFORMED_ERRORS);
+    expect(registry.validateRule(MALFORMED)).toEqual(MALFORMED_ERRORS);
   });
 
   it('registerRule throws the same aggregate message — same strings, same order', () => {
     let thrown: Error | undefined;
     try {
-      registerRule(MALFORMED);
+      registry.registerRule(MALFORMED);
     } catch (e) {
       thrown = e as Error;
     }
@@ -389,14 +398,14 @@ describe('validateRule — behaviour parity with the pre-decomposition implement
   });
 
   it('keeps the ordering between required_evidence and evaluation.metric', () => {
-    expect(validateRule({ ...CT_INT_001, required_evidence: [42 as unknown as EvidenceType] })).toEqual([
+    expect(registry.validateRule({ ...CT_INT_001, required_evidence: [42 as unknown as EvidenceType] })).toEqual([
       'required_evidence contains an empty evidence type',
       'evaluation.metric "assertion_count" is not in required_evidence',
     ]);
   });
 
   it('accepts a well-formed rule', () => {
-    expect(validateRule(CT_INT_001)).toEqual([]);
+    expect(registry.validateRule(CT_INT_001)).toEqual([]);
   });
 });
 
@@ -407,24 +416,26 @@ describe('validateRule — remaining value-shape branches', () => {
   const base = (): RuleMetadata => ({ ...CT_INT_001 });
 
   it('rejects a non-string id', () => {
-    expect(validateRule({ ...base(), id: 42 as unknown as string })).toEqual([
+    expect(registry.validateRule({ ...base(), id: 42 as unknown as string })).toEqual([
       'id must match ^CT-[A-Z]+-[0-9]{3}$ (got 42)',
     ]);
   });
 
   it('rejects a non-string required text field', () => {
-    expect(validateRule({ ...base(), name: 7 as unknown as string })).toEqual(['name must be a non-empty string']);
+    expect(registry.validateRule({ ...base(), name: 7 as unknown as string })).toEqual([
+      'name must be a non-empty string',
+    ]);
   });
 
   it('rejects a null evaluation', () => {
-    expect(validateRule({ ...base(), evaluation: null as unknown as RuleEvaluation })).toEqual([
+    expect(registry.validateRule({ ...base(), evaluation: null as unknown as RuleEvaluation })).toEqual([
       'evaluation must be an object with metric, pass_at_least and fail_at_most',
     ]);
   });
 
   it('rejects a non-string evaluation metric', () => {
     expect(
-      validateRule({
+      registry.validateRule({
         ...base(),
         evaluation: { metric: 7 as unknown as EvidenceType, pass_at_least: 1, fail_at_most: 0 },
       }),
@@ -433,7 +444,7 @@ describe('validateRule — remaining value-shape branches', () => {
 
   it('rejects a metric that is not among the required evidence', () => {
     expect(
-      validateRule({
+      registry.validateRule({
         ...base(),
         evaluation: { metric: 'other_metric' as unknown as EvidenceType, pass_at_least: 1, fail_at_most: 0 },
       }),
@@ -442,7 +453,7 @@ describe('validateRule — remaining value-shape branches', () => {
 
   it('rejects a non-finite fail_at_most', () => {
     expect(
-      validateRule({
+      registry.validateRule({
         ...base(),
         evaluation: {
           metric: 'assertion_count',
@@ -455,7 +466,7 @@ describe('validateRule — remaining value-shape branches', () => {
 
   it('rejects thresholds that are not strictly ordered', () => {
     expect(
-      validateRule({
+      registry.validateRule({
         ...base(),
         evaluation: { metric: 'assertion_count', pass_at_least: 1, fail_at_most: 1 },
       }),
@@ -463,7 +474,7 @@ describe('validateRule — remaining value-shape branches', () => {
   });
 
   it('rejects a non-string advisory field', () => {
-    expect(validateRule({ ...base(), rationale: 7 as unknown as string })).toEqual([
+    expect(registry.validateRule({ ...base(), rationale: 7 as unknown as string })).toEqual([
       'rationale, when present, must be a non-empty string',
     ]);
   });
@@ -471,7 +482,7 @@ describe('validateRule — remaining value-shape branches', () => {
   it('registerRule omits the id from the aggregate message when the id is not a string', () => {
     let thrown: Error | undefined;
     try {
-      registerRule({ ...base(), id: 42 as unknown as string });
+      registry.registerRule({ ...base(), id: 42 as unknown as string });
     } catch (e) {
       thrown = e as Error;
     }
@@ -498,37 +509,37 @@ describe('validateRule — RuleStatus lifecycle contract (plan task 5.4)', () =>
   });
 
   it('rejects a DEPRECATED rule with no deprecatedSince', () => {
-    expect(validateRule(deprecated())).toEqual([DEPRECATED_SINCE_ERROR]);
+    expect(registry.validateRule(deprecated())).toEqual([DEPRECATED_SINCE_ERROR]);
   });
 
   it('rejects a DEPRECATED rule with an empty deprecatedSince', () => {
-    expect(validateRule(deprecated({ deprecatedSince: '' }))).toEqual([DEPRECATED_SINCE_ERROR]);
+    expect(registry.validateRule(deprecated({ deprecatedSince: '' }))).toEqual([DEPRECATED_SINCE_ERROR]);
   });
 
   it('rejects a DEPRECATED rule with a whitespace-only deprecatedSince', () => {
-    expect(validateRule(deprecated({ deprecatedSince: '   ' }))).toEqual([DEPRECATED_SINCE_ERROR]);
+    expect(registry.validateRule(deprecated({ deprecatedSince: '   ' }))).toEqual([DEPRECATED_SINCE_ERROR]);
   });
 
   it('accepts a DEPRECATED rule that carries deprecatedSince', () => {
-    expect(validateRule(deprecated({ deprecatedSince: '1.11.0' }))).toEqual([]);
+    expect(registry.validateRule(deprecated({ deprecatedSince: '1.11.0' }))).toEqual([]);
   });
 
   it('registerRule throws for a DEPRECATED rule with no deprecatedSince', () => {
-    expect(() => registerRule({ ...deprecated(), id: 'CT-DEPRECATED-001' })).toThrow(
+    expect(() => registry.registerRule({ ...deprecated(), id: 'CT-DEPRECATED-001' })).toThrow(
       /Invalid rule definition CT-DEPRECATED-001/,
     );
-    expect(() => registerRule({ ...deprecated(), id: 'CT-DEPRECATED-001' })).toThrow(DEPRECATED_SINCE_ERROR);
+    expect(() => registry.registerRule({ ...deprecated(), id: 'CT-DEPRECATED-001' })).toThrow(DEPRECATED_SINCE_ERROR);
   });
 
   it('rejects a status outside the RuleStatus enum', () => {
-    const errors = validateRule({ ...base(), status: 'bogus' as unknown as RuleStatus });
+    const errors = registry.validateRule({ ...base(), status: 'bogus' as unknown as RuleStatus });
     expect(errors).toEqual(['status must be active|draft|deprecated (got bogus)']);
   });
 
   it('accepts every RuleStatus member that carries its required metadata', () => {
-    expect(validateRule({ ...base(), status: RuleStatus.ACTIVE })).toEqual([]);
-    expect(validateRule({ ...base(), status: RuleStatus.DRAFT })).toEqual([]);
-    expect(validateRule(deprecated({ deprecatedSince: '1.11.0' }))).toEqual([]);
+    expect(registry.validateRule({ ...base(), status: RuleStatus.ACTIVE })).toEqual([]);
+    expect(registry.validateRule({ ...base(), status: RuleStatus.DRAFT })).toEqual([]);
+    expect(registry.validateRule(deprecated({ deprecatedSince: '1.11.0' }))).toEqual([]);
   });
 });
 
@@ -541,22 +552,22 @@ describe('validateRule — RuleStatus lifecycle contract (plan task 5.4)', () =>
 
 describe('derivedAppliesTo tiers and registerRule mismatch', () => {
   it('derivedAppliesTo integrity returns all five concrete types', () => {
-    const derived = derivedAppliesTo('integrity');
+    const derived = registry.derivedAppliesTo('integrity');
     expect(derived).toEqual(['UNIT', 'COMPONENT', 'INTEGRATION', 'CONTRACT', 'E2E']);
   });
 
   it('derivedAppliesTo coverage returns all five concrete types', () => {
-    const derived = derivedAppliesTo('coverage');
+    const derived = registry.derivedAppliesTo('coverage');
     expect(derived).toEqual(['UNIT', 'COMPONENT', 'INTEGRATION', 'CONTRACT', 'E2E']);
   });
 
   it('derivedAppliesTo mutation returns UNIT and COMPONENT', () => {
-    const derived = derivedAppliesTo('mutation');
+    const derived = registry.derivedAppliesTo('mutation');
     expect(derived).toEqual(['UNIT', 'COMPONENT']);
   });
 
   it('derivedAppliesTo unknown category falls back to all five concrete types', () => {
-    const derived = derivedAppliesTo('unknown-category');
+    const derived = registry.derivedAppliesTo('unknown-category');
     expect(derived).toEqual(['UNIT', 'COMPONENT', 'INTEGRATION', 'CONTRACT', 'E2E']);
   });
 
@@ -564,7 +575,7 @@ describe('derivedAppliesTo tiers and registerRule mismatch', () => {
     // CT_DEMO_001 has category 'integrity' but applies_to [TestType.UNIT]
     // derivedAppliesTo('integrity') = [UNIT, COMPONENT, INTEGRATION, CONTRACT, E2E]
     // so registration must throw with the derived-mismatch message
-    expect(() => registerRule(CT_DEMO_001)).toThrow(
+    expect(() => registry.registerRule(CT_DEMO_001)).toThrow(
       'Invalid rule definition CT-DEMO-001: applies_to must match derived applicability for category "integrity" (UNIT, COMPONENT, INTEGRATION, CONTRACT, E2E) (got UNIT)',
     );
   });
@@ -578,7 +589,7 @@ describe('derivedAppliesTo tiers and registerRule mismatch', () => {
       name: 'bad mutation rule',
       applies_to: [TestType.INTEGRATION],
     } as unknown as RuleMetadata;
-    expect(() => registerRule(badMutationRule)).toThrow(
+    expect(() => registry.registerRule(badMutationRule)).toThrow(
       'Invalid rule definition CT-BAD-001: applies_to must match derived applicability for category "mutation" (UNIT, COMPONENT) (got INTEGRATION)',
     );
   });
@@ -588,7 +599,7 @@ describe('all shipped rules validate cleanly', () => {
   it.each(SHIPPED_RULES.map((rule) => [rule.id, rule] as [string, RuleMetadata]))(
     '%s passes validateRule with no errors',
     (_id, rule) => {
-      expect(validateRule(rule)).toEqual([]);
+      expect(registry.validateRule(rule)).toEqual([]);
     },
   );
 });

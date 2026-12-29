@@ -37,7 +37,7 @@ import { evaluateTests } from '../../src/core/evaluation';
 import { FindingSeverity, RuleResult, TestEvaluation } from '../../src/core/result';
 import { hasLocalDecisionHook, RuleStatus } from '../../src/core/rule';
 import { CT_DUP_001, DuplicateAssertionCandidate } from '../../src/rules/ct-dup-001';
-import { validateRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 
 const FIXTURES = join(__dirname, '..', 'fixtures', 'ct-dup-001');
 /** Naming the rule explicitly is the DRAFT opt-in (contract §3.3). */
@@ -125,7 +125,7 @@ function findingOf(o: HarnessCase = {}, explicit: ReadonlySet<string> = EXPLICIT
 
 describe('CT-DUP-001 metadata (contract §4 — unregistered prototype shape)', () => {
   it('passes validateRule with no errors', () => {
-    expect(validateRule(CT_DUP_001)).toEqual([]);
+    expect(createDefaultRuleRegistry().validateRule(CT_DUP_001)).toEqual([]);
   });
 
   it('declares the proposed identity with severity info and DRAFT lifecycle', () => {

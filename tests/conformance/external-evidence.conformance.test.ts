@@ -34,7 +34,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-import { defaultRegistry, resolveAdapter } from '../../src/adapters/registry';
+import { resolveAdapter } from '../../src/adapters/registry';
+import { createBuiltInAdapterRegistry } from '../../src/application/composition';
+
+/** The shipped built-in adapters, composed explicitly (no module-global default). */
+const adapterRegistry = createBuiltInAdapterRegistry();
 import { TestType } from '../../src/core/analysis';
 import type { AnalysisOutput } from '../../src/core/analysis';
 import { Availability, CollectionStatus, Provenance } from '../../src/core/evidence';
@@ -109,13 +113,13 @@ interface RuleEval {
 function collectBare(fixtureId: string): AnalysisOutput {
   const source = loadFixture(fixtureId).sources.ts;
   if (source === undefined) throw new Error(`${fixtureId}: no ts source in catalog`);
-  const adapter = defaultRegistry.get(TS_ADAPTER_ID);
+  const adapter = adapterRegistry.get(TS_ADAPTER_ID);
   if (adapter === undefined) throw new Error(`adapter not registered: ${TS_ADAPTER_ID}`);
   const analysis = adapter.collectAnalysis(source, UNIT_OPTIONS);
   // Mirror cli.ts / harness: the dispatch decision rides on the envelope (ADR-035).
   // The null-adapterId/'unsupported' pair is the unsupported outcome (harness.ts:177-181);
   // a catalog fixture always resolves through the extension layer, so reaching it is an error.
-  const resolution = resolveAdapter(source, {}, { manifestExists: () => false }, defaultRegistry);
+  const resolution = resolveAdapter(source, {}, { manifestExists: () => false }, adapterRegistry);
   if (resolution.adapterId === null || resolution.decidedBy === 'unsupported') {
     throw new Error(`${fixtureId}: unexpected unsupported dispatch for a catalog fixture`);
   }

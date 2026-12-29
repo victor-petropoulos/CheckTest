@@ -23,10 +23,12 @@ import { RuleMetadata } from '../../src/core/rule';
 import { EvaluationStatus, RuleResult } from '../../src/core/result';
 import { collectAnalysis } from '../../src/adapters/typescript/collector';
 import { CT_INT_001 } from '../../src/rules/ct-int-001';
-import { registerRule } from '../../src/rules/registry';
-import { runAnalysis } from '../../src/cli';
+import { createDefaultCheckRunner } from '../../src/application/composition';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+
+/** The real check pipeline over the composed built-in application. */
+const runAnalysis = createDefaultCheckRunner();
 
 const RULE: RuleMetadata = {
   id: 'CT-TEST-000',
@@ -704,13 +706,8 @@ describe('toJson — evidenceStrength exposure golden (case-26, real pipeline)',
   const root = join(__dirname, '..', 'fixtures', 'int003-probes');
   const file = join(root, 'probe-mixed.test.ts');
 
-  // Registration is explicit in main() (src/cli.ts:589), never an import side
-  // effect — a direct runAnalysis caller registers its rule first, exactly as
-  // tests/cli.test.ts does before its own runAnalysis calls.
-  beforeAll(() => {
-    registerRule(CT_INT_001);
-  });
-
+  // The composed built-in application registers CT-INT-001 (WP-02 task 7), so
+  // the default check runner carries the same rule set the CLI runs.
   // runAnalysis is the CLI's own collect→evaluate→serialize composition
   // (src/cli.ts:719), so the golden matches CLI stdout byte-for-byte modulo
   // the fixture-root normalization — including the adapter/decidedBy envelope

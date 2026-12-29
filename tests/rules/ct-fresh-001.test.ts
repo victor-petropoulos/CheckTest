@@ -31,7 +31,7 @@ import { evaluateRule } from '../../src/core/evaluation';
 import { RuleResult } from '../../src/core/result';
 import { RuleLocalDecisionContext } from '../../src/core/rule';
 import { CT_FRESH_001 } from '../../src/rules/ct-fresh-001';
-import { validateRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 
 const TMP = join(process.env.TMPDIR || '/tmp', 'checktest-fresh-fixtures');
 
@@ -120,7 +120,7 @@ describe('CT-FRESH-001 metadata', () => {
   });
 
   it('passes validateRule (execution category derives the all-five applicability)', () => {
-    expect(validateRule(CT_FRESH_001)).toEqual([]);
+    expect(createDefaultRuleRegistry().validateRule(CT_FRESH_001)).toEqual([]);
     expect(CT_FRESH_001.applies_to).toEqual([
       TestType.UNIT,
       TestType.COMPONENT,

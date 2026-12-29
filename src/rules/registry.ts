@@ -14,8 +14,6 @@ import { CollectionStatus } from '../core/evidence';
 import { hasLocalDecisionHook, RuleMetadata, RuleStatus } from '../core/rule';
 import { RuleResult } from '../core/result';
 
-const rules = new Map<string, RuleMetadata>();
-
 /** Stable id shape, e.g. CT-INT-001. Checked at the registration boundary. */
 const ID_PATTERN = /^CT-[A-Z]+-[0-9]{3}$/;
 
@@ -176,12 +174,12 @@ function guardEvaluationLifecycle(rule: RuleMetadata): string[] {
  * explicitly via --rule; a DEPRECATED rule still runs and is reported until
  * the version named by `deprecatedSince` is removed.
  */
-export function validateRule(rule: RuleMetadata): string[] {
+function validateRuleDefinition(rule: RuleMetadata): string[] {
   return [...guardIdentity(rule), ...guardClassification(rule), ...guardEvaluationLifecycle(rule)];
 }
 
 /** Pure derivation of the applies_to set from a rule's category. */
-export function derivedAppliesTo(category: string): readonly TestType[] {
+function derivedAppliesToCategory(category: string): readonly TestType[] {
   switch (category) {
     case 'mutation':
       return [TestType.UNIT, TestType.COMPONENT];
@@ -192,50 +190,72 @@ export function derivedAppliesTo(category: string): readonly TestType[] {
   }
 }
 
-/** Re-registering an id replaces the entry — last registration wins. */
-export function registerRule(rule: RuleMetadata): void {
-  const errors = validateRule(rule);
-  if (errors.length > 0) {
-    throw new Error(`Invalid rule definition${typeof rule.id === 'string' ? ` ${rule.id}` : ''}: ${errors.join('; ')}`);
+/** Instance-based rule registry (WP-02 task 3). Registration stays explicit. */
+export class RuleRegistry {
+  private readonly rules = new Map<string, RuleMetadata>();
+
+  /** Validate a rule definition; returns every problem found (empty = valid). */
+  validateRule(rule: RuleMetadata): string[] {
+    return validateRuleDefinition(rule);
   }
-  const derived = derivedAppliesTo(rule.category);
-  const actual = rule.applies_to;
-  const same = derived.length === actual.length && derived.every((t, i) => t === actual[i]);
-  if (!same) {
-    throw new Error(
-      `Invalid rule definition ${rule.id}: applies_to must match derived applicability for category "${rule.category}" (${derived.join(', ')}) (got ${actual.join(', ')})`,
-    );
+
+  /** Pure derivation of the applies_to set from a rule's category. */
+  derivedAppliesTo(category: string): readonly TestType[] {
+    return derivedAppliesToCategory(category);
   }
-  rules.set(rule.id, rule);
+
+  /** Re-registering an id replaces the entry — last registration wins. */
+  registerRule(rule: RuleMetadata): void {
+    const errors = this.validateRule(rule);
+    if (errors.length > 0) {
+      throw new Error(
+        `Invalid rule definition${typeof rule.id === 'string' ? ` ${rule.id}` : ''}: ${errors.join('; ')}`,
+      );
+    }
+    const derived = this.derivedAppliesTo(rule.category);
+    const actual = rule.applies_to;
+    const same = derived.length === actual.length && derived.every((t, i) => t === actual[i]);
+    if (!same) {
+      throw new Error(
+        `Invalid rule definition ${rule.id}: applies_to must match derived applicability for category "${rule.category}" (${derived.join(', ')}) (got ${actual.join(', ')})`,
+      );
+    }
+    this.rules.set(rule.id, rule);
+  }
+
+  getRule(id: string): RuleMetadata | undefined {
+    return this.rules.get(id);
+  }
+
+  /** All rules currently registered, in registration order. */
+  allRules(): RuleMetadata[] {
+    return Array.from(this.rules.values());
+  }
+
+  /**
+   * Derived membership for the config threshold-rejection contract
+   * (hook-based local-decision rules). Does not include thresholds_inert
+   * rules — see thresholdsInertRuleIds().
+   */
+  localDecisionRuleIds(): string[] {
+    return Array.from(this.rules.values())
+      .filter((rule) => hasLocalDecisionHook(rule))
+      .map((rule) => rule.id);
+  }
+
+  /**
+   * Derived membership for rules whose numeric thresholds are inert (cannot
+   * influence the verdict). Combined with localDecisionRuleIds() to form the
+   * config threshold-rejection set.
+   */
+  thresholdsInertRuleIds(): string[] {
+    return Array.from(this.rules.values())
+      .filter((rule) => rule.thresholds_inert === true)
+      .map((rule) => rule.id);
+  }
 }
 
-export function getRule(id: string): RuleMetadata | undefined {
-  return rules.get(id);
-}
-
-/** All rules currently registered, in registration order. */
-export function allRules(): RuleMetadata[] {
-  return Array.from(rules.values());
-}
-
-/**
- * Derived membership for the config threshold-rejection contract
- * (hook-based local-decision rules). Does not include thresholds_inert
- * rules — see thresholdsInertRuleIds().
- */
-export function localDecisionRuleIds(): string[] {
-  return Array.from(rules.values())
-    .filter((rule) => hasLocalDecisionHook(rule))
-    .map((rule) => rule.id);
-}
-
-/**
- * Derived membership for rules whose numeric thresholds are inert (cannot
- * influence the verdict). Combined with localDecisionRuleIds() to form the
- * config threshold-rejection set.
- */
-export function thresholdsInertRuleIds(): string[] {
-  return Array.from(rules.values())
-    .filter((rule) => rule.thresholds_inert === true)
-    .map((rule) => rule.id);
+/** Factory for a fresh, empty rule registry. */
+export function createDefaultRuleRegistry(): RuleRegistry {
+  return new RuleRegistry();
 }

@@ -23,7 +23,7 @@ import { join } from 'path';
 
 import { RuleStatus } from '../../src/core/rule';
 import { CT_DUP_001 } from '../../src/rules/ct-dup-001';
-import { allRules, getRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 
 const ROOT = join(__dirname, '..', '..');
 
@@ -44,8 +44,9 @@ describe('CT-DUP-001 gate repro — unregistered prototype (ADR-058)', () => {
   });
 
   it('(c) the registry does not resolve CT-DUP-001: getRule undefined, absent from allRules()', () => {
-    expect(getRule(CT_DUP_001.id)).toBeUndefined();
-    expect(allRules().map((rule) => rule.id)).not.toContain(CT_DUP_001.id);
+    const registry = createDefaultRuleRegistry();
+    expect(registry.getRule(CT_DUP_001.id)).toBeUndefined();
+    expect(registry.allRules().map((rule) => rule.id)).not.toContain(CT_DUP_001.id);
   });
 
   it('(d) the conformance harness carries no CT-DUP-001 entry (contract §8: stays unwired)', () => {

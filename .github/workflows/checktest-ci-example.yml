@@ -46,7 +46,7 @@ jobs:
       - name: Run CheckTest CI wrapper
         id: checktest
         env:
-          CHECKTEST_CLI_VERSION: '2.8.0'
+          CHECKTEST_CLI_VERSION: '2.13.0'
           CHECKTEST_CONFIG: examples/ci/checktest.config.json
           CHECKTEST_TEST: examples/ci/fixtures/sample.ts
           CHECKTEST_TYPE: UNIT

@@ -9,20 +9,19 @@
 
 import { join } from 'path';
 
-import { main, runAnalysis } from '../../src/cli';
-import { CT_INT_001 } from '../../src/rules/ct-int-001';
-import { CT_INT_003 } from '../../src/rules/ct-int-003';
-import { registerRule } from '../../src/rules/registry';
+import { main } from '../../src/cli';
+import { createDefaultCheckRunner } from '../../src/application/composition';
 
 const FIXTURES = join(__dirname, '..', 'fixtures', 'ct-int-001');
+
+/** The real check pipeline over the composed built-in application. */
+const runAnalysis = createDefaultCheckRunner();
 
 function reportOf(file: string): {
   analysisStatus: string;
   evaluationStatus: string;
   ruleResults: { result: string }[];
 } {
-  registerRule(CT_INT_001);
-  registerRule(CT_INT_003);
   const out = runAnalysis({
     test: join(FIXTURES, file, 'sample.test.ts'),
     type: 'unit' as never,

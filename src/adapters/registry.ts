@@ -30,8 +30,6 @@
 
 import { extname } from 'path';
 import type { Adapter } from './adapter';
-import { typescriptAdapter } from './typescript/adapter';
-import { pythonAdapter } from './python/adapter';
 
 /** Per-call injected filesystem state: which manifest file names exist. */
 export interface FsState {
@@ -76,20 +74,16 @@ export class AdapterRegistry {
   }
 }
 
-/** Default registry: the shipped adapters, explicitly registered. */
-export const defaultRegistry = new AdapterRegistry();
-defaultRegistry.register(typescriptAdapter);
-defaultRegistry.register(pythonAdapter);
-
 /**
  * Pure dispatch: explicit flag > manifest > extension (ADR-034), else
- * unsupported with a stated reason.
+ * unsupported with a stated reason. The registry is always injected (the
+ * composition factory owns which adapters exist).
  */
 export function resolveAdapter(
   filePath: string,
   flags: DispatchFlags,
   fsState: FsState,
-  registry: AdapterRegistry = defaultRegistry,
+  registry: AdapterRegistry,
 ): AdapterResolution {
   // 1. Explicit flag (highest) — but only when it names a REGISTERED adapter;
   //    an unregistered flag id falls through to the structural layers rather

@@ -1,6 +1,6 @@
 {
   "name": "checktest-cli",
-  "version": "2.12.0",
+  "version": "2.13.0",
   "description": "Static test-quality analysis: deterministic evidence collector + rule engine",
   "license": "MIT",
   "repository": {
@@ -53,6 +53,9 @@
     "ts-jest": "^29.3",
     "tsx": "4.20.4",
     "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.1"
   },
   "optionalDependencies": {
     "tree-sitter": "^0.22.4",

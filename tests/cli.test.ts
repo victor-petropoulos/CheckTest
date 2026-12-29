@@ -25,9 +25,9 @@ import { join } from 'path';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 
-import { main, runAnalysis, MAX_MUTATION_REPORT_BYTES } from '../src/cli';
+import { main, MAX_MUTATION_REPORT_BYTES } from '../src/cli';
 import { UsageError } from '../src/cli';
-import { getRule, registerRule } from '../src/rules/registry';
+import { createApplication, createDefaultCheckRunner } from '../src/application/composition';
 import { collectAnalysis } from '../src/adapters/typescript/collector';
 import { applyMutationReport } from '../src/providers/mutation';
 import { evaluateRule } from '../src/core/evaluation';
@@ -975,11 +975,12 @@ describe('CLI --config (SP4.1)', () => {
 });
 
 describe('registered rules (SP3.2)', () => {
-  it('main() registers CT-MUT-001 (appears in registered rule list)', () => {
+  it('the composed application registers CT-MUT-001 (appears in registered rule list)', () => {
     const code = main(['--version']);
     expect(code).toBe(0);
-    expect(getRule('CT-MUT-001')).toBeDefined();
-    expect(getRule('CT-MUT-001')?.id).toBe('CT-MUT-001');
+    const rules = createApplication().rules;
+    expect(rules.getRule('CT-MUT-001')).toBeDefined();
+    expect(rules.getRule('CT-MUT-001')?.id).toBe('CT-MUT-001');
   });
 });
 
@@ -1074,6 +1075,52 @@ describe('CLI adapter dispatch (Phase 8 task B3, ADR-034)', () => {
       const json = report();
       expect(json.reason).toContain(`doctor --test ${rs}`);
       expect(json.reason).toContain('--adapter <id>');
+    });
+  });
+
+  it('baseline create with an unknown --rule -> exit 1 (runCheckForBaseline UsageError mapping)', () => {
+    const dir = join(tmpdir(), `checktest-baseline-seam-${Date.now()}`);
+    mkdirSync(dir, { recursive: true });
+    try {
+      const code = main([
+        'baseline',
+        'create',
+        '--test',
+        fixture('case-01-standard-assertion'),
+        '--type',
+        'UNIT',
+        '--rule',
+        'CT-NOPE-001',
+        '--baseline',
+        join(dir, 'baseline.json'),
+      ]);
+      expect(code).toBe(1);
+      expect(stderr).toContain("unknown --rule 'CT-NOPE-001'");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('baseline create with unsupported dispatch -> exit 2 (runCheckForBaseline BaselineError mapping)', () => {
+    withUnsupportedRs((rs) => {
+      const dir = join(tmpdir(), `checktest-baseline-seam-${Date.now()}`);
+      mkdirSync(dir, { recursive: true });
+      try {
+        const code = main([
+          'baseline',
+          'create',
+          '--test',
+          rs,
+          '--type',
+          'UNIT',
+          '--baseline',
+          join(dir, 'baseline.json'),
+        ]);
+        expect(code).toBe(2);
+        expect(stderr).toContain('UNSUPPORTED: no adapter matched for');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     });
   });
 });
@@ -1210,13 +1257,18 @@ describe('CLI --rule lifecycle (D6/D7)', () => {
     deprecatedSince: '1.11.0',
   };
 
-  beforeAll(() => {
-    registerRule(DRAFT_RULE);
-    registerRule(DEPRECATED_RULE);
-  });
+  // Composed application carrying the synthetic lifecycle rules (WP-02 task 7):
+  // main(argv, application) and the default check runner share this registry.
+  const application = createApplication();
+  application.rules.registerRule(DRAFT_RULE);
+  application.rules.registerRule(DEPRECATED_RULE);
+  const runAnalysis = createDefaultCheckRunner({ application });
 
   it('a DRAFT rule named via --rule is evaluated (opt-in) -> exit 0, verdict present', () => {
-    const code = main(['--test', fixture('case-01-standard-assertion'), '--type', 'UNIT', '--rule', DRAFT_RULE.id]);
+    const code = main(
+      ['--test', fixture('case-01-standard-assertion'), '--type', 'UNIT', '--rule', DRAFT_RULE.id],
+      application,
+    );
     expect(code).toBe(0);
     const json = report();
     expect(json.evaluationStatus).toBe('EVALUATED');
@@ -1239,23 +1291,26 @@ describe('CLI --rule lifecycle (D6/D7)', () => {
   });
 
   it('the default run names no rule, so a DRAFT rule is never reported', () => {
-    const code = main(['--test', fixture('case-01-standard-assertion'), '--type', 'UNIT']);
+    const code = main(['--test', fixture('case-01-standard-assertion'), '--type', 'UNIT'], application);
     expect(code).toBe(0);
     const json = report();
     expect(json.ruleResults.some((r: { rule_id: string }) => r.rule_id === DRAFT_RULE.id)).toBe(false);
   });
 
   it('a DEPRECATED rule is evaluated by default and reports its deprecation version', () => {
-    const code = main([
-      '--test',
-      fixture('case-01-standard-assertion'),
-      '--type',
-      'UNIT',
-      '--rule',
-      DEPRECATED_RULE.id,
-      '--format',
-      'sarif',
-    ]);
+    const code = main(
+      [
+        '--test',
+        fixture('case-01-standard-assertion'),
+        '--type',
+        'UNIT',
+        '--rule',
+        DEPRECATED_RULE.id,
+        '--format',
+        'sarif',
+      ],
+      application,
+    );
     expect(code).toBe(0);
     const sarif = JSON.parse(stdout);
     expect(sarif.runs[0].tool.driver.rules[0].properties.deprecatedSince).toBe('1.11.0');
@@ -1676,7 +1731,9 @@ describe('default check stdout byte-stability (WP11 task 24)', () => {
   // only — evidence records gained evidence_id/origin, findings gained
   // evaluation/evidence_refs/finding_identity, and the envelope gained config
   // (fingerprint + summary). The additive keys append after pre-existing keys.
-  const PINNED_STDOUT_SHA256 = '16544210ae294d24c82b32fdbbd08d1185cc25d426dcfa955fd13831f26cb003';
+  // Rebased 2026-12-28 (item 1): coverage.supported_assertion_forms gained the
+  // 3 negated called-with forms (capabilities.ts 46→49); only those entries moved.
+  const PINNED_STDOUT_SHA256 = '66506c450ce3a59465bf95e4a95ba42e5cf99d2cb4ded973a9519bab6176e019';
   const SUBJECT = 'tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts';
 
   it('default `check` stdout sha256 equals the pinned digest (byte-stability contract)', () => {

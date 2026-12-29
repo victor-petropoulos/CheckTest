@@ -65,7 +65,7 @@ import { evaluateRule, evaluateTests } from '../../src/core/evaluation';
 import { EvaluationStatus, RuleResult } from '../../src/core/result';
 import { hasLocalDecisionHook, RuleMetadata } from '../../src/core/rule';
 import { CT_EXC_001 } from '../../src/rules/ct-exc-001';
-import { validateRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 
 interface Overrides {
   status?: AnalysisStatus;
@@ -137,7 +137,7 @@ function perDeclaration(spec: ExceptionSpecificity[] | null) {
 
 describe('CT-EXC-001 metadata (contract §3.2)', () => {
   it('passes validateRule with no errors', () => {
-    expect(validateRule(CT_EXC_001)).toEqual([]);
+    expect(createDefaultRuleRegistry().validateRule(CT_EXC_001)).toEqual([]);
   });
 
   it('has the proposed identity', () => {

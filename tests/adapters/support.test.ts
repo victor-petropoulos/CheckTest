@@ -13,9 +13,11 @@ import {
   classifyTestDeclaration,
   collectTestAliases,
   collectTestShadows,
+  declarationSite,
   detectFramework,
   detectFrameworkDetail,
   isExpectChain,
+  literalTableRows,
   looksLikeCustomHelper,
   rootIdentifier,
 } from '../../src/adapters/typescript/support';
@@ -42,7 +44,7 @@ function firstExpression(source: string): ts.Expression {
 }
 
 describe('support — published syntax surface (A9)', () => {
-  it('publishes exactly the 46 supported assertion form IDs', () => {
+  it('publishes exactly the 49 supported assertion form IDs', () => {
     expect([...SUPPORTED_ASSERTION_FORMS].sort()).toEqual(
       [
         'expect-to-be',
@@ -81,6 +83,9 @@ describe('support — published syntax surface (A9)', () => {
         'expect-not-to-be-null',
         'expect-not-to-throw',
         'expect-not-to-have-been-called',
+        'expect-not-to-have-been-called-with',
+        'expect-not-to-have-been-nth-called-with',
+        'expect-not-to-have-been-last-called-with',
         'expect-not-to-be-less-than',
         'expect-not-to-be-less-than-or-equal',
         'expect-not-to-be-close-to',
@@ -318,6 +323,10 @@ describe('classifyForm', () => {
     ['expect(x).not.toBeNull();', 'expect-not-to-be-null'],
     ['expect(fn).not.toThrow();', 'expect-not-to-throw'],
     ['expect(fn).not.toHaveBeenCalled();', 'expect-not-to-have-been-called'],
+    ['expect(fn).not.toHaveBeenCalledWith(1);', 'expect-not-to-have-been-called-with'],
+    ['expect(fn).not.toBeCalledWith(1);', 'expect-not-to-have-been-called-with'],
+    ['expect(fn).not.toHaveBeenNthCalledWith(2, 1);', 'expect-not-to-have-been-nth-called-with'],
+    ['expect(fn).not.toHaveBeenLastCalledWith(1);', 'expect-not-to-have-been-last-called-with'],
     // P3-18 (owner ruling #11) — chai + should.js assertion vocabulary.
     ['expect(x).to.equal(y);', 'chai-to-equal'],
     ['expect(x).to.eql(y);', 'chai-to-equal'],
@@ -728,5 +737,54 @@ describe('collectTestAliases / collectTestShadows — alias dataflow (P3-23)', (
     const source = 'let t;\nt = helper;\n';
     expect(collectTestAliases(parse(source))).toEqual(new Map());
     expect([...collectTestShadows(parse(source))]).toEqual([]);
+  });
+});
+
+describe('support — literal each table row counting (`as const`)', () => {
+  function eachCall(source: string): {
+    sf: ts.SourceFile;
+    node: ts.CallExpression;
+    calleeExpr: ts.Expression;
+    table: ts.Expression | undefined;
+  } {
+    const sf = parse(source);
+    const stmt = sf.statements[0];
+    if (stmt === undefined || !ts.isExpressionStatement(stmt) || !ts.isCallExpression(stmt.expression)) {
+      throw new Error(`not a call expression: ${source}`);
+    }
+    const node = stmt.expression;
+    if (!ts.isCallExpression(node.expression)) throw new Error(`not an each call: ${source}`);
+    return { sf, node, calleeExpr: node.expression.expression, table: node.expression.arguments[0] };
+  }
+
+  it('literalTableRows returns row count for `as const` literal tables', () => {
+    expect(literalTableRows(eachCall("test.each([1, 2, 3] as const)('n', () => {});").table)).toBe(3);
+    expect(literalTableRows(eachCall("test.each([['a', 'b']] as const)('n', () => {});").table)).toBe(1);
+  });
+
+  it('literalTableRows returns null for non-literal tables under `as const`', () => {
+    expect(literalTableRows(eachCall("test.each(makeRows() as const)('n', () => {});").table)).toBeNull();
+    expect(literalTableRows(firstExpression('test.each`template` as const'))).toBeNull();
+  });
+
+  it('declarationSite reports gap none and rowCount for an `as const` literal table', () => {
+    const { sf, node, calleeExpr } = eachCall(
+      "test.each([[1, 2], [3, 4]] as const)('adds', (a: number, b: number) => { expect(a + b).toBe(3); });",
+    );
+    const declaration = classifyTestDeclaration(calleeExpr);
+    expect(declaration).toEqual({ root: 'test', modifier: 'each' });
+    if (declaration === null) throw new Error('expected a test declaration');
+    const site = declarationSite(sf, node, declaration);
+    expect(site.gap).toBe('none');
+    expect(site.rowCount).toBe(2);
+  });
+
+  it('declarationSite keeps unsupported-form gap for `makeRows() as const`', () => {
+    const { sf, node, calleeExpr } = eachCall("test.each(makeRows() as const)('n', () => { expect(1).toBe(1); });");
+    const declaration = classifyTestDeclaration(calleeExpr);
+    if (declaration === null) throw new Error('expected a test declaration');
+    const site = declarationSite(sf, node, declaration);
+    expect(site.gap).toBe('unsupported-form');
+    expect(site.rowCount).toBe(1);
   });
 });

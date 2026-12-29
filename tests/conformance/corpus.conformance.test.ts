@@ -17,7 +17,10 @@ import { join, basename } from 'path';
 import { TestType } from '../../src/core/analysis';
 import type { AnalysisOutput } from '../../src/core/analysis';
 import { Availability, CollectionStatus } from '../../src/core/evidence';
-import { defaultRegistry } from '../../src/adapters/registry';
+import { createBuiltInAdapterRegistry } from '../../src/application/composition';
+
+/** The shipped built-in adapters, composed explicitly (no module-global default). */
+const adapterRegistry = createBuiltInAdapterRegistry();
 
 jest.setTimeout(120_000);
 
@@ -91,7 +94,7 @@ function sourceFile(item: CorpusItem): string {
 function collect(item: CorpusItem): AnalysisOutput {
   const source = sourceFile(item);
   const adapterId = item.language === 'python' ? PY_ADAPTER_ID : TS_ADAPTER_ID;
-  const adapter = defaultRegistry.get(adapterId);
+  const adapter = adapterRegistry.get(adapterId);
   if (!adapter) throw new Error(`adapter not registered: ${adapterId}`);
   return adapter.collectAnalysis(source, { declaredType: TestType.UNIT } as any);
 }

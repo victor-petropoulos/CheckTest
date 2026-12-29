@@ -1,7 +1,7 @@
 import { join } from 'path';
 import { mkdirSync, writeFileSync } from 'fs';
 import { CollectionStatus } from '../../src/core/evidence';
-import { registerRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 import { RuleMetadata, RuleStatus } from '../../src/core/rule';
 import { TestType } from '../../src/core/analysis';
 import { AnalysisOutput, Completeness } from '../../src/core/analysis';
@@ -41,7 +41,7 @@ function tmpFile(name: string, content: string): string {
 
 describe('CAM-5 extensibility', () => {
   it('registers a trivial rule', () => {
-    registerRule(TRIVIAL_RULE);
+    createDefaultRuleRegistry().registerRule(TRIVIAL_RULE);
     expect(TRIVIAL_RULE.id).toBe('CT-TST-900');
   });
 

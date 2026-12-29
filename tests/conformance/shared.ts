@@ -22,8 +22,10 @@ import Ajv from 'ajv';
 import Ajv2020 from 'ajv/dist/2020';
 
 import type { Adapter, AdapterOptions } from '../../src/adapters/adapter';
-import { defaultRegistry, resolveAdapter, type AdapterResolution } from '../../src/adapters/registry';
-import { runAnalysis, type Options as CliOptions } from '../../src/cli';
+import { resolveAdapter, type AdapterResolution } from '../../src/adapters/registry';
+import { createBuiltInAdapterRegistry, createDefaultCheckRunner } from '../../src/application/composition';
+import { createCheckApplication } from '../../src/application/services';
+import type { Options as CliOptions } from '../../src/cli';
 import { AnalysisStatus, Completeness, TestType } from '../../src/core/analysis';
 import type { AnalysisOutput } from '../../src/core/analysis';
 import { evaluateRule, evaluateTests } from '../../src/core/evaluation';
@@ -31,7 +33,7 @@ import { Availability, CollectionStatus, Provenance } from '../../src/core/evide
 import type { EvidenceRecord } from '../../src/core/evidence';
 import { EvaluationStatus, RuleResult } from '../../src/core/result';
 import type { EvaluationResult, RuleFinding, TestEvaluation } from '../../src/core/result';
-import { registerRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry, type RuleRegistry } from '../../src/rules/registry';
 import { CT_INT_001 } from '../../src/rules/ct-int-001';
 import { CT_INT_003 } from '../../src/rules/ct-int-003';
 import { CT_INT_004 } from '../../src/rules/ct-int-004';
@@ -61,6 +63,13 @@ export type CapabilityName = (typeof CAPABILITIES)[number];
 export const UNIT_RULE_IDS = ['CT-INT-001', 'CT-INT-003', 'CT-INT-004'] as const;
 const UNIT_RULES = [CT_INT_001, CT_INT_003, CT_INT_004] as const;
 const CT_INT_001_ID = CT_INT_001.id;
+
+/** Factory for a fresh RuleRegistry pre-populated with the three UNIT integrity rules. */
+export function createConformanceRuleRegistry(): RuleRegistry {
+  const registry = createDefaultRuleRegistry();
+  for (const rule of UNIT_RULES) registry.registerRule(rule);
+  return registry;
+}
 
 /* ------------------------------------------------------------------ *
  * Declaration / probe types
@@ -529,13 +538,17 @@ export interface UnitRuleEvaluation {
   readonly tests: readonly TestEvaluation[];
 }
 
-/** Evaluate the three UNIT integrity rules over one analysis. */
-export function evaluateUnitRules(analysis: AnalysisOutput): UnitRuleEvaluation[] {
-  return UNIT_RULES.map((rule) => ({
-    ruleId: rule.id,
-    subject: evaluateRule(rule, analysis),
-    tests: evaluateTests(rule, analysis),
-  }));
+/** Evaluate the three UNIT integrity rules (looked up in the passed registry) over one analysis. */
+export function evaluateUnitRules(rules: RuleRegistry, analysis: AnalysisOutput): UnitRuleEvaluation[] {
+  return UNIT_RULE_IDS.map((ruleId) => {
+    const rule = rules.getRule(ruleId);
+    if (rule === undefined) throw new Error(`unit rule not registered: ${ruleId}`);
+    return {
+      ruleId: rule.id,
+      subject: evaluateRule(rule, analysis),
+      tests: evaluateTests(rule, analysis),
+    };
+  });
 }
 
 /** Non-PASS signal descriptions present on an analysis (status, completeness, unknown/unclassified evidence). */
@@ -1042,26 +1055,22 @@ export function validateSarifSchema(sarif: unknown): string[] {
   return validationErrors(getSarifValidator(), sarif);
 }
 
+/** The shipped built-in adapters, composed explicitly (no module-global default). */
+const adapterRegistry = createBuiltInAdapterRegistry();
+
 /** Fixture-scoped dispatch (manifest state scoped to the fixture dir, mirroring harness.ts). */
 export function resolveFixtureAdapter(source: string): AdapterResolution {
   return resolveAdapter(
     source,
     {},
     { manifestExists: (name) => existsSync(join(dirname(source), name)) },
-    defaultRegistry,
+    adapterRegistry,
   );
 }
 
 /** Real CLI dispatch (manifest checks relative to cwd, mirroring src/cli.ts resolveAnalysisAdapter). */
 export function resolveCliDispatch(source: string): AdapterResolution {
-  return resolveAdapter(source, {}, { manifestExists: (name) => existsSync(name) }, defaultRegistry);
-}
-
-let unitRulesRegistered = false;
-function ensureUnitRulesRegistered(): void {
-  if (unitRulesRegistered) return;
-  for (const rule of UNIT_RULES) registerRule(rule);
-  unitRulesRegistered = true;
+  return resolveAdapter(source, {}, { manifestExists: (name) => existsSync(name) }, adapterRegistry);
 }
 
 function pipelineOptions(probe: ProbeSpec): Partial<CliOptions> {
@@ -1084,13 +1093,19 @@ export interface PipelineResult {
 }
 
 /**
- * Real collector→reporter E2E: runAnalysis (registry dispatch → adapter →
- * shared engine → JSON/SARIF reporter) with the three UNIT integrity rules.
- * `noLog: true` keeps the run side-effect free; probe options ride the same
- * CLI flags an operator would pass.
+ * Real collector→reporter E2E: check runner (registry dispatch → adapter →
+ * shared engine → JSON/SARIF reporter) with the three UNIT integrity rules
+ * resolved from the passed registry. `noLog: true` keeps the run side-effect
+ * free; probe options ride the same CLI flags an operator would pass.
  */
-export function reportPipeline(probe: ProbeSpec): PipelineResult {
-  ensureUnitRulesRegistered();
+export function reportPipeline(probe: ProbeSpec, rules: RuleRegistry): PipelineResult {
+  const runAnalysis = createDefaultCheckRunner({
+    application: {
+      adapters: adapterRegistry,
+      rules,
+      service: createCheckApplication({ adapters: adapterRegistry, rules }),
+    },
+  });
   const base: CliOptions = {
     test: probe.source,
     type: TestType.UNIT,

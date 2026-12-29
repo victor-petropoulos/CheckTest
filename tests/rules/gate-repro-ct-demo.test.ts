@@ -17,7 +17,7 @@
 
 import { TestType } from '../../src/core/analysis';
 import { CT_DEMO_001 } from '../../src/rules/ct-demo-001';
-import { registerRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 
 /** Category-derived integrity set (registry.derivedAppliesTo, src/rules/registry.ts:180-183). */
 const DERIVED_INTEGRITY: TestType[] = [
@@ -45,7 +45,7 @@ describe('gate repro — derived-applicability guard vs CT_DEMO_001', () => {
   });
 
   it('(c) registerRule(CT_DEMO_001) throws the derived-mismatch message', () => {
-    expect(() => registerRule(CT_DEMO_001)).toThrow(
+    expect(() => createDefaultRuleRegistry().registerRule(CT_DEMO_001)).toThrow(
       'applies_to must match derived applicability for category "integrity"',
     );
   });

@@ -23,7 +23,7 @@ import { evaluateRule, evaluateTests } from '../../src/core/evaluation';
 import { EvaluationStatus, RuleResult } from '../../src/core/result';
 import { RuleMetadata } from '../../src/core/rule';
 import { CT_INT_005 } from '../../src/rules/ct-int-005';
-import { validateRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 
 const MOCK_REASON = 'assertion depends on a mock; interception effectiveness cannot be verified statically';
 
@@ -115,7 +115,7 @@ describe('CT-INT-005 metadata', () => {
   });
 
   it('passes validateRule with a local decision hook present', () => {
-    expect(validateRule(CT_INT_005)).toEqual([]);
+    expect(createDefaultRuleRegistry().validateRule(CT_INT_005)).toEqual([]);
   });
 
   it('is deterministic: identical input → identical finding', () => {

@@ -105,6 +105,11 @@ export const ASSERTION_NEGATED_FORM_BY_MATCHER: Readonly<Record<string, string>>
   toBeInstanceOf: 'expect-not-to-be-instance-of',
   toStrictEqual: 'expect-not-to-strict-equal',
   toBeTypeOf: 'expect-not-to-be-type-of',
+  // Negated called-with family (2026-12-28): toBeCalledWith aliases the same form ID.
+  toHaveBeenCalledWith: 'expect-not-to-have-been-called-with',
+  toBeCalledWith: 'expect-not-to-have-been-called-with',
+  toHaveBeenNthCalledWith: 'expect-not-to-have-been-nth-called-with',
+  toHaveBeenLastCalledWith: 'expect-not-to-have-been-last-called-with',
 };
 
 /**
@@ -1216,10 +1221,10 @@ export function literalTableRows(table: ts.Expression | undefined): number | nul
   return literalArrayLength(expr);
 }
 
-/** §6 — peel enclosing parentheses one level at a time. */
+/** §6 — peel enclosing parentheses and `as` assertions (`as const`) one level at a time. */
 function unwrapParens(expression: ts.Expression): ts.Expression {
   let current = expression;
-  while (ts.isParenthesizedExpression(current)) {
+  while (ts.isParenthesizedExpression(current) || ts.isAsExpression(current)) {
     current = current.expression;
   }
   return current;

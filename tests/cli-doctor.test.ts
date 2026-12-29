@@ -9,12 +9,14 @@
 import { isAbsolute, join } from 'path';
 import { mkdirSync, writeFileSync, mkdtempSync, rmSync, readFileSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
-import { main, probeAgentSkill, runAnalysis, UsageError } from '../src/cli';
+import { main, probeAgentSkill, UsageError } from '../src/cli';
+import { createDefaultCheckRunner } from '../src/application/composition';
 import { loadConfig } from '../src/core/config';
-import { getRule, registerRule } from '../src/rules/registry';
-import { CT_INT_001 } from '../src/rules/ct-int-001';
 
 const CASE_ROOT = join(__dirname, 'fixtures', 'ct-int-001');
+
+/** The real check pipeline over the composed built-in application. */
+const runAnalysis = createDefaultCheckRunner();
 
 function fixture(caseName: string, file = 'sample.test.ts'): string {
   return join(CASE_ROOT, caseName, file);
@@ -130,7 +132,6 @@ describe('verdict-semantics guard (CAM-4d): config cannot redefine verdict seman
   // a fixture whose verdict is stable under the override range, the verdict word
   // must be IDENTICAL with and without --config. Pinned via runAnalysis report.
   it('CT-INT-001 verdict identical with and without a severity-only config override', () => {
-    registerRule(CT_INT_001);
     const file = fixture('case-01-standard-assertion');
     const base = { test: file, type: 'unit' as never, rules: ['CT-INT-001'], format: 'json' };
     const cfgDir = join(__dirname, '..', 'tmp', 'phase5-config-guard');

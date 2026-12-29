@@ -48,7 +48,7 @@ import { evaluateRule, evaluateTests } from '../../src/core/evaluation';
 import { EvaluationStatus, RuleResult } from '../../src/core/result';
 import { hasLocalDecisionHook, RuleMetadata } from '../../src/core/rule';
 import { CT_INT_006 } from '../../src/rules/ct-int-006';
-import { validateRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 
 interface Overrides {
   status?: AnalysisStatus;
@@ -130,7 +130,7 @@ function perDeclaration(stateValue?: DeclarationState | null) {
 
 describe('CT-INT-006 metadata (contract §3.2)', () => {
   it('passes validateRule with no errors', () => {
-    expect(validateRule(CT_INT_006)).toEqual([]);
+    expect(createDefaultRuleRegistry().validateRule(CT_INT_006)).toEqual([]);
   });
 
   it('is the declaration-state rule with the proposed identity', () => {

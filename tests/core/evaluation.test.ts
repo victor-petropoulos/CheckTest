@@ -19,7 +19,7 @@
  */
 
 import { evaluateRule, evaluateTests, requiresCompleteForNegativeVerdict } from '../../src/core/evaluation';
-import { registerRule, allRules } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 import { CT_INT_001 } from '../../src/rules/ct-int-001';
 import { CT_INT_003 } from '../../src/rules/ct-int-003';
 import { CT_INT_004 } from '../../src/rules/ct-int-004';
@@ -841,9 +841,11 @@ describe('reason field stays evidence-tied (plan 6.4)', () => {
     supported_assertion_forms: ['expect-to-be'],
   };
 
+  const registry = createDefaultRuleRegistry();
+
   beforeAll(() => {
     for (const rule of [CT_INT_001, CT_INT_003, CT_INT_004, CT_COV_001, CT_MUT_001]) {
-      registerRule(rule);
+      registry.registerRule(rule);
     }
   });
 
@@ -935,7 +937,7 @@ describe('reason field stays evidence-tied (plan 6.4)', () => {
 
   it('every shipped rule reason is free of prescription keywords across verdict paths', () => {
     let findingCount = 0;
-    for (const rule of allRules()) {
+    for (const rule of registry.allRules()) {
       for (const scenario of SCENARIOS) {
         const env = buildEnvelope(rule, scenario);
         const er = evaluateRule(rule, env);

@@ -46,7 +46,7 @@ import { evaluateRule, evaluateTests } from '../../src/core/evaluation';
 import { EvaluationStatus, RuleResult } from '../../src/core/result';
 import { hasLocalDecisionHook, RuleMetadata } from '../../src/core/rule';
 import { CT_DET_001 } from '../../src/rules/ct-det-001';
-import { validateRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 
 interface Overrides {
   status?: AnalysisStatus;
@@ -141,7 +141,7 @@ function perDeclaration(signals?: NondeterminismSignal[] | null) {
 
 describe('CT-DET-001 metadata (contract §4)', () => {
   it('passes validateRule with no errors', () => {
-    expect(validateRule(CT_DET_001)).toEqual([]);
+    expect(createDefaultRuleRegistry().validateRule(CT_DET_001)).toEqual([]);
   });
 
   it('is the nondeterminism-source-signals rule with the proposed identity', () => {

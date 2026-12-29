@@ -19,12 +19,13 @@ import { CT_INT_001 } from '../../src/rules/ct-int-001';
 import { CT_INT_003 } from '../../src/rules/ct-int-003';
 import { CT_INT_004 } from '../../src/rules/ct-int-004';
 import { CT_MUT_001 } from '../../src/rules/ct-mut-001';
-import { allRules, registerRule, validateRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 
 // Registration is an explicit composition step, never an import side effect
 // (src/rules/registry.ts:4-6); this mirrors the production list in src/cli.ts.
+const registry = createDefaultRuleRegistry();
 for (const rule of [CT_INT_001, CT_INT_003, CT_INT_004, CT_COV_001, CT_MUT_001, CT_FRESH_001]) {
-  registerRule(rule);
+  registry.registerRule(rule);
 }
 
 function minimalValidRule(overrides: Partial<RuleMetadata> = {}): RuleMetadata {
@@ -52,24 +53,24 @@ function minimalValidRule(overrides: Partial<RuleMetadata> = {}): RuleMetadata {
 
 describe('rule version field — registry validation (GREEN: version guard present)', () => {
   it('validateRule rejects a rule without a version field', () => {
-    const errors = validateRule(minimalValidRule());
+    const errors = registry.validateRule(minimalValidRule());
     expect(errors).toContain('version must be a non-empty string');
   });
 
   it('validateRule rejects a non-string version', () => {
     const rule = { ...minimalValidRule(), version: 123 } as unknown as RuleMetadata;
-    const errors = validateRule(rule);
+    const errors = registry.validateRule(rule);
     expect(errors.some((e) => e.includes('version'))).toBe(true);
   });
 
   it('validateRule accepts a well-formed MAJOR.MINOR version', () => {
-    const errors = validateRule({ ...minimalValidRule(), version: '1.0' } as unknown as RuleMetadata);
+    const errors = registry.validateRule({ ...minimalValidRule(), version: '1.0' } as unknown as RuleMetadata);
     expect(errors.filter((e) => e.includes('version'))).toEqual([]);
   });
 });
 
 describe('shipped rules carry version (GREEN: version field present)', () => {
-  it.each(allRules().map((rule) => [rule.id, rule] as const))('%s reports version 1.0', (_id, rule) => {
+  it.each(registry.allRules().map((rule) => [rule.id, rule] as const))('%s reports version 1.0', (_id, rule) => {
     expect((rule as RuleMetadata & { version?: string }).version).toBe('1.0');
   });
 });

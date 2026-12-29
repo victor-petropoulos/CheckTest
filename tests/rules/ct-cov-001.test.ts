@@ -1,5 +1,5 @@
 import { evaluateRule } from '../../src/core/evaluation';
-import { getRule, registerRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 import { CT_COV_001 } from '../../src/rules/ct-cov-001';
 import {
   AnalysisOutput,
@@ -143,7 +143,8 @@ describe('CT-COV-001 verdicts (active: file-level mapped coverage)', () => {
 
 describe('registry', () => {
   it('registers and returns CT-COV-001', () => {
-    registerRule(CT_COV_001);
-    expect(getRule(CT_COV_001.id)).toBe(CT_COV_001);
+    const registry = createDefaultRuleRegistry();
+    registry.registerRule(CT_COV_001);
+    expect(registry.getRule(CT_COV_001.id)).toBe(CT_COV_001);
   });
 });

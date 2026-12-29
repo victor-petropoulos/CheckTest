@@ -13,6 +13,7 @@ import { AnalysisStatus, Completeness } from '../../src/core/analysis';
 import {
   ADAPTER_DECLARATIONS,
   UNIT_RULE_IDS,
+  createConformanceRuleRegistry,
   reportPipeline,
   resolveCliDispatch,
   resolveFixtureAdapter,
@@ -22,6 +23,8 @@ import {
 import type { CapabilityName } from './shared';
 
 jest.setTimeout(120_000);
+
+const ruleRegistry = createConformanceRuleRegistry();
 
 type Report = Record<string, any>;
 
@@ -36,7 +39,7 @@ function probeFor(adapterId: string, capability: CapabilityName, probeIndex = 0)
 
 function pipelineFor(adapterId: string, probeIndex = 0, capability: CapabilityName = 'discovery') {
   const probe = probeFor(adapterId, capability, probeIndex);
-  return { probe, pipeline: reportPipeline(probe) };
+  return { probe, pipeline: reportPipeline(probe, ruleRegistry) };
 }
 
 for (const decl of ADAPTER_DECLARATIONS) {
@@ -82,8 +85,8 @@ for (const decl of ADAPTER_DECLARATIONS) {
 
     it('collector→reporter output is byte-deterministic (JSON and SARIF)', () => {
       const probe = decl.capabilities['deterministic-output'].probes[0];
-      const first = reportPipeline(probe);
-      const second = reportPipeline(probe);
+      const first = reportPipeline(probe, ruleRegistry);
+      const second = reportPipeline(probe, ruleRegistry);
       expect(second.json).toBe(first.json);
       expect(second.sarif).toBe(first.sarif);
       expect(second.exitCodeJson).toBe(first.exitCodeJson);
@@ -150,7 +153,7 @@ for (const decl of ADAPTER_DECLARATIONS) {
       const errorProbes = decl.capabilities['error-reporting'].probes;
       expect(errorProbes.length).toBeGreaterThan(0);
       for (const probe of errorProbes) {
-        const pipeline = reportPipeline(probe);
+        const pipeline = reportPipeline(probe, ruleRegistry);
         const report = pipeline.report;
         expect(validateReportSchema(report)).toEqual([]);
         expect(probe.expectStatus).toBe(AnalysisStatus.FAILED);
@@ -180,7 +183,7 @@ for (const decl of ADAPTER_DECLARATIONS) {
     if (coverageEntry.state === 'supported' || coverageEntry.state === 'partial') {
       it('coverage ingestion probe surfaces EXTERNAL line_coverage in the report', () => {
         const probe = coverageEntry.probes[0];
-        const pipeline = reportPipeline(probe);
+        const pipeline = reportPipeline(probe, ruleRegistry);
         expect(validateReportSchema(pipeline.report)).toEqual([]);
         const lc = pipeline.report.evidence.line_coverage as Report | undefined;
         expect(lc).toBeDefined();
@@ -191,7 +194,7 @@ for (const decl of ADAPTER_DECLARATIONS) {
     } else {
       it('coverage-ingestion declared non-supported: pipeline emits explicit UNKNOWN/UNAVAILABLE line_coverage (never zero)', () => {
         const probe = coverageEntry.probes[0];
-        const pipeline = reportPipeline(probe);
+        const pipeline = reportPipeline(probe, ruleRegistry);
         expect(validateReportSchema(pipeline.report)).toEqual([]);
         // The adapter itself ignores coverageReport (declared unsupported); the
         // CLI's core provider still emits an explicit unknown record for an
@@ -211,7 +214,7 @@ for (const decl of ADAPTER_DECLARATIONS) {
     if (mockEntry.state === 'supported' || mockEntry.state === 'partial') {
       it('mock-interception probe surfaces the mock signal in the serialized report', () => {
         const probe = mockEntry.probes[0];
-        const pipeline = reportPipeline(probe);
+        const pipeline = reportPipeline(probe, ruleRegistry);
         expect(validateReportSchema(pipeline.report)).toEqual([]);
         const scopes: Report[] = [
           pipeline.report.evidence,
@@ -229,7 +232,7 @@ for (const decl of ADAPTER_DECLARATIONS) {
     if (mutationEntry.state === 'supported' || mutationEntry.state === 'partial') {
       it('mutation-ingestion probe serializes mutation_score as explicit UNKNOWN/UNAVAILABLE (never zero)', () => {
         const probe = mutationEntry.probes[0];
-        const pipeline = reportPipeline(probe);
+        const pipeline = reportPipeline(probe, ruleRegistry);
         expect(validateReportSchema(pipeline.report)).toEqual([]);
         const ms = pipeline.report.evidence.mutation_score as Report | undefined;
         expect(ms).toBeDefined();
@@ -241,7 +244,7 @@ for (const decl of ADAPTER_DECLARATIONS) {
     } else {
       it('mutation-ingestion declared non-supported: report carries no mutation_score', () => {
         const probe = decl.capabilities['mutation-ingestion'].probes[0];
-        const pipeline = reportPipeline(probe);
+        const pipeline = reportPipeline(probe, ruleRegistry);
         expect(validateReportSchema(pipeline.report)).toEqual([]);
         expect(pipeline.report.evidence).not.toHaveProperty('mutation_score');
       });

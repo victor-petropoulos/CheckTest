@@ -20,6 +20,10 @@
  */
 
 import { resolveAdapter } from '../../src/adapters/registry';
+import { createBuiltInAdapterRegistry } from '../../src/application/composition';
+
+/** The shipped built-in adapters, composed explicitly (no module-global default). */
+const registry = createBuiltInAdapterRegistry();
 
 /** Injected fs state: which manifest file names exist for this call. */
 function fsStateWith(manifests: string[]) {
@@ -31,7 +35,7 @@ const PY_FILE = 'src/test_thing.py';
 
 describe('adapter registry dispatch (Phase 8 B1 RED)', () => {
   it("1. explicit --adapter flag wins -> decidedBy 'flag'", () => {
-    const result = resolveAdapter(TS_FILE, { adapter: 'typescript-jest-adapter' }, fsStateWith([]));
+    const result = resolveAdapter(TS_FILE, { adapter: 'typescript-jest-adapter' }, fsStateWith([]), registry);
     expect(result).toEqual({
       adapterId: 'typescript-jest-adapter',
       decidedBy: 'flag',
@@ -40,7 +44,7 @@ describe('adapter registry dispatch (Phase 8 B1 RED)', () => {
   });
 
   it("2. no flag + package.json manifest -> typescript-jest-adapter, decidedBy 'manifest'", () => {
-    const result = resolveAdapter(TS_FILE, {}, fsStateWith(['package.json']));
+    const result = resolveAdapter(TS_FILE, {}, fsStateWith(['package.json']), registry);
     expect(result).toEqual({
       adapterId: 'typescript-jest-adapter',
       decidedBy: 'manifest',
@@ -50,7 +54,7 @@ describe('adapter registry dispatch (Phase 8 B1 RED)', () => {
 
   it("3. no flag + no manifest + .ts file -> typescript-jest-adapter, decidedBy 'extension'", () => {
     for (const file of ['src/foo.test.ts', 'src/foo.test.tsx']) {
-      const result = resolveAdapter(file, {}, fsStateWith([]));
+      const result = resolveAdapter(file, {}, fsStateWith([]), registry);
       expect(result).toEqual({
         adapterId: 'typescript-jest-adapter',
         decidedBy: 'extension',
@@ -62,7 +66,7 @@ describe('adapter registry dispatch (Phase 8 B1 RED)', () => {
   it("4. no flag + no manifest + .py file -> extension / 'python-pytest-adapter' (python adapter registered, C4)", () => {
     // python adapter registered (C4): the default registry now ships the
     // python adapter, so a .py file resolves via the extension layer.
-    const result = resolveAdapter(PY_FILE, {}, fsStateWith([]));
+    const result = resolveAdapter(PY_FILE, {}, fsStateWith([]), registry);
     expect(result).toEqual({
       adapterId: 'python-pytest-adapter',
       decidedBy: 'extension',
@@ -71,7 +75,7 @@ describe('adapter registry dispatch (Phase 8 B1 RED)', () => {
   });
 
   it("4b. boundary extension: 'test.ts.snapshot' is NOT a .ts match -> UNSUPPORTED (extname, not endsWith)", () => {
-    const result = resolveAdapter('src/test.ts.snapshot', {}, fsStateWith([]));
+    const result = resolveAdapter('src/test.ts.snapshot', {}, fsStateWith([]), registry);
     expect(result).toEqual({
       adapterId: null,
       decidedBy: 'unsupported',
@@ -80,11 +84,11 @@ describe('adapter registry dispatch (Phase 8 B1 RED)', () => {
   });
 
   it('5. purity: same inputs -> identical outputs (no clock/randomness)', () => {
-    const a = resolveAdapter(TS_FILE, {}, fsStateWith(['package.json']));
-    const b = resolveAdapter(TS_FILE, {}, fsStateWith(['package.json']));
+    const a = resolveAdapter(TS_FILE, {}, fsStateWith(['package.json']), registry);
+    const b = resolveAdapter(TS_FILE, {}, fsStateWith(['package.json']), registry);
     expect(a).toEqual(b);
-    const c = resolveAdapter(TS_FILE, { adapter: 'typescript-jest-adapter' }, fsStateWith([]));
-    const d = resolveAdapter(TS_FILE, { adapter: 'typescript-jest-adapter' }, fsStateWith([]));
+    const c = resolveAdapter(TS_FILE, { adapter: 'typescript-jest-adapter' }, fsStateWith([]), registry);
+    const d = resolveAdapter(TS_FILE, { adapter: 'typescript-jest-adapter' }, fsStateWith([]), registry);
     expect(c).toEqual(d);
   });
 });

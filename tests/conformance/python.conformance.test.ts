@@ -37,7 +37,10 @@ import { TestType } from '../../src/core/analysis';
 import type { AnalysisOutput } from '../../src/core/analysis';
 import { Availability, CollectionStatus, Provenance } from '../../src/core/evidence';
 import type { EvidenceRecord } from '../../src/core/evidence';
-import { defaultRegistry } from '../../src/adapters/registry';
+import { createBuiltInAdapterRegistry } from '../../src/application/composition';
+
+/** The shipped built-in adapters, composed explicitly (no module-global default). */
+const adapterRegistry = createBuiltInAdapterRegistry();
 import { collectAnalysis } from '../../src/adapters/python/collector';
 import { evaluateTests } from '../../src/core/evaluation';
 import { CT_INT_003 } from '../../src/rules/ct-int-003';
@@ -104,7 +107,7 @@ const OBS_PATH = join(OBS_DIR, 'wp6-observation-python.md');
 function collectDirect(fixtureId: string): AnalysisOutput {
   const source = loadFixture(fixtureId).sources.python;
   if (source === undefined) throw new Error(`${fixtureId}: no python source in catalog`);
-  const adapter = defaultRegistry.get(PY_ADAPTER_ID);
+  const adapter = adapterRegistry.get(PY_ADAPTER_ID);
   if (adapter === undefined) throw new Error(`adapter not registered: ${PY_ADAPTER_ID}`);
   return adapter.collectAnalysis(source, UNIT_OPTIONS);
 }

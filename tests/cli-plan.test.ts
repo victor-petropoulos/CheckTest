@@ -21,7 +21,7 @@ import { mkdtempSync, rmSync, readdirSync } from 'fs';
 import { tmpdir } from 'os';
 
 import { main } from '../src/cli';
-import { allRules } from '../src/rules/registry';
+import { createApplication } from '../src/application/composition';
 import { RuleStatus } from '../src/core/rule';
 
 const TS_FIXTURE = join(__dirname, 'fixtures', 'ct-int-001', 'case-01-standard-assertion', 'sample.test.ts');
@@ -298,14 +298,17 @@ describe('CLI plan: read-only (writes no report file, embeds no report)', () => 
 });
 
 describe('CLI plan: zero-ACTIVE branch is unreachable via main() (NOT exercised)', () => {
-  // main() registers seven ACTIVE rules BEFORE dispatching to runPlan, so
-  // allRules().filter(status === ACTIVE) is never empty on the CLI path. The
-  // zero-ACTIVE branch (activeRules.length === 0 → stderr warning + rules: [])
-  // therefore cannot be reached through `checktest plan` and is NOT evaluated
-  // here. We only document that the ACTIVE list the CLI path uses is non-empty.
+  // The composed application registers the built-in rules BEFORE main()
+  // dispatches to runPlan, so allRules().filter(status === ACTIVE) is never
+  // empty on the CLI path. The zero-ACTIVE branch (activeRules.length === 0 →
+  // stderr warning + rules: []) therefore cannot be reached through
+  // `checktest plan` and is NOT evaluated here. We only document that the
+  // ACTIVE list the CLI path uses is non-empty.
   it('registry-derived ACTIVE rule list is non-empty on the CLI path (related assertion)', () => {
     main(['plan', '--test', TS_FIXTURE, '--json']);
-    const active = allRules().filter((r) => r.status === RuleStatus.ACTIVE);
+    const active = createApplication()
+      .rules.allRules()
+      .filter((r) => r.status === RuleStatus.ACTIVE);
     expect(active.length).toBeGreaterThan(0);
     expect(plan().rules.length).toBeGreaterThan(0);
   });

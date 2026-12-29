@@ -19,10 +19,10 @@
  *       no adapter matched, write failure)
  */
 
-import { defaultRegistry } from '../adapters/registry';
+import type { AdapterRegistry } from '../adapters/registry';
 import { UsageError } from '../core/config';
 import { REPORT_SCHEMA_VERSION } from '../reporters/json';
-import { getRule } from '../rules/registry';
+import type { RuleRegistry } from '../rules/registry';
 import { compareBaselines } from './compare';
 import { baselineFromReport, serializeBaseline } from './project';
 import { renderComparisonReport, serializeComparisonReportJson } from './report';
@@ -110,6 +110,10 @@ export interface BaselineCheckRun {
 export interface BaselineCliDeps {
   /** CheckTest CLI version (package.json version). */
   version: string;
+  /** Composed adapter registry (adapter version lookup for baseline projection). */
+  adapters: AdapterRegistry;
+  /** Composed rule registry (rule version/status lookup for baseline projection). */
+  rules: RuleRegistry;
   /**
    * Parse the check-style flags and run the analysis, returning the JSON
    * report. Must NOT write run logs or a provenance sidecar. Throws UsageError
@@ -209,10 +213,14 @@ function parseReportJson(run: BaselineCheckRun): Record<string, unknown> {
 }
 
 /** Exported for reuse: `check --baseline` projects the current run with the same path. */
-export function buildBaseline(run: BaselineCheckRun, repositoryId: string | undefined, version: string): Baseline {
+export function buildBaseline(
+  run: BaselineCheckRun,
+  repositoryId: string | undefined,
+  deps: Pick<BaselineCliDeps, 'version' | 'adapters' | 'rules'>,
+): Baseline {
   const report = parseReportJson(run);
   const selectedRules: BaselineRule[] = run.rules.map((id) => {
-    const rule = getRule(id);
+    const rule = deps.rules.getRule(id);
     if (rule === undefined) throw new BaselineError(`rule '${id}' is not registered`);
     if (typeof rule.version !== 'string' || rule.version === '') {
       throw new BaselineError(`rule '${id}' has no version`);
@@ -220,9 +228,9 @@ export function buildBaseline(run: BaselineCheckRun, repositoryId: string | unde
     return { id: rule.id, version: rule.version, status: rule.status };
   });
   const adapterId = typeof report.adapter === 'string' ? report.adapter : undefined;
-  const adapterVersion = adapterId === undefined ? undefined : defaultRegistry.get(adapterId)?.version;
+  const adapterVersion = adapterId === undefined ? undefined : deps.adapters.get(adapterId)?.version;
   return baselineFromReport(report, {
-    checktestVersion: version,
+    checktestVersion: deps.version,
     selectedRules,
     ...(repositoryId !== undefined ? { repositoryId } : {}),
     ...(adapterVersion !== undefined ? { adapterVersion } : {}),
@@ -316,7 +324,7 @@ function runCreateOrUpdate(parsed: BaselineCliArgs, deps: BaselineCliDeps): numb
   }
 
   const run = deps.runCheck(parsed.checkArgv);
-  const baseline = buildBaseline(run, parsed.repositoryId, deps.version);
+  const baseline = buildBaseline(run, parsed.repositoryId, deps);
   const content = serializeBaseline(baseline);
   writeBaselineAtomic(target, content, operation === 'create' ? 'exclusive' : 'replace');
   writeCreateOutput(operation, target, baseline, parsed.json);
@@ -328,7 +336,7 @@ function runCompare(parsed: BaselineCliArgs, deps: BaselineCliDeps): number {
   // baseline BEFORE running or comparing the current analysis.
   const { baseline } = readAndValidateBaseline(parsed.baselinePath);
   const run = deps.runCheck(parsed.checkArgv);
-  const current = buildBaseline(run, parsed.repositoryId, deps.version);
+  const current = buildBaseline(run, parsed.repositoryId, deps);
   const result = compareBaselines(baseline, current);
   const report = { baselinePath: parsed.baselinePath, baseline, current, result };
   process.stdout.write(parsed.json ? serializeComparisonReportJson(report) : renderComparisonReport(report));

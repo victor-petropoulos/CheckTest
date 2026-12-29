@@ -51,7 +51,9 @@ import { toJson } from '../../src/reporters/json';
 import { CT_DEMO_001 } from '../../src/rules/ct-demo-001';
 import { CT_EXC_001 } from '../../src/rules/ct-exc-001';
 import { CT_INT_001 } from '../../src/rules/ct-int-001';
-import { getRule, registerRule } from '../../src/rules/registry';
+import { CT_INT_003 } from '../../src/rules/ct-int-003';
+import { CT_INT_004 } from '../../src/rules/ct-int-004';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 
 const FIXTURE_ROOT = join(__dirname, '..', 'fixtures', 'ct-int-001');
 
@@ -146,6 +148,12 @@ const CASES = [
   'case-63-dynamic-exception',
   'case-64-broad-exception',
   'case-65-specific-exception',
+  // Plan 2026-12-28 item 1 (T5) — negated called-with family closes the
+  // unsupported-form INCOMPLETE gap on sync `.not.` called-with matchers.
+  'case-66-negated-called-with',
+  // Plan 2026-12-28 item 2 (T9) — `as const` literal each table unwraps to a
+  // statically countable ArrayExpression, closing the unsupported-form gap.
+  'case-67-test-each-as-const',
 ] as const;
 
 interface ExpectedSidecar {
@@ -257,10 +265,11 @@ function withStubConflict(analysis: AnalysisOutput, sourceText: string): Analysi
   return { ...analysis, evidence: { ...analysis.evidence, [EVIDENCE_ASSERTION_COUNT]: record } };
 }
 
-registerRule(CT_INT_001);
+const registry = createDefaultRuleRegistry();
+registry.registerRule(CT_INT_001);
 // WP3 task 8: cases 63-65 resolve their per-declaration `decl_rule` through the
 // registry — the same lookup the CLI performs (main() registers CT_EXC_001).
-registerRule(CT_EXC_001);
+registry.registerRule(CT_EXC_001);
 
 function load(caseName: string): { path: string; expected: ExpectedSidecar } {
   // The fixture file name lives in the sidecar, so each case directory stays
@@ -282,8 +291,8 @@ function manifestExists(path: string): boolean {
 }
 
 describe('CT-INT-001 fixtures (plan §4)', () => {
-  it('declares exactly the planned cases (41 original + 6 Phase 1d adversarial + 3 matcher-expansion + 2 it.each-literal/dynamic + 1 supertest-local-var + 1 cjs-extension + 2 supertest binding-resolution (TRUE + NEAR-MISS) + 1 bun-standard + 1 local-vi + 1 custom-matcher + 3 exception-specificity = 62), each with a sidecar', () => {
-    expect(CASES).toHaveLength(62);
+  it('declares exactly the planned cases (41 original + 6 Phase 1d adversarial + 3 matcher-expansion + 2 it.each-literal/dynamic + 1 supertest-local-var + 1 cjs-extension + 2 supertest binding-resolution (TRUE + NEAR-MISS) + 1 bun-standard + 1 local-vi + 1 custom-matcher + 3 exception-specificity + 1 negated-called-with + 1 test-each-as-const = 64), each with a sidecar', () => {
+    expect(CASES).toHaveLength(64);
     for (const caseName of CASES) {
       expect(load(caseName).expected.case).toBe(caseName);
     }
@@ -295,7 +304,7 @@ describe('CT-INT-001 fixtures (plan §4)', () => {
 
       // Rules resolve through the registry — the same lookup the CLI performs.
       // CT-DEMO-001 is an unregistered N/A witness; registerRule rejects derived-mismatch.
-      const rule = expected.rule === CT_DEMO_001.id ? CT_DEMO_001 : getRule(expected.rule);
+      const rule = expected.rule === CT_DEMO_001.id ? CT_DEMO_001 : registry.getRule(expected.rule);
       expect(rule).toBeDefined();
 
       let analysis = collectAnalysis(path, expected.declared_type);
@@ -355,7 +364,7 @@ describe('CT-INT-001 fixtures (plan §4)', () => {
       // by contract (`docs/rules/ct-exc-001-contract.md` §5) and is never
       // laundered into the file-scope verdict asserted above.
       if (expected.decl_rule !== undefined) {
-        const declRule = getRule(expected.decl_rule);
+        const declRule = registry.getRule(expected.decl_rule);
         expect(declRule).toBeDefined();
         const evaluations = evaluateTests(declRule as NonNullable<typeof declRule>, analysis);
         expect(evaluations).toHaveLength(1);
@@ -422,6 +431,32 @@ describe('CT-INT-001 fixture acceptance details (plan task 5)', () => {
     expect(record.coverage.status).toBe('COMPLETE');
     expect(evaluateRule(CT_DEMO_001, analysis).finding?.result).toBe('N/A');
     expect(evaluateRule(CT_INT_001, analysis).finding?.result).toBe('PASS');
+  });
+
+  it('case-66 negated called-with forms are COMPLETE / KNOWN / PASS for CT-INT-001, CT-INT-003 and CT-INT-004', () => {
+    const { path } = load('case-66-negated-called-with');
+    const analysis = collectAnalysis(path, TestType.UNIT);
+
+    expect(analysis.analysis.status).toBe('SUCCESS');
+    expect(analysis.analysis.completeness).toBe('COMPLETE');
+    expect(analysis.evidence[EVIDENCE_ASSERTION_COUNT].availability).toBe('KNOWN');
+
+    for (const rule of [CT_INT_001, CT_INT_003, CT_INT_004]) {
+      expect(evaluateRule(rule, analysis).finding?.result).toBe(RuleResult.PASS);
+    }
+  });
+
+  it('case-67 test.each over `as const` literal table is COMPLETE / KNOWN / PASS for CT-INT-001, CT-INT-003 and CT-INT-004', () => {
+    const { path } = load('case-67-test-each-as-const');
+    const analysis = collectAnalysis(path, TestType.UNIT);
+
+    expect(analysis.analysis.status).toBe('SUCCESS');
+    expect(analysis.analysis.completeness).toBe('COMPLETE');
+    expect(analysis.evidence[EVIDENCE_ASSERTION_COUNT].availability).toBe('KNOWN');
+
+    for (const rule of [CT_INT_001, CT_INT_003, CT_INT_004]) {
+      expect(evaluateRule(rule, analysis).finding?.result).toBe(RuleResult.PASS);
+    }
   });
 
   it('covers PASS, FAIL, INDETERMINATE and N/A at least once (DoD item 4)', () => {

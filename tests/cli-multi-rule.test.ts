@@ -28,8 +28,8 @@
 
 import { join } from 'path';
 
-import { main, runAnalysis } from '../src/cli';
-import { registerRule } from '../src/rules/registry';
+import { main } from '../src/cli';
+import { createApplication, createDefaultCheckRunner } from '../src/application/composition';
 import { TestType } from '../src/core/analysis';
 import { CT_INT_001 } from '../src/rules/ct-int-001';
 import { CT_INT_003 } from '../src/rules/ct-int-003';
@@ -74,7 +74,7 @@ function report(): Record<string, any> {
 
 /** One check run whose full stdout is returned as the parsed JSON. */
 function runCli(args: string[]): { code: number; json: Record<string, any> } {
-  const code = main(args);
+  const code = main(args, application);
   return { code, json: report() };
 }
 
@@ -112,11 +112,15 @@ const DEPRECATED_RULE: RuleMetadata = {
   deprecatedSince: '0.5.0',
 };
 
-beforeAll(() => {
-  registerRule(DRAFT_RULE);
-  registerRule(UNEVALUATED_DRAFT_RULE);
-  registerRule(DEPRECATED_RULE);
-});
+/**
+ * Composed application carrying the synthetic lifecycle rules (WP-02 task 7):
+ * main(argv, application) and the default check runner share this registry.
+ */
+const application = createApplication();
+application.rules.registerRule(DRAFT_RULE);
+application.rules.registerRule(UNEVALUATED_DRAFT_RULE);
+application.rules.registerRule(DEPRECATED_RULE);
+const runAnalysis = createDefaultCheckRunner({ application });
 
 describe('multi-rule report shape (--rule repeated)', () => {
   it('two --rule flags on one test file -> both named rules evaluated, rules[] length 2 with per-rule results + summary', () => {
@@ -320,7 +324,7 @@ describe('multi-rule report shape (--rule repeated)', () => {
   });
 
   it('no --rule -> default [CT-INT-001], no rules key, legacy bytes identical to the explicit single-rule run', () => {
-    const defaultRun = main(['--test', SUBJECT, '--type', 'UNIT']);
+    const defaultRun = main(['--test', SUBJECT, '--type', 'UNIT'], application);
     const defaultStdout = stdout;
     expect(defaultRun).toBe(0);
     const defaultReport = JSON.parse(defaultStdout) as Record<string, any>;
@@ -330,7 +334,7 @@ describe('multi-rule report shape (--rule repeated)', () => {
     expect(defaultReport.evaluationStatus).toBe('EVALUATED');
     // The default run is byte-identical to the explicit single-rule run.
     stdout = '';
-    const explicitRun = main(['--test', SUBJECT, '--type', 'UNIT', '--rule', 'CT-INT-001']);
+    const explicitRun = main(['--test', SUBJECT, '--type', 'UNIT', '--rule', 'CT-INT-001'], application);
     expect(explicitRun).toBe(0);
     expect(stdout).toBe(defaultStdout);
   });
@@ -464,7 +468,10 @@ describe('D6 DRAFT opt-in through the multi-rule loop', () => {
 
 describe('multi-rule exit code (decided = any rule decided)', () => {
   it('two named rules both decided -> exit 0', () => {
-    const code = main(['--test', SUBJECT, '--type', 'UNIT', '--rule', 'CT-INT-001', '--rule', 'CT-INT-003']);
+    const code = main(
+      ['--test', SUBJECT, '--type', 'UNIT', '--rule', 'CT-INT-001', '--rule', 'CT-INT-003'],
+      application,
+    );
     expect(code).toBe(0);
     expect(report().evaluationStatus).toBe('EVALUATED');
   });

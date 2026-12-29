@@ -20,7 +20,11 @@ import { existsSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 
 import type { Adapter, AdapterOptions } from '../../src/adapters/adapter';
-import { AdapterResolution, defaultRegistry, resolveAdapter } from '../../src/adapters/registry';
+import { AdapterResolution, resolveAdapter } from '../../src/adapters/registry';
+import { createBuiltInAdapterRegistry } from '../../src/application/composition';
+
+/** The shipped built-in adapters, composed explicitly (no module-global default). */
+const adapterRegistry = createBuiltInAdapterRegistry();
 import { AnalysisOutput } from '../../src/core/analysis';
 import type { EvidenceRecord } from '../../src/core/evidence';
 import { evaluateRule, evaluateTests } from '../../src/core/evaluation';
@@ -197,12 +201,12 @@ function collectFixture(fixture: Fixture, language: Language, options?: AdapterO
     source,
     {},
     { manifestExists: (name) => existsSync(join(dirname(source), name)) },
-    defaultRegistry,
+    adapterRegistry,
   );
   if (resolution.adapterId === null || resolution.decidedBy === 'unsupported') {
     return { kind: 'unsupported', resolution };
   }
-  const adapter = defaultRegistry.get(resolution.adapterId);
+  const adapter = adapterRegistry.get(resolution.adapterId);
   if (adapter === undefined) return { kind: 'unsupported', resolution };
   const analysis = adapter.collectAnalysis(source, options);
   // Mirror cli.ts: the dispatch decision rides on the envelope (ADR-035).

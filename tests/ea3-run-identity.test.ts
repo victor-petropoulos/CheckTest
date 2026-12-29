@@ -14,10 +14,11 @@ import {
 } from '../src/core/analysis';
 import { Availability, CollectionStatus, EvidenceRecord, Provenance } from '../src/core/evidence';
 import { EvaluationResult, EvaluationStatus } from '../src/core/result';
-import { runAnalysis } from '../src/cli';
-import { CT_INT_001 } from '../src/rules/ct-int-001';
-import { registerRule } from '../src/rules/registry';
+import { createDefaultCheckRunner } from '../src/application/composition';
 import { join } from 'path';
+
+/** The real check pipeline over the composed built-in application. */
+const runAnalysis = createDefaultCheckRunner();
 
 const EVALUATION: EvaluationResult = { status: EvaluationStatus.EVALUATED, finding: null };
 
@@ -82,7 +83,6 @@ describe('EA-3 run_identity', () => {
   });
 
   it('appears in --format json CLI bytes after schemaVersion', () => {
-    registerRule(CT_INT_001);
     const file = join(__dirname, 'fixtures', 'ct-int-001', 'case-24-vitest-standard', 'sample.test.ts');
     const raw = runAnalysis({ test: file, type: TestType.UNIT, rules: ['CT-INT-001'], format: 'json' }).report;
     const keys = Object.keys(JSON.parse(raw) as Record<string, unknown>);

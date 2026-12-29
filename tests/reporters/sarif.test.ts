@@ -49,11 +49,12 @@ import { RuleResult } from '../../src/core/result';
 import { COLLECTOR_VERSION } from '../../src/adapters/typescript/support';
 import { collectAnalysis } from '../../src/adapters/typescript/collector';
 import { CT_INT_001 } from '../../src/rules/ct-int-001';
-import { CT_INT_003 } from '../../src/rules/ct-int-003';
-import { registerRule } from '../../src/rules/registry';
-import { runAnalysis } from '../../src/cli';
+import { createDefaultCheckRunner } from '../../src/application/composition';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+
+/** The real check pipeline over the composed built-in application. */
+const runAnalysis = createDefaultCheckRunner();
 
 /** Severity 'error' on purpose: the level must come from the RESULT, not this. */
 const RULE: RuleMetadata = {
@@ -601,13 +602,7 @@ describe('toSarif — evidenceStrength exposure golden (case-26, real pipeline)'
   const root = join(__dirname, '..', 'fixtures', 'int003-probes');
   const file = join(root, 'probe-mixed.test.ts');
 
-  // Registration is explicit in main() (src/cli.ts:589), never an import side
-  // effect — a direct runAnalysis caller registers its rule first, exactly as
-  // tests/cli.test.ts does before its own runAnalysis calls.
-  beforeAll(() => {
-    registerRule(CT_INT_001);
-  });
-
+  // The composed built-in application registers CT-INT-001 (WP-02 task 7).
   function sarifReport(): string {
     return runAnalysis({ test: file, type: TestType.UNIT, rules: ['CT-INT-001'], format: 'sarif' })
       .report.split(root)
@@ -631,11 +626,6 @@ describe('toSarif — evidenceStrength exposure golden (case-26, real pipeline)'
 describe('toSarifRuns — additive multi-rule runs[] (P3-25)', () => {
   const case24Root = join(__dirname, '..', 'fixtures', 'ct-int-001');
   const case24File = join(case24Root, 'case-24-vitest-standard', 'sample.test.ts');
-
-  beforeAll(() => {
-    registerRule(CT_INT_001);
-    registerRule(CT_INT_003);
-  });
 
   it('single-rule toSarifRuns is byte-identical to toSarif (defaults unchanged)', () => {
     const output = analysis(AnalysisStatus.SUCCESS);

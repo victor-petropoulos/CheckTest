@@ -11,11 +11,15 @@ import { join } from 'path';
 import { tmpdir } from 'os';
 
 import { AdapterRegistry, resolveAdapter } from '../../src/adapters/registry';
+import { createBuiltInAdapterRegistry } from '../../src/application/composition';
 import type { Adapter } from '../../src/adapters/adapter';
 import { typescriptAdapter } from '../../src/adapters/typescript/adapter';
 import type { AnalysisOutput } from '../../src/core/analysis';
 
 const FIXTURE_ROOT = join(__dirname, '..', 'fixtures', 'ct-int-001');
+
+/** The shipped built-in adapters, composed explicitly (no module-global default). */
+const shippedRegistry = createBuiltInAdapterRegistry();
 
 /** Minimal second adapter used only to force manifest-layer ambiguity. */
 const fakePythonAdapter: Adapter = {
@@ -39,7 +43,7 @@ describe('registry integration (Phase 8 task B4)', () => {
     writeFileSync(file, "test('x', () => { expect(1).toBe(1); });\n");
     try {
       const fsState = { manifestExists: (name: string) => existsSync(join(dir, name)) };
-      const result = resolveAdapter(file, {}, fsState);
+      const result = resolveAdapter(file, {}, fsState, shippedRegistry);
       expect(result).toEqual({
         adapterId: 'typescript-jest-adapter',
         decidedBy: 'extension',
@@ -54,7 +58,7 @@ describe('registry integration (Phase 8 task B4)', () => {
     const caseDir = join(FIXTURE_ROOT, 'case-24-vitest-standard');
     const file = join(caseDir, 'sample.test.ts');
     const fsState = { manifestExists: (name: string) => existsSync(join(caseDir, name)) };
-    const result = resolveAdapter(file, {}, fsState);
+    const result = resolveAdapter(file, {}, fsState, shippedRegistry);
     expect(result).toEqual({
       adapterId: 'typescript-jest-adapter',
       decidedBy: 'extension',
@@ -72,7 +76,7 @@ describe('registry integration (Phase 8 task B4)', () => {
     writeFileSync(file, "const assert = require('assert');\ntest('x', () => { assert.equal(1, 1); });\n");
     try {
       const fsState = { manifestExists: (name: string) => existsSync(join(dir, name)) };
-      const result = resolveAdapter(file, {}, fsState);
+      const result = resolveAdapter(file, {}, fsState, shippedRegistry);
       expect(result).toEqual({
         adapterId: 'typescript-jest-adapter',
         decidedBy: 'extension',
@@ -93,7 +97,7 @@ describe('registry integration (Phase 8 task B4)', () => {
     writeFileSync(file, 'def test_x():\n    assert True\n');
     try {
       const fsState = { manifestExists: (name: string) => existsSync(join(dir, name)) };
-      const result = resolveAdapter(file, {}, fsState);
+      const result = resolveAdapter(file, {}, fsState, shippedRegistry);
       expect(result).toEqual({
         adapterId: 'python-pytest-adapter',
         decidedBy: 'extension',
@@ -111,6 +115,7 @@ describe('registry integration (Phase 8 task B4)', () => {
       {
         manifestExists: () => false,
       },
+      shippedRegistry,
     );
     expect(result).toEqual({
       adapterId: 'typescript-jest-adapter',
@@ -187,7 +192,7 @@ describe('registry integration (Phase 8 task B4)', () => {
     writeFileSync(pyFile, 'def test_x():\n    assert True\n');
     try {
       const fsState = { manifestExists: (name: string) => existsSync(join(dir, name)) };
-      const result = resolveAdapter(pyFile, {}, fsState);
+      const result = resolveAdapter(pyFile, {}, fsState, shippedRegistry);
       expect(result).toEqual({
         adapterId: 'python-pytest-adapter',
         decidedBy: 'extension',
@@ -206,7 +211,7 @@ describe('registry integration (Phase 8 task B4)', () => {
     writeFileSync(rsFile, 'fn test_x() {}\n');
     try {
       const fsState = { manifestExists: (name: string) => existsSync(join(dir, name)) };
-      const result = resolveAdapter(rsFile, {}, fsState);
+      const result = resolveAdapter(rsFile, {}, fsState, shippedRegistry);
       expect(result).toEqual({
         adapterId: null,
         decidedBy: 'unsupported',
@@ -225,7 +230,7 @@ describe('registry integration (Phase 8 task B4)', () => {
     writeFileSync(tsFile, '');
     try {
       const fsState = { manifestExists: (name: string) => existsSync(join(dir, name)) };
-      const result = resolveAdapter(tsFile, {}, fsState);
+      const result = resolveAdapter(tsFile, {}, fsState, shippedRegistry);
       expect(result).toEqual({
         adapterId: 'typescript-jest-adapter',
         decidedBy: 'manifest',

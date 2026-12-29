@@ -34,7 +34,7 @@ import { evaluateRule, evaluateTests } from '../../src/core/evaluation';
 import { EvaluationStatus, RuleResult } from '../../src/core/result';
 import { RuleMetadata } from '../../src/core/rule';
 import { CT_INT_004 } from '../../src/rules/ct-int-004';
-import { validateRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 
 const COMPUTED_REASON = 'computed matcher cannot be resolved statically';
 const NAMESPACE_REASON = "'assert' is not a supported assertion form";
@@ -126,7 +126,7 @@ describe('CT-INT-004 metadata', () => {
   });
 
   it('passes validateRule with a local decision hook present', () => {
-    expect(validateRule(CT_INT_004)).toEqual([]);
+    expect(createDefaultRuleRegistry().validateRule(CT_INT_004)).toEqual([]);
   });
 
   it('is deterministic: identical input → identical finding', () => {

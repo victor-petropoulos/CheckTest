@@ -1,5 +1,5 @@
 import { evaluateRule, evaluateTests } from '../../src/core/evaluation';
-import { getRule, registerRule } from '../../src/rules/registry';
+import { createDefaultRuleRegistry } from '../../src/rules/registry';
 import { CT_MUT_001, MUTATION_THRESHOLD } from '../../src/rules/ct-mut-001';
 import {
   AnalysisOutput,
@@ -183,8 +183,9 @@ describe('CT-MUT-001 verdicts (active: file-level mutation score, threshold 0.5)
 
 describe('registry', () => {
   it('registers and returns CT-MUT-001', () => {
-    registerRule(CT_MUT_001);
-    expect(getRule(CT_MUT_001.id)).toBe(CT_MUT_001);
+    const registry = createDefaultRuleRegistry();
+    registry.registerRule(CT_MUT_001);
+    expect(registry.getRule(CT_MUT_001.id)).toBe(CT_MUT_001);
   });
 });
 
