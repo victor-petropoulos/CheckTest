@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 const REPO_ROOT = join(__dirname, '..', '..');
-const CLI = join(REPO_ROOT, 'dist', 'src', 'cli.js');
+const CLI = join(REPO_ROOT, 'dist', 'src', 'cli', 'index.js');
 const FIXTURES = join(REPO_ROOT, 'tests', 'fixtures', 'ct-int-001');
 // Unique per-run temp dir: no fixed filename, no cross-run collision on shared CI.
 const TMPDIR = join(process.env.TMPDIR || '/tmp', `wp54-${process.pid}`);
@@ -197,7 +197,7 @@ describe('WF-2 role workflow (contract exercise)', () => {
   });
 
   it('production-only input (non-test file) yields no established test evidence', () => {
-    const report = runCheck(join(REPO_ROOT, 'src', 'cli.ts'));
+    const report = runCheck(join(REPO_ROOT, 'src', 'cli', 'index.ts'));
 
     // Production-only input: analysis cannot establish test evidence, so no PASS/FAIL
     // verdict evidence is produced (verified live against src/cli.ts).

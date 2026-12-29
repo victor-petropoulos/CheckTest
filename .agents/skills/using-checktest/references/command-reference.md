@@ -2,31 +2,31 @@
 
 Entry point: [SKILL.md](../SKILL.md) (authoritative agent operating guide).
 
-Command forms below were verified against the CLI `--help` surface (in-repo `npx --yes tsx src/cli.ts --help` and built `node dist/src/cli.js --help`; package 2.8.0, 2026-12-17). `--help` is ground truth: there is no `--json` flag on `check`. The `check` surface gained `--jest-report <path>` and `--jest-source-revision <rev>` (external Jest `--json` advisory flaky signal, ADR-049) — an older installed binary lacks them. The read-only `plan` probe exists only in a current CLI (an older installed binary has no `plan`). `npx --yes tsx src/cli.ts` is the in-repo form; an installed `checktest` binary takes the same arguments but may be an older release — compare `checktest --version` with `package.json` and treat `--help` on the binary in use as ground truth. Observed outputs quoted below were captured at the HEADs noted and should be re-verified before relying on exact values.
+Command forms below were verified against the CLI `--help` surface (in-repo `npx --yes tsx src/cli/index.ts --help` and built `node dist/src/cli/index.js --help`; package 2.8.0, 2026-12-17). `--help` is ground truth: there is no `--json` flag on `check`. The `check` surface gained `--jest-report <path>` and `--jest-source-revision <rev>` (external Jest `--json` advisory flaky signal, ADR-049) — an older installed binary lacks them. The read-only `plan` probe exists only in a current CLI (an older installed binary has no `plan`). `npx --yes tsx src/cli/index.ts` is the in-repo form; an installed `checktest` binary takes the same arguments but may be an older release — compare `checktest --version` with `package.json` and treat `--help` on the binary in use as ground truth. Observed outputs quoted below were captured at the HEADs noted and should be re-verified before relying on exact values.
 
 ## Verified invocations
 
 ```bash
-npx --yes tsx src/cli.ts --help
-npx --yes tsx src/cli.ts doctor
-npx --yes tsx src/cli.ts doctor --json
-npx --yes tsx src/cli.ts doctor --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts
-npx --yes tsx src/cli.ts doctor --test /tmp/no-such-file.xyz --json
-npx --yes tsx src/cli.ts doctor --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --adapter typescript-jest-adapter
-npx --yes tsx src/cli.ts explain --rule CT-INT-001
-npx --yes tsx src/cli.ts explain --rule CT-INT-001 --json
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --type UNIT
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-02-no-assertion/sample.test.ts --type UNIT
-npx --yes tsx src/cli.ts check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type UNIT
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-08-callback/sample.test.ts
-npx --yes tsx src/cli.ts check --test tests/adapters/python/fixtures/pytest_sample.py --adapter python-pytest-adapter
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --rule CT-INT-003
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --format sarif
-npx --yes tsx src/cli.ts check --test tests/adapters/python/fixtures/pytest_sample.py --adapter python-pytest-adapter --coverage-report tests/adapters/python/fixtures/coverage_garbage.lcov
-npx --yes tsx src/cli.ts check --test /tmp/no-such-file.xyz
-npx --yes tsx src/cli.ts plan --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --json
-npx --yes tsx src/cli.ts plan --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --type UNIT
-npx --yes tsx src/cli.ts plan --test README.md
+npx --yes tsx src/cli/index.ts --help
+npx --yes tsx src/cli/index.ts doctor
+npx --yes tsx src/cli/index.ts doctor --json
+npx --yes tsx src/cli/index.ts doctor --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts
+npx --yes tsx src/cli/index.ts doctor --test /tmp/no-such-file.xyz --json
+npx --yes tsx src/cli/index.ts doctor --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --adapter typescript-jest-adapter
+npx --yes tsx src/cli/index.ts explain --rule CT-INT-001
+npx --yes tsx src/cli/index.ts explain --rule CT-INT-001 --json
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --type UNIT
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-02-no-assertion/sample.test.ts --type UNIT
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type UNIT
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-08-callback/sample.test.ts
+npx --yes tsx src/cli/index.ts check --test tests/adapters/python/fixtures/pytest_sample.py --adapter python-pytest-adapter
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --rule CT-INT-003
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --format sarif
+npx --yes tsx src/cli/index.ts check --test tests/adapters/python/fixtures/pytest_sample.py --adapter python-pytest-adapter --coverage-report tests/adapters/python/fixtures/coverage_garbage.lcov
+npx --yes tsx src/cli/index.ts check --test /tmp/no-such-file.xyz
+npx --yes tsx src/cli/index.ts plan --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --json
+npx --yes tsx src/cli/index.ts plan --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --type UNIT
+npx --yes tsx src/cli/index.ts plan --test README.md
 ```
 
 Observed: `doctor` basic=0; dispatch on fixture=0 (`typescript-jest-adapter (manifest) resolved`); dispatch `.xyz` `--json`=2 (`adapterId: null`, `decidedBy: "unsupported"`, `reason: "no adapter matched"`, plus `requestedAdapter` when supplied); `explain CT-INT-001`=0, unknown rule=1; `check` case-01 PASS=0; case-02 FAIL=0; probe-mixed PASS+INDETERMINATE=0; case-08 (no `--type`, type UNKNOWN) INDETERMINATE=0; Python pytest sample=0; `--rule CT-INT-003`=0; `--format sarif` emits SARIF 2.1.0=0; garbage coverage → two CT-INT-001 INDETERMINATE=0; `.xyz` check=2 with `analysisStatus: "UNSUPPORTED"`, `evaluationStatus: "FAILED"`, `completeness: "NOT_APPLICABLE"`, no rule verdicts. Unsupported-dispatch envelope (`kind: "check"`, `analysisStatus: "UNSUPPORTED"`, `evaluationStatus: "FAILED"`, `completeness: "NOT_APPLICABLE"`, `reasonCode: "NO_ADAPTER_MATCHED"`): built in the no-adapter path of the `check` command when `resolveAnalysisAdapter` finds no adapter and the run throws `UnsupportedDispatchError`. Emitted only when dispatch throws; in this checkout a single `package.json` manifest resolves the TypeScript adapter for most paths, so verify live instead of assuming that shape.
@@ -44,7 +44,7 @@ files=(tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts tests
 out=$(mktemp -d); i=0
 while IFS= read -r f; do
   i=$((i+1))
-  npx --yes tsx src/cli.ts check --test "$f" > "$out/$i-$(basename "$f").json"
+  npx --yes tsx src/cli/index.ts check --test "$f" > "$out/$i-$(basename "$f").json"
   printf '%s exit=%s\n' "$f" "$?"
 done < <(printf '%s\n' "${files[@]}" | LC_ALL=C sort)
 ```
@@ -58,7 +58,7 @@ JSON `schemaVersion: "0.6"` (`REPORT_SCHEMA_VERSION` in `src/reporters/json.ts`;
 `plan` answers "which registered rules can this one file satisfy, and what does `check` need for the rest" without evaluating anything. There is no per-rule readiness guesswork and no default rule scope: the payload is the probe.
 
 ```bash
-npx --yes tsx src/cli.ts plan --test <file> [--type <TYPE>] [--adapter <id>] [--json]
+npx --yes tsx src/cli/index.ts plan --test <file> [--type <TYPE>] [--adapter <id>] [--json]
 ```
 
 - `--json` is accepted explicitly; JSON is the only format, so output is identical with or without it. `--type` is caller-declared (default `UNKNOWN`, never inferred). `--adapter` forces dispatch. Every other flag (`--provenance`, `--format`, `--rule`, `--all-rules`, external-evidence flags, `--config`) is an unknown argument → exit 1.
@@ -82,10 +82,10 @@ Older binary without `plan`: `doctor --test <path>` for dispatch, then `checktes
 ## Baseline commands (`create` / `validate` / `compare` / `update`)
 
 ```bash
-npx --yes tsx src/cli.ts baseline create   --test <path> [check flags] [--baseline <path>] [--repository-id <id>] [--json]
-npx --yes tsx src/cli.ts baseline update   --test <path> [check flags] [--baseline <path>] [--repository-id <id>] [--json]
-npx --yes tsx src/cli.ts baseline validate [--baseline <path>] [--json]
-npx --yes tsx src/cli.ts baseline compare  --test <path> [check flags] [--baseline <path>] [--repository-id <id>] [--json]
+npx --yes tsx src/cli/index.ts baseline create   --test <path> [check flags] [--baseline <path>] [--repository-id <id>] [--json]
+npx --yes tsx src/cli/index.ts baseline update   --test <path> [check flags] [--baseline <path>] [--repository-id <id>] [--json]
+npx --yes tsx src/cli/index.ts baseline validate [--baseline <path>] [--json]
+npx --yes tsx src/cli/index.ts baseline compare  --test <path> [check flags] [--baseline <path>] [--repository-id <id>] [--json]
 ```
 
 - `--baseline <path>` — baseline file; default `.checktest/baseline.json`. No implicit discovery: a missing file at the selected path is an explicit error (exit 2), never an empty baseline.

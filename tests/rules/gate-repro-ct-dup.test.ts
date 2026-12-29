@@ -36,7 +36,7 @@ const REGISTER_CALL = /registerRule\(\s*CT_DUP_001\s*\)/;
 
 describe('CT-DUP-001 gate repro — unregistered prototype (ADR-058)', () => {
   it('(a) src/cli.ts has no registration call for CT_DUP_001', () => {
-    expect(source('src/cli.ts')).not.toMatch(REGISTER_CALL);
+    expect(source('src/cli/index.ts')).not.toMatch(REGISTER_CALL);
   });
 
   it('(b) tests/integration/fixtures.test.ts has no registration call for CT_DUP_001', () => {

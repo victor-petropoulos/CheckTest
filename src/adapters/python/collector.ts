@@ -3095,6 +3095,10 @@ export interface PythonCollectorOptions {
   analyzedRevision?: string;
 }
 
+export function buildPythonTestId(filePath: string, name: string, line: number, index: number): string {
+  return `${filePath}#${name}@${line}:${index}`;
+}
+
 export function collectAnalysis(filePath: string, options: PythonCollectorOptions = {}): AnalysisOutput {
   const declaredType = options.declaredType ?? TestType.UNKNOWN;
   let sourceText: string;
@@ -3205,7 +3209,7 @@ export function collectAnalysis(filePath: string, options: PythonCollectorOption
         test: {
           // Deterministic: file + test name + source line + per-line
           // declaration index. No clock, no randomness.
-          id: `${filePath}#${test.name}@${test.line}:${index}`,
+          id: buildPythonTestId(filePath, test.name, test.line, index),
           name: test.name,
           line: test.line,
           declaration: 'def',

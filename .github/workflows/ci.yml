@@ -91,7 +91,7 @@ jobs:
           # lock. Compare only source files.
           git diff --exit-code -- src tests schemas
       - name: smoke CLI
-        run: node dist/src/cli.js --version && node dist/src/cli.js check --test tests/cli.test.ts --type UNIT > report.json && jq -e '.analysisStatus' report.json
+        run: node dist/src/cli/index.js --version && node dist/src/cli/index.js check --test tests/cli.test.ts --type UNIT > report.json && jq -e '.analysisStatus' report.json
       - name: rule catalog drift check
         run: |
           set -euo pipefail

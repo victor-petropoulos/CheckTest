@@ -12,7 +12,7 @@ import { execFileSync, execSync } from 'child_process';
 import { join, dirname } from 'path';
 
 const REPO_ROOT = join(__dirname, '..', '..');
-const CLI = join(REPO_ROOT, 'dist', 'src', 'cli.js');
+const CLI = join(REPO_ROOT, 'dist', 'src', 'cli', 'index.js');
 const MANIFEST_PATH = join(REPO_ROOT, 'validation', 'python-slice', 'manifest.json');
 const GOLDEN_ROOT = join(REPO_ROOT, 'tests', 'fixtures', 'ct-int-001');
 

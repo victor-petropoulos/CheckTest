@@ -1550,7 +1550,7 @@ describe('CLI explain (Phase 2b)', () => {
  * is restructured. Everything else stays on the in-process `main()` seam.
  */
 describe('CLI discoverability & contract (Phase 2c)', () => {
-  const CLI = join(__dirname, '..', 'src', 'cli.ts');
+  const CLI = join(__dirname, '..', 'src', 'cli', 'index.ts');
 
   /** Run the CLI as a real subprocess; return {code, stdout, stderr}. */
   function runCli(args: string[]): { code: number; stdout: string; stderr: string } {

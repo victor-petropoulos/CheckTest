@@ -2,7 +2,7 @@
 
 Entry point: [SKILL.md](../SKILL.md) (authoritative agent operating guide).
 
-All commands were re-verified 2026-12-17 against `node dist/src/cli.js` (package 2.8.0); the `npx --yes tsx src/cli.ts` form takes the same arguments and produces the same report (checked for §1). Scenarios 1–13 were originally captured at HEAD `f77c38f` on 2026-11-20 and their observed results still match. §13 is a template for a Jest `--json` report (no CLI-level capture claimed; verified at the provider seam). §14 writes a temporary mutation report under `${TMPDIR:-/tmp}`. Add `--no-log` to suppress `.checktest/` run-log writes. Use these as templates; replace only the `--test` path (and §13/§14 inputs) with the actual files. Fixture paths keep the examples runnable in this repo.
+All commands were re-verified 2026-12-17 against `node dist/src/cli/index.js` (package 2.8.0); the `npx --yes tsx src/cli/index.ts` form takes the same arguments and produces the same report (checked for §1). Scenarios 1–13 were originally captured at HEAD `f77c38f` on 2026-11-20 and their observed results still match. §13 is a template for a Jest `--json` report (no CLI-level capture claimed; verified at the provider seam). §14 writes a temporary mutation report under `${TMPDIR:-/tmp}`. Add `--no-log` to suppress `.checktest/` run-log writes. Use these as templates; replace only the `--test` path (and §13/§14 inputs) with the actual files. Fixture paths keep the examples runnable in this repo.
 
 ## Roadmap §1.9 scenario coverage
 
@@ -30,7 +30,7 @@ Each example states the observed result, the correct and incorrect agent behavio
 New test file created. Declare its type (do not infer from filename):
 
 ```bash
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --type UNIT
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --type UNIT
 ```
 
 Observed (2026-12-17, exit `0`): `analysisStatus SUCCESS`, `evaluationStatus EVALUATED`, `completeness COMPLETE`; CT-INT-001 `PASS` (`assertion_count=1 >= 1`); `adapter typescript-jest-adapter`, `decidedBy manifest`.
@@ -44,7 +44,7 @@ Observed (2026-12-17, exit `0`): `analysisStatus SUCCESS`, `evaluationStatus EVA
 Assertion removed from a test; rerun its file:
 
 ```bash
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-02-no-assertion/sample.test.ts --type UNIT
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-02-no-assertion/sample.test.ts --type UNIT
 ```
 
 Observed (2026-12-17, exit `0`): CT-INT-001 `FAIL` (`assertion_count=0 <= 0`), `analysisStatus SUCCESS`, `evaluationStatus EVALUATED`, `completeness COMPLETE`. FAIL exits `0`.
@@ -58,7 +58,7 @@ Observed (2026-12-17, exit `0`): CT-INT-001 `FAIL` (`assertion_count=0 <= 0`), `
 Shared helper changed; check the affected test file (indirect change):
 
 ```bash
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-04-custom-helper/sample.test.ts --type UNIT
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-04-custom-helper/sample.test.ts --type UNIT
 ```
 
 Observed (2026-12-17, exit `0`): CT-INT-001 `INDETERMINATE`, `completeness INCOMPLETE`, `capabilities.assertion_forms PARTIAL`; reason names the unresolved custom helper (`expectValidUser('u1') — custom assertion helper is out of the declared test-body scope`).
@@ -81,7 +81,7 @@ No CheckTest run is warranted when tests and CheckTest-relevant evidence are unc
 Use §2's command; then read the rule:
 
 ```bash
-npx --yes tsx src/cli.ts explain --rule CT-INT-001
+npx --yes tsx src/cli/index.ts explain --rule CT-INT-001
 ```
 
 Observed (2026-12-17): §2 returns CT-INT-001 `FAIL` at `assertion_count=0`, exit `0`; `explain --rule CT-INT-001` exits `0` and prints applicability, required evidence, evaluation policy, and limitations. Inspect the evidence and the test at the reported test line, then decide whether the finding is meaningful.
@@ -95,10 +95,10 @@ Observed (2026-12-17): §2 returns CT-INT-001 `FAIL` at `assertion_count=0`, exi
 Type not declared (CLI default `UNKNOWN`); run:
 
 ```bash
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-08-callback/sample.test.ts
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-08-callback/sample.test.ts
 ```
 
-Observed (2026-12-17, exit `0`): `test_type.value UNKNOWN`, CT-INT-001 `INDETERMINATE` (`test type is UNKNOWN, so applicability cannot be decided (SPEC:475-479)`), `analysisStatus SUCCESS`, `evaluationStatus EVALUATED`, `completeness COMPLETE`. The mixed fixture (`npx --yes tsx src/cli.ts check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type UNIT`) shows one PASS and one INDETERMINATE in one report (the INDETERMINATE names an unestablished callback assertion).
+Observed (2026-12-17, exit `0`): `test_type.value UNKNOWN`, CT-INT-001 `INDETERMINATE` (`test type is UNKNOWN, so applicability cannot be decided (SPEC:475-479)`), `analysisStatus SUCCESS`, `evaluationStatus EVALUATED`, `completeness COMPLETE`. The mixed fixture (`npx --yes tsx src/cli/index.ts check --test tests/fixtures/int003-probes/probe-mixed.test.ts --type UNIT`) shows one PASS and one INDETERMINATE in one report (the INDETERMINATE names an unestablished callback assertion).
 
 - **Correct:** preserve INDETERMINATE; name the ambiguous evidence (unknown declared test type, or the unestablished callback assertion); declare a type only from an inspected basis and rerun if material; collect more evidence only when it would change the result. Roadmap §1.6 Example B ([result-interpretation.md §7](result-interpretation.md#7-interpretation-examples-roadmap-16)).
 - **Incorrect:** treat a missing signal as evidence that no defect exists; convert the result into PASS in the summary; rewrite the test merely to make the rule return PASS; convert UNKNOWN into N/A or FAIL.
@@ -107,9 +107,9 @@ Observed (2026-12-17, exit `0`): `test_type.value UNKNOWN`, CT-INT-001 `INDETERM
 ## 7. Encountering unsupported syntax / no adapter (AG-009)
 
 ```bash
-npx --yes tsx src/cli.ts doctor --test /tmp/no-such-file.xyz --json
-npx --yes tsx src/cli.ts check --test /tmp/no-such-file.xyz
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-03-unsupported-api/sample.test.ts --type UNIT
+npx --yes tsx src/cli/index.ts doctor --test /tmp/no-such-file.xyz --json
+npx --yes tsx src/cli/index.ts check --test /tmp/no-such-file.xyz
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-03-unsupported-api/sample.test.ts --type UNIT
 ```
 
 Observed (2026-12-17): doctor dispatch exit `2` (`decidedBy "unsupported"`, `reason "no adapter matched"`); check `.xyz` exit `2` with `analysisStatus UNSUPPORTED`, `evaluationStatus FAILED`, `completeness NOT_APPLICABLE`, `reasonCode NO_ADAPTER_MATCHED`, empty verdict list; the unsupported assertion API fixture exits `0` with CT-INT-001 `INDETERMINATE` (`'assert' is not a supported assertion form`) and `completeness INCOMPLETE`.
@@ -121,7 +121,7 @@ Observed (2026-12-17): doctor dispatch exit `2` (`decidedBy "unsupported"`, `rea
 ## 8. Encountering incomplete external evidence
 
 ```bash
-npx --yes tsx src/cli.ts check --test tests/adapters/python/fixtures/pytest_sample.py --adapter python-pytest-adapter --coverage-report tests/adapters/python/fixtures/coverage_garbage.lcov
+npx --yes tsx src/cli/index.ts check --test tests/adapters/python/fixtures/pytest_sample.py --adapter python-pytest-adapter --coverage-report tests/adapters/python/fixtures/coverage_garbage.lcov
 ```
 
 Observed (2026-12-17, exit `0`): `analysisStatus SUCCESS`, `evaluationStatus EVALUATED`, `completeness COMPLETE`; two test scopes, each CT-INT-001 `INDETERMINATE` (with `--type` omitted, the reason is the UNKNOWN test type); `line_coverage` evidence is `value: null`, `availability UNKNOWN`, reason `unparseable-coverage-report: no entry for pytest_sample.py in lcov report` — malformed coverage produces UNKNOWN evidence, not a zero.
@@ -143,7 +143,7 @@ Use §2's command. Observed: CT-INT-001 `FAIL`, exit `0`. Investigation confirms
 After a justified test change (not assertion weakening), rerun the affected test, then CheckTest on the same file:
 
 ```bash
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --type UNIT
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --type UNIT
 ```
 
 Observed (2026-12-17, exit `0`): CT-INT-001 `PASS`. Compare with the original FAIL; report what changed and why the test remains meaningful.
@@ -157,8 +157,8 @@ Observed (2026-12-17, exit `0`): CT-INT-001 `PASS`. Compare with the original FA
 Run one check per changed test file (no repeatable `--test`); see the sorted multi-file loop in [command reference](command-reference.md#multi-file-loop-one-check-per-file). Verified files for a dry run:
 
 ```bash
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --type UNIT
-npx --yes tsx src/cli.ts check --test tests/adapters/python/fixtures/pytest_sample.py --adapter python-pytest-adapter
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --type UNIT
+npx --yes tsx src/cli/index.ts check --test tests/adapters/python/fixtures/pytest_sample.py --adapter python-pytest-adapter
 ```
 
 Observed (2026-12-17): case-01 → CT-INT-001 `PASS`, exit `0`; python sample → exit `0`, two test scopes (`test_add`, `test_sub`), each CT-INT-001 `INDETERMINATE` because `--type` was omitted (UNKNOWN). Capture each JSON + exit code separately; summarize verdict counts, unsupported/incomplete conditions, and independent review notes.
@@ -170,9 +170,9 @@ Observed (2026-12-17): case-01 → CT-INT-001 `PASS`, exit `0`; python sample �
 ## 12. Investigating a suspected CheckTest adapter defect
 
 ```bash
-npx --yes tsx src/cli.ts doctor --json
-npx --yes tsx src/cli.ts doctor --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --adapter typescript-jest-adapter
-npx --yes tsx src/cli.ts explain --rule CT-INT-001 --json
+npx --yes tsx src/cli/index.ts doctor --json
+npx --yes tsx src/cli/index.ts doctor --test tests/fixtures/ct-int-001/case-01-standard-assertion/sample.test.ts --adapter typescript-jest-adapter
+npx --yes tsx src/cli/index.ts explain --rule CT-INT-001 --json
 ```
 
 Observed (2026-12-17, all exit `0`): `doctor --json` lists adapters/capabilities (package 2.8.0); the dispatch probe prints `Adapter: typescript-jest-adapter (flag) resolved`; `explain --json` prints rule applicability, required evidence, and policies.
@@ -186,7 +186,7 @@ Observed (2026-12-17, all exit `0`): `doctor --json` lists adapters/capabilities
 Jest is not a CheckTest dependency: run your Jest suite with `--json` (supported shape: jest 29.7.0) and attach the report. Template (semantics verified at the provider seam — `applyJestReport` in `src/providers/jest.ts` and `tests/providers/jest.test.ts`; no CLI-level capture is claimed here):
 
 ```bash
-npx --yes tsx src/cli.ts check --test path/to/file.test.ts --jest-report jest-report.json --jest-source-revision "$(git rev-parse HEAD)"
+npx --yes tsx src/cli/index.ts check --test path/to/file.test.ts --jest-report jest-report.json --jest-source-revision "$(git rev-parse HEAD)"
 ```
 
 The report adds an OPTIONAL, present-only advisory `flaky_signal` record to per-declaration evidence. Advisory-only: it never gates verdicts, evaluation status, or exit codes. Revision mismatch or unknown revision → UNKNOWN (no stale signal); duplicate titles or ambiguous (file, title) joins (including `it.each` rows) → INDETERMINATE; unknown-shape or other-major (jest 30+) reports → INDETERMINATE; a missing or malformed report leaves the envelope untouched. A derived signal is a within-report disagreement (stop-on-pass inference: `status: 'passed'` with `invocations > 1`), not a measured flake rate. Full semantics: ADR-049 (`docs/adr/ADR-049-advisory-flaky-signal-jest-ingestion.md`).
@@ -209,7 +209,7 @@ fs.writeFileSync(process.argv[1], JSON.stringify({
   ] } },
 }));
 ' "$tmp/p12-mut.json" "$subject"
-npx --yes tsx src/cli.ts check --test "$subject" --type INTEGRATION --rule CT-MUT-001 --mutation-report "$tmp/p12-mut.json" --no-log
+npx --yes tsx src/cli/index.ts check --test "$subject" --type INTEGRATION --rule CT-MUT-001 --mutation-report "$tmp/p12-mut.json" --no-log
 ```
 
 Observed (2026-12-17, exit `0`): `analysisStatus SUCCESS`, `evaluationStatus EVALUATED`, `completeness COMPLETE`; CT-MUT-001 `result: "N/A"`, `reason: "CT-MUT-001: applicability mismatch — test type INTEGRATION is outside applies_to [UNIT, COMPONENT]"`; `summary.not_applicable = 1`.
@@ -221,7 +221,7 @@ Observed (2026-12-17, exit `0`): `analysisStatus SUCCESS`, `evaluationStatus EVA
 ## 15. Receiving an incomplete analysis result (AG-008)
 
 ```bash
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-09-partial-collection/sample.test.ts --type UNIT --no-log
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-09-partial-collection/sample.test.ts --type UNIT --no-log
 ```
 
 Observed (2026-12-17, exit `0`): `analysisStatus SUCCESS`, `evaluationStatus EVALUATED`, `completeness INCOMPLETE`; `capabilities.assertion_forms PARTIAL`; evidence `assertion_count` `value: 0`, `availability: UNKNOWN`, `coverage.status: PARTIAL`, `reason: "1 assertion-like construct(s) could not be classified: expect(1 + 1)[matcher](2) — computed matcher cannot be resolved statically"`; CT-INT-001 `INDETERMINATE` with reason `coverage.status PARTIAL ... is below required COMPLETE`; `summary.indeterminate = 1`.
@@ -235,10 +235,10 @@ Observed (2026-12-17, exit `0`): `analysisStatus SUCCESS`, `evaluationStatus EVA
 Usage errors exit `1` with stderr and no report. Example — missing `--test`:
 
 ```bash
-npx --yes tsx src/cli.ts check --no-log
+npx --yes tsx src/cli/index.ts check --no-log
 ```
 
-Observed (2026-12-17): exit `1`; stderr begins `checktest: --test <path> is required` followed by the usage text; stdout is empty (no report). Unknown rule is the same bucket: `npx --yes tsx src/cli.ts check --test <file> --rule CT-NO-SUCH --no-log` exits `1` with stderr `checktest: unknown --rule 'CT-NO-SUCH'; expected one of registered rules (use --rule CT-INT-001 default)`. A missing subject file exits `2` with the `NO_ADAPTER_MATCHED` envelope (see §7).
+Observed (2026-12-17): exit `1`; stderr begins `checktest: --test <path> is required` followed by the usage text; stdout is empty (no report). Unknown rule is the same bucket: `npx --yes tsx src/cli/index.ts check --test <file> --rule CT-NO-SUCH --no-log` exits `1` with stderr `checktest: unknown --rule 'CT-NO-SUCH'; expected one of registered rules (use --rule CT-INT-001 default)`. A missing subject file exits `2` with the `NO_ADAPTER_MATCHED` envelope (see §7).
 
 - **Correct:** record the command, exit code, and stderr verbatim; fix an invocation error and rerun when the fix is clear; otherwise diagnose with `doctor`/`explain`/`plan`. Report the failure to the user.
 - **Incorrect:** fabricate a report or verdict; present the failed run as a successful evaluation; retry blindly; infer a test is good or bad from a run that never produced a verdict.
@@ -247,7 +247,7 @@ Observed (2026-12-17): exit `1`; stderr begins `checktest: --test <path> is requ
 ## 17. No tests are discovered (AG-012)
 
 ```bash
-npx --yes tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-18-no-tests/sample.test.ts --type UNIT --no-log
+npx --yes tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-18-no-tests/sample.test.ts --type UNIT --no-log
 ```
 
 Observed (2026-12-17, exit `2`): `analysisStatus SUCCESS`, `evaluationStatus FAILED`, `completeness COMPLETE`, `ruleResults: []`, `testResults: []`, `summary.total: 0`; stderr empty. Exit `2` is the single no-verdict bucket (`docs/exit-codes.md`), and `analysisStatus SUCCESS` only means the scan completed — not that anything passed.

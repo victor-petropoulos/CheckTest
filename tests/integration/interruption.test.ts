@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from 'child_process';
 import { join } from 'path';
 
-const CLI = join(process.cwd(), 'dist', 'src', 'cli.js');
+const CLI = join(process.cwd(), 'dist', 'src', 'cli', 'index.js');
 
 describe('interruption (SIGINT) handling', () => {
   it('normal run unaffected by handler registration (--version exit 0, output non-empty)', () => {

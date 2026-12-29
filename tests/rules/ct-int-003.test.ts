@@ -397,7 +397,7 @@ import { execFileSync } from 'child_process';
 import { resolve } from 'path';
 
 const REPO_ROOT = resolve(__dirname, '..', '..');
-const CLI = join(REPO_ROOT, 'dist', 'src', 'cli.js');
+const CLI = join(REPO_ROOT, 'dist', 'src', 'cli', 'index.js');
 const PROBES = join(REPO_ROOT, 'tests', 'fixtures', 'int003-probes');
 
 function runCli(rule: string, probe: string): string {

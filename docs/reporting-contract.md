@@ -2,7 +2,7 @@
 
 Authoritative wire contract for `checktest check` output. The implementation is
 the source of truth (`src/reporters/json.ts`, `src/reporters/sarif.ts`,
-`src/cli.ts`); the machine-readable companion is
+`src/cli/index.ts`); the machine-readable companion is
 [`schemas/checktest-report.schema.json`](../schemas/checktest-report.schema.json)
 (JSON Schema Draft 2020-12), validated by
 [`tests/reporters/contract-schema.test.ts`](../tests/reporters/contract-schema.test.ts)
@@ -48,7 +48,7 @@ serializes byte-identically (`src/reporters/json.ts:369-432`).
 | `reason`           | optional | string                                            | Human-readable no-adapter explanation; findings carry their own reasons.                                                                                                                                                                                                                                                                                |
 
 `rules[]` is present only when more than one rule was evaluated (`toJson` in
-`src/reporters/json.ts`, entries built by `buildRuleReports` in `src/cli.ts`).
+`src/reporters/json.ts`, entries built by `buildRuleReports` in `src/cli/index.ts`).
 Each entry pins its own rule — `{rule, ruleResults, summary}` — plus a
 present-only per-rule `deprecatedSince` (the rule's deprecation version, omitted
 when the rule declares none, never an empty string). Top-level `deprecatedSince`
@@ -63,7 +63,7 @@ every level.
 ### No-adapter envelope variant
 
 When no adapter matches the test file, `check` writes a stable JSON envelope to
-stdout on the default format (`src/cli.ts:686-701`) and returns exit 2
+stdout on the default format (`src/cli/index.ts:686-701`) and returns exit 2
 (`:703`). It is JSON-only: with `--format sarif` stdout stays empty and the
 diagnostic rides stderr, unchanged (ADR-042:25).
 
@@ -102,7 +102,7 @@ from a sibling scope.
 
 Absent and empty are different states. An envelope that supplied `tests: []`
 yields **zero scopes**: `testResults` is empty, `evaluationStatus` is `FAILED`
-(no verdict), and the CLI exits 2 (`src/cli.ts:838-856`). A legacy envelope
+(no verdict), and the CLI exits 2 (`src/cli/index.ts:838-856`). A legacy envelope
 with no per-test collection keeps the single subject-level fallback; that
 fallback verdict is never copied onto a declaration
 (`src/reporters/json.ts:363-366`).
@@ -144,7 +144,7 @@ per-test finding).
 record sits in the envelope `evidence` map, a per-declaration record sits in
 `testResults[].evidence`. There is no test-attribution field on a record; adding
 one would require a schema-version bump (`src/core/evidence.ts:141-164`).
-Mutation evidence is **file-level only** (`src/cli.ts:799`): `mutation_score`
+Mutation evidence is **file-level only** (`src/cli/index.ts:799`): `mutation_score`
 is attached to the subject envelope, its CT-MUT-001 finding carries no
 `test_id`, and the contract must never be read as individual-test attribution
 (`src/reporters/common.ts:39-54`). Absence of `test_id` is the non-attribution
@@ -245,7 +245,7 @@ in the schema, with no new wire key at 0.5. `total` need not equal
 `pass + fail + indeterminate + not_applicable` when aborted scopes exist.
 
 **CLI scope modes.** `--test <path>` is a required scalar: each occurrence
-overwrites the previous one (`src/cli.ts:130`, `:192-194`), and one check
+overwrites the previous one (`src/cli/index.ts:130`, `:192-194`), and one check
 invocation analyzes exactly one test file (`:260-262`). `--coverage-map` is the
 only repeatable flag (`:227-233`). There is no per-test selector and no
 repo-wide scan mode.
@@ -266,7 +266,7 @@ See also docs/evaluation-model.md §8 (EA-3) for execution-evidence field classi
 
 Exit 0 = at least one scope reached `EVALUATED` (any result, including `FAIL`);
 exit 2 = the single no-verdict bucket (all scopes aborted, zero scopes, or no
-adapter matched); exit 1 = usage error or crash (`src/cli.ts:15-27`,
+adapter matched); exit 1 = usage error or crash (`src/cli/index.ts:15-27`,
 `:856`). A rule FAIL and an UNSUPPORTED analysis keep exit 0. Full matrix with
 source anchors: [exit-codes.md](./exit-codes.md).
 
@@ -305,7 +305,7 @@ Presence here is about declared inputs, not the freshness markers in §4.10.
 - `run_identity` is always present as `{ id, revPinned }`
   (`src/provenance.ts:24`, `:149-153`). On the CLI path the builder receives the
   report's wire revision (`analysis.evidence.coverage?.source_revision ?? null`,
-  `src/cli.ts:1074-1079`) and recomputes through the same `runIdentity` used by
+  `src/cli/index.ts:1074-1079`) and recomputes through the same `runIdentity` used by
   `toJson` (`src/reporters/json.ts:288-307`, `:355-359`); sidecar and report
   identities match byte-for-byte for one invocation. Wire `null` means absent
   revision, so `revPinned: false` — not a null identity. A direct
@@ -331,7 +331,7 @@ Presence here is about declared inputs, not the freshness markers in §4.10.
 
 ## 4.12 CLI contract (CAM-2)
 
-Commands and exit codes are defined in `src/cli.ts` (USAGE block) and
+Commands and exit codes are defined in `src/cli/index.ts` (USAGE block) and
 `docs/exit-codes.md`. Exit codes carry no fourth value (ADR-019/029/042).
 
 Commands:
@@ -344,7 +344,7 @@ Commands:
 Exit codes: `0` = at least one scope reached EVALUATED (any verdict, including FAIL); `2` = the single no-verdict bucket (all scopes aborted, zero scopes, no adapter matched); `1` = usage error or crash. See §4.8 and `docs/exit-codes.md`.
 
 Doctor env mode (`checktest doctor --json` without `--test`) carries an additive
-`agentSkill` key (`probeAgentSkill` in `src/cli.ts`): `{ "status": "present",
+`agentSkill` key (`probeAgentSkill` in `src/cli/index.ts`): `{ "status": "present",
 "path": "<absolute path to .agents/skills/using-checktest/SKILL.md>" }`, or
 `{ "status": "absent", "path": null, "remediation": "..." }` when the bundled
 skill file is missing. Env mode only — dispatch mode (`doctor --test`) is
@@ -494,7 +494,7 @@ the flattened `ruleResults[]` finding; the same finding appears under
 Produced by:
 
 ```
-npx tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-24-vitest-standard/sample.test.ts --rule CT-INT-001 --type UNIT --source-revision 4f2c9a1
+npx tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-24-vitest-standard/sample.test.ts --rule CT-INT-001 --type UNIT --source-revision 4f2c9a1
 ```
 
 ```json
@@ -562,7 +562,7 @@ npx tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-24-vitest-standar
 Produced by:
 
 ```
-npx tsx src/cli.ts check --test tests/fixtures/ct-int-001/case-09-partial-collection/sample.test.ts --rule CT-INT-001 --type UNIT
+npx tsx src/cli/index.ts check --test tests/fixtures/ct-int-001/case-09-partial-collection/sample.test.ts --rule CT-INT-001 --type UNIT
 ```
 
 The evidence value is `0` but `availability` is `UNKNOWN` and the collection is

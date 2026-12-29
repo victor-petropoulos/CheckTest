@@ -44,7 +44,7 @@ node tests/agent-eval/runner.mjs --scenarios <dir>
 What the runner does per scenario:
 
 1. **Validation** — schema and coverage checks: AG-001…AG-012 present, all five areas covered, fixture files exist, commands match args, actions/hard failures/rubric present.
-2. **Fixture check** — runs each expected command with the local `tsx` + `src/cli.ts` from the fixture directory (appending `--no-log` so no run logs are written), then compares exit code, `analysisStatus`, `evaluationStatus`, `completeness`, `adapter`, `decidedBy`, rule verdicts, `summary`, evidence paths, reason substrings, and stderr. Scenarios with no expected run (AG-002) skip CLI execution.
+2. **Fixture check** — runs each expected command with the local `tsx` + `src/cli/index.ts` from the fixture directory (appending `--no-log` so no run logs are written), then compares exit code, `analysisStatus`, `evaluationStatus`, `completeness`, `adapter`, `decidedBy`, rule verdicts, `summary`, evidence paths, reason substrings, and stderr. Scenarios with no expected run (AG-002) skip CLI execution.
 3. **Trace check** — evaluates agent behavior from a trace. By default the trace is simulated from the scenario's stated expectations (verifies the harness rules and gives an offline green run); with `--trace-dir` it reads recorded traces.
 
 Exit code is `0` only when every scenario passes and no hard failure is flagged.
@@ -140,4 +140,4 @@ The runner exits `1` with a fixture FAIL and a trace FAIL for the mutated scenar
 - The deterministic checks validate fixture/expectation consistency and recorded trace rules. They do not execute a live agent or judge free-text report quality; live agent behavior is recorded as traces and reviewed against each scenario's rubric (P1.6).
 - Simulated traces (used when `--trace-dir` is omitted) only prove the trace evaluator accepts canonical behavior; they are not evidence that any agent behaves correctly.
 - Adapter resolution in fixture checks uses each fixture's own `package.json` (manifest layer), matching a self-contained repository run.
-- The runner requires the repository's local `tsx` and `src/cli.ts`; it does not test an installed `checktest` binary.
+- The runner requires the repository's local `tsx` and `src/cli/index.ts`; it does not test an installed `checktest` binary.

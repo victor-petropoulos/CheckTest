@@ -28,7 +28,7 @@ import { join } from 'node:path';
 
 const REPO_ROOT = process.cwd();
 const TSX = join(REPO_ROOT, 'node_modules', '.bin', 'tsx');
-const CLI = join(REPO_ROOT, 'src', 'cli.ts');
+const CLI = join(REPO_ROOT, 'src', 'cli', 'index.ts');
 
 /* ---- fixture source bodies (copied shape, not the scratch files) ---- */
 const TS_IDENTIFIER = `import { it, expect } from 'vitest';

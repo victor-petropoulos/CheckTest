@@ -92,10 +92,10 @@ git clone https://github.com/victor-petropoulos/CheckTest.git
 cd CheckTest
 npm install
 npm run build
-node dist/src/cli.js check --test path/to/your.test.ts --type UNIT
+node dist/src/cli/index.js check --test path/to/your.test.ts --type UNIT
 ```
 
-Note: the repository uses npm (`package-lock.json` is committed); the entry point is `dist/src/cli.js`. There is no pnpm or corepack step — CheckTest is npm-based.
+Note: the repository uses npm (`package-lock.json` is committed); the entry point is `dist/src/cli/index.js`. There is no pnpm or corepack step — CheckTest is npm-based.
 
 ### Updating an existing npm install
 
@@ -380,7 +380,7 @@ Log writes are best-effort: a write or prune failure emits a `checktest: warning
 
 Inspect the effective log dir with `checktest doctor --json` (env mode): its `logDir` object reports `path`, `exists`, `runCount` and `lastRunAt`, resolved against `CHECKTEST_LOG_DIR` when set.
 
-The same env-mode payload carries an `agentSkill` probe (`probeAgentSkill` in `src/cli.ts`) for the bundled agent skill: `status: "present"` with the absolute `path` to `.agents/skills/using-checktest/SKILL.md`, or `status: "absent"` with a `remediation` hint to copy the bundled skill into your agent's skills directory. The human-readable `checktest doctor` output prints an `Agent skill:` line with the same information.
+The same env-mode payload carries an `agentSkill` probe (`probeAgentSkill` in `src/cli/index.ts`) for the bundled agent skill: `status: "present"` with the absolute `path` to `.agents/skills/using-checktest/SKILL.md`, or `status: "absent"` with a `remediation` hint to copy the bundled skill into your agent's skills directory. The human-readable `checktest doctor` output prints an `Agent skill:` line with the same information.
 
 ### Discoverability
 

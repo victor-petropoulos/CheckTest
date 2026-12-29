@@ -42,7 +42,7 @@ import { join } from 'path';
 
 const REPO_ROOT = join(__dirname, '..', '..');
 /** The built CLI entry point. `dist/` is gitignored, so beforeAll builds it. */
-const CLI = join(REPO_ROOT, 'dist', 'src', 'cli.js');
+const CLI = join(REPO_ROOT, 'dist', 'src', 'cli', 'index.js');
 const FIXTURE_ROOT = join(REPO_ROOT, 'tests', 'fixtures', 'ct-int-001');
 const GOLDEN_ROOT = join(__dirname, '..', 'reporters', 'fixtures');
 

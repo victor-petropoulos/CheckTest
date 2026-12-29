@@ -20,7 +20,7 @@ describe('interruption (SIGINT) — pending-work window', () => {
     }
     const dir = mkdtempSync(join(tmpdir(), 'ct-sigint-'));
     const fixture = join(dir, 'slow-cli.ts');
-    let src = readFileSync(join(process.cwd(), 'src', 'cli.ts'), 'utf8');
+    let src = readFileSync(join(process.cwd(), 'src', 'cli', 'index.ts'), 'utf8');
     src = src.replace(
       '  process.exitCode = main(process.argv.slice(2));',
       `  const t0 = Date.now();
@@ -33,7 +33,7 @@ describe('interruption (SIGINT) — pending-work window', () => {
   };
   setTimeout(pending, 50);`,
     );
-    expect(src).not.toBe(readFileSync(join(process.cwd(), 'src', 'cli.ts'), 'utf8'));
+    expect(src).not.toBe(readFileSync(join(process.cwd(), 'src', 'cli', 'index.ts'), 'utf8'));
     writeFileSync(fixture, src, 'utf8');
     const r = spawnSync(tsxBin, [fixture], {
       cwd: process.cwd(),

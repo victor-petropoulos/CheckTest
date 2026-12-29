@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '..', '..');
 const DEFAULT_SCENARIOS_DIR = join(REPO_ROOT, 'tests', 'fixtures', 'agent-eval');
-const CLI_ENTRY = join(REPO_ROOT, 'src', 'cli.ts');
+const CLI_ENTRY = join(REPO_ROOT, 'src', 'cli', 'index.ts');
 const TSX_BIN = join(REPO_ROOT, 'node_modules', '.bin', 'tsx');
 
 const AREAS = ['invocation', 'execution', 'interpretation', 'action', 'reporting'];
