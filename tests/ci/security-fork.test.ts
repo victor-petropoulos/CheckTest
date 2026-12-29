@@ -213,8 +213,8 @@ describe('workflow security posture (roadmap §4.6, §7.5)', () => {
   it('pins the CLI version and action dependencies', () => {
     const workflow = workflowText();
     const wrapper = readFileSync(WRAPPER, 'utf8');
-    expect(workflow).toMatch(/CHECKTEST_CLI_VERSION:\s*'2\.13\.1'/);
-    expect(wrapper).toContain('CHECKTEST_CLI_VERSION="${CHECKTEST_CLI_VERSION:-2.13.1}"');
+    expect(workflow).toMatch(/CHECKTEST_CLI_VERSION:\s*'2\.14\.0'/);
+    expect(wrapper).toContain('CHECKTEST_CLI_VERSION="${CHECKTEST_CLI_VERSION:-2.14.0}"');
     expect(wrapper).toContain('npx --yes "checktest-cli@${CHECKTEST_CLI_VERSION}"');
     expect(workflow).toContain('uses: actions/checkout@v5');
     expect(workflow).toContain('uses: actions/setup-node@v5');

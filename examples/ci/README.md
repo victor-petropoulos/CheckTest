@@ -17,7 +17,7 @@ simulation): see [examples/ci-integration](../ci-integration/README.md).
 Run it with `npm run build && bash examples/ci-integration/run-scenarios.sh`.
 
 Quick start from the repository root (built local CLI; replace
-`CHECKTEST_BIN` with the pinned `npx checktest-cli@2.13.1` form in CI):
+`CHECKTEST_BIN` with the pinned `npx checktest-cli@2.14.0` form in CI):
 
 ```sh
 npm run build
