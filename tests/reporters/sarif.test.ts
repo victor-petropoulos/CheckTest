@@ -112,7 +112,7 @@ function analysis(status: AnalysisStatus, options: AnalysisOptions = {}): Analys
   };
 }
 
-const PRODUCT_VERSION = '2.13.0';
+const PRODUCT_VERSION = '2.13.1';
 
 /** The full log the CLI would emit, parsed. */
 function sarif(output: AnalysisOutput, rule: RuleMetadata = RULE): Record<string, any> {
