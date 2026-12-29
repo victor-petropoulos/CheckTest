@@ -31,10 +31,17 @@ import { join } from 'path';
 
 import { collectAnalysis, pythonCoverageFreshness } from '../../src/adapters/python/collector';
 import { evaluateRule, evaluateTests } from '../../src/core/evaluation';
-import { Availability, CollectionStatus, EvidenceStrength, Provenance } from '../../src/core/evidence';
-import { AnalysisStatus, Completeness, TestType } from '../../src/core/analysis';
+import {
+  Availability,
+  CollectionStatus,
+  EvidenceStrength,
+  Provenance,
+  makeEvidenceRecord,
+} from '../../src/core/evidence';
+import { AnalysisStatus, Completeness, TestType, ClassificationSource } from '../../src/core/analysis';
 import { CT_INT_001 } from '../../src/rules/ct-int-001';
 import { parseCoverageReport } from '../../src/providers/coverage';
+import { applyEvidenceProviders } from '../../src/application/services/evidence-providers';
 
 const PY_FIXTURES = join(__dirname, '..', 'adapters', 'python', 'fixtures');
 
@@ -334,5 +341,165 @@ describe('cross-adapter assertion-evidence parity (phase9 2.4b)', () => {
 
     // parity
     expect(tsResult).toBe(pyResult);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// (c) applyEvidenceProviders — provider-ownership / evidence-presence gate
+// (WP-05 task 4 regression: adapterId/coverageEvidenceAdapterId removed; gate is
+// `analysis.evidence?.line_coverage === undefined` only)
+// ---------------------------------------------------------------------------
+
+function baseAnalysis(evidence: Record<string, any> = {}): any {
+  return {
+    subject: { id: 's', name: 'sample', file: 'sample.test.ts', language: 'typescript' },
+    analysis: {
+      status: AnalysisStatus.SUCCESS,
+      completeness: Completeness.COMPLETE,
+      scope: 'test-body',
+      test_type: { value: TestType.UNIT, source: ClassificationSource.EXPLICIT },
+    },
+    evidence,
+    capabilities: {},
+  };
+}
+
+function coverageReportPath(): string {
+  return tmpReport('istanbul.json', {
+    covered: {
+      'src/foo.ts': [1, 2, 3, 5],
+    },
+  });
+}
+
+describe('applyEvidenceProviders provider-ownership gate (WP-05 task 4)', () => {
+  it('(a) TS-shaped analysis (no line_coverage) + coverage report → provider applies line_coverage', () => {
+    const analysis = baseAnalysis({}); // no line_coverage key
+    const reportPath = coverageReportPath();
+
+    const out = applyEvidenceProviders({ coverageReport: reportPath }, analysis);
+
+    const rec = out.evidence['line_coverage'];
+    expect(rec).toBeDefined();
+    // Applied by the core coverage provider (not left absent)
+    expect(rec.provenance).toBe(Provenance.EXTERNAL);
+    expect(rec.source).toBe('istanbul');
+    // With no freshness mismatch context beyond git HEAD detection, record is a real applied record
+    // (availability may be KNOWN or UNKNOWN depending on revision freshness) but it MUST be present
+    // and must carry provider metadata — proving the provider ran.
+    expect(rec.type).toBe('line_coverage');
+    expect(Array.isArray(rec.value) || rec.value === undefined).toBe(true);
+    // Must not be a fabricated "zero coverage" positive: value is the parsed lines or undefined on freshness UNKNOWN, never 0.
+    expect(rec.value).not.toBe(0);
+  });
+
+  it('(b) Python-shaped analysis (line_coverage already present) + coverage report → preserved unchanged, never clobbered', () => {
+    const original = makeEvidenceRecord({
+      type: 'line_coverage',
+      value: [10, 20],
+      availability: Availability.KNOWN,
+      provenance: Provenance.EXTERNAL,
+      source: 'python-adapter',
+      collector_version: 'py-1.0.0',
+      scope: 'test-body',
+      coverage: { status: CollectionStatus.COMPLETE, supported_frameworks: [], supported_assertion_forms: [] },
+      provider: 'coverage.py',
+      provider_version: '7.0',
+      source_revision: 'pyrev',
+      reason: undefined,
+    });
+    const analysis = baseAnalysis({ line_coverage: original });
+    const reportPath = coverageReportPath();
+
+    const out = applyEvidenceProviders({ coverageReport: reportPath }, analysis);
+    const rec = out.evidence['line_coverage'];
+
+    // Identity/payload preserved — provider must not clobber adapter-owned record
+    expect(rec).toBe(original);
+    expect(rec.value).toEqual([10, 20]);
+    expect(rec.availability).toBe(Availability.KNOWN);
+    expect(rec.source).toBe('python-adapter');
+    expect(rec.provider).toBe('coverage.py');
+    expect(rec.reason).toBeUndefined();
+  });
+
+  it('(c) missing coverage report → distinct UNKNOWN record with reason, never fabricated zero/negative', () => {
+    const analysis = baseAnalysis({}); // eligible for enrichment
+    const missingPath = join(tmpdir(), 'checktest-does-not-exist-coverage.json');
+
+    const out = applyEvidenceProviders({ coverageReport: missingPath }, analysis);
+    const rec = out.evidence['line_coverage'];
+
+    expect(rec).toBeDefined();
+    expect(rec.availability).toBe(Availability.UNKNOWN);
+    expect(rec.coverage.status).toBe(CollectionStatus.UNAVAILABLE);
+    expect(typeof rec.reason).toBe('string');
+    expect(rec.reason?.length ?? 0).toBeGreaterThan(0);
+    // Distinct from a negative/fabricated result
+    expect(rec.value).not.toBe(0);
+    expect(rec.value).not.toBe(-1);
+    // Should not claim measured complete coverage
+    expect(rec.coverage.status).not.toBe(CollectionStatus.COMPLETE);
+  });
+
+  it('(c) malformed coverage report → distinct UNKNOWN record with reason, never fabricated zero/negative', () => {
+    const analysis = baseAnalysis({});
+    const badPath = tmpReport('broken.json', '{not-json');
+
+    const out = applyEvidenceProviders({ coverageReport: badPath }, analysis);
+    const rec = out.evidence['line_coverage'];
+
+    expect(rec).toBeDefined();
+    expect(rec.availability).toBe(Availability.UNKNOWN);
+    expect(rec.coverage.status).toBe(CollectionStatus.UNAVAILABLE);
+    expect(typeof rec.reason).toBe('string');
+    expect(rec.reason?.length ?? 0).toBeGreaterThan(0);
+    expect(rec.value).not.toBe(0);
+    expect(rec.value).not.toBe(-1);
+    expect(rec.coverage.status).not.toBe(CollectionStatus.COMPLETE);
+  });
+
+  it('(d) explicit-undefined line_coverage (key present, value undefined) + coverage report → provider applies', () => {
+    // Key present but undefined means "not supplied" — eligible for enrichment (ADR-059).
+    const analysis = baseAnalysis({ line_coverage: undefined });
+    const reportPath = coverageReportPath();
+
+    const out = applyEvidenceProviders({ coverageReport: reportPath }, analysis);
+    const rec = out.evidence['line_coverage'];
+
+    expect(rec).toBeDefined();
+    // Provider applied: record comes from core coverage provider, not the undefined placeholder
+    expect(rec.provenance).toBe(Provenance.EXTERNAL);
+    expect(rec.source).toBe('istanbul');
+    expect(rec.type).toBe('line_coverage');
+  });
+
+  it('(d) explicit UNKNOWN line_coverage record + coverage report → provider skips, record preserved', () => {
+    const unknownRecord = makeEvidenceRecord({
+      type: 'line_coverage',
+      value: undefined,
+      availability: Availability.UNKNOWN,
+      provenance: Provenance.EXTERNAL,
+      source: 'python-adapter',
+      collector_version: 'py-1.0.0',
+      scope: 'test-body',
+      coverage: { status: CollectionStatus.UNAVAILABLE, supported_frameworks: [], supported_assertion_forms: [] },
+      provider: 'coverage.py',
+      provider_version: '7.0',
+      source_revision: 'unknown',
+      reason: 'source revision mismatch: report abc != analyzed def',
+      evidenceStrength: EvidenceStrength.UNSUPPORTED,
+    });
+    const analysis = baseAnalysis({ line_coverage: unknownRecord });
+    const reportPath = coverageReportPath();
+
+    const out = applyEvidenceProviders({ coverageReport: reportPath }, analysis);
+    const rec = out.evidence['line_coverage'];
+
+    // Preserved exactly — explicit UNKNOWN is a supplied record, not "not supplied"
+    expect(rec).toBe(unknownRecord);
+    expect(rec.availability).toBe(Availability.UNKNOWN);
+    expect(rec.reason).toBe('source revision mismatch: report abc != analyzed def');
+    expect(rec.source).toBe('python-adapter');
   });
 });

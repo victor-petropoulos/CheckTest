@@ -2,10 +2,11 @@
  * Report-backed evidence application + TSX parse diagnostics (WP-02 task 6).
  *
  * Extracted from src/cli.ts. This module is FULLY GENERIC: it imports NO
- * concrete adapters (the adapter id the coverage provider applies to and the
- * evidence key the TSX parse warning reads are plain string parameters) — the
- * CLI dispatcher supplies the adapter-specific values (roadmap §7.2
- * generic-services rule; owner ruling OQ-4 BRANCH B, 2026-12-26).
+ * concrete adapters (the evidence key the TSX parse warning reads is a plain
+ * string parameter, and coverage application is gated on evidence presence,
+ * not adapter identity) — the CLI dispatcher supplies the adapter-specific
+ * values (roadmap §7.2 generic-services rule; owner ruling OQ-4 BRANCH B,
+ * 2026-12-26).
  */
 
 import { statSync } from 'fs';
@@ -109,12 +110,7 @@ function detectAnalyzedRevision(): string {
  * dispatcher; this helper only moves that existing block off runAnalysis's
  * complexity count. Return value is the rewritten envelope.
  */
-export function applyEvidenceProviders(
-  options: EvidenceProviderOptions,
-  analysis: AnalysisOutput,
-  adapterId: string,
-  coverageEvidenceAdapterId: string,
-): AnalysisOutput {
+export function applyEvidenceProviders(options: EvidenceProviderOptions, analysis: AnalysisOutput): AnalysisOutput {
   // Git HEAD auto-detect for report freshness (WP1.3): when a report is
   // supplied, obtain the analyzed revision from git HEAD (falling back to
   // 'unknown' outside a repo) and pass it to the providers as analyzed_revision.
@@ -130,12 +126,11 @@ export function applyEvidenceProviders(
     // Coverage report path is required for a mapping to resolve; if only a map is
     // supplied without a report, there is nothing to map and we skip.
     if (options.coverageReport !== undefined) {
-      // D-20261112-6: the core coverage provider (Istanbul/c8 lcov) applies ONLY
-      // when the resolved adapter is the TypeScript adapter. Non-TS adapters own
-      // their coverage evidence end-to-end (they consumed --coverage-report inside
-      // collectAnalysis per D-20261112-5); applying the provider here would clobber
-      // the adapter-supplied KNOWN record back to UNKNOWN.
-      if (adapterId === coverageEvidenceAdapterId) {
+      // Evidence-presence gate (language-agnostic): apply the core coverage
+      // provider only when no line_coverage record is present. Adapters that own
+      // coverage evidence end-to-end (e.g. Python, D-20261112-5) supply a present
+      // record (even UNKNOWN) inside collectAnalysis — never clobber it here.
+      if (analysis.evidence?.line_coverage === undefined) {
         // Declared source revision precedence (design decision): CLI flag beats
         // config key; absent both, nothing is declared and the provider keeps
         // the revision-less INDETERMINATE path (keep_guard).

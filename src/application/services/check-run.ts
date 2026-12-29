@@ -114,8 +114,6 @@ export interface CheckRunnerDependencies {
   readonly application: CheckRunnerApplication;
   /** Evidence key the TSX parse warning reads (EVIDENCE_ASSERTION_COUNT in the CLI). */
   readonly assertionEvidenceKey: string;
-  /** Adapter id the coverage evidence provider applies to (the CLI's TS adapter id). */
-  readonly coverageEvidenceAdapterId: string;
   /** CheckTest version used when projecting `--baseline` view comparisons. */
   readonly version: string;
 }
@@ -540,7 +538,6 @@ function runCheck(
   options: CheckRunOptions,
   application: CheckRunnerApplication,
   assertionEvidenceKey: string,
-  coverageEvidenceAdapterId: string,
   version: string,
 ): CheckRunResult {
   validateNamedRules(application.rules, options.rules);
@@ -593,7 +590,7 @@ function runCheck(
       // surface framework declared in nearest package.json.
       const mf = resolveManifestFramework(options.test, collected.subject.framework, resolution.decidedBy);
       if (mf !== undefined) collected.subject.manifestFramework = mf;
-      return applyEvidenceProviders(options, collected, resolution.adapterId as string, coverageEvidenceAdapterId);
+      return applyEvidenceProviders(options, collected);
     },
   });
   const analysis = response.analysis;
@@ -652,7 +649,6 @@ function runCheck(
 
 /** Factory: bind the check pipeline to one composed application. */
 export function createCheckRunner(dependencies: CheckRunnerDependencies): CheckRunner {
-  const { application, assertionEvidenceKey, coverageEvidenceAdapterId, version } = dependencies;
-  return (options: CheckRunOptions) =>
-    runCheck(options, application, assertionEvidenceKey, coverageEvidenceAdapterId, version);
+  const { application, assertionEvidenceKey, version } = dependencies;
+  return (options: CheckRunOptions) => runCheck(options, application, assertionEvidenceKey, version);
 }

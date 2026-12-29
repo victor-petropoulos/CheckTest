@@ -97,7 +97,7 @@ describe('composition contract (WP-02 task 9)', () => {
     // Designated wiring files: ONLY these composition files may import concrete
     // built-ins (WP-02 composition boundary). OQ-4 Branch B keeps concrete
     // adapter/rule wiring in composition-owned factories/runner (not cli/services).
-    const allowedConcreteImportFiles = ['check-runner.ts', 'create-built-in-adapters.ts', 'create-built-in-rules.ts'];
+    const allowedConcreteImportFiles = ['create-built-in-adapters.ts', 'create-built-in-rules.ts'];
 
     const concreteImportFiles: string[] = [];
     for (const file of files) {

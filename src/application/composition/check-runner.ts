@@ -1,12 +1,11 @@
 /**
  * Default check-runner composition (WP-02 task 7).
  *
- * Binds the composed application to the adapter-specific string values the
+ * Binds the composed application to the adapter-specific string value the
  * generic check runner (src/application/services/check-run.ts) cannot know:
- * the evidence key the TSX parse warning reads (EVIDENCE_ASSERTION_COUNT) and
- * the adapter id the core coverage provider applies to (the TypeScript adapter,
- * D-20261112-6). Concrete adapter knowledge lives here, in the composition
- * module, never in the generic service (§7.2; OQ-4 Branch B).
+ * the evidence key the TSX parse warning reads (EVIDENCE_ASSERTION_COUNT).
+ * Concrete adapter knowledge lives here, in the composition module, never in
+ * the generic service (§7.2; OQ-4 Branch B).
  *
  * The CLI passes its own `assertionEvidenceKey` (EVIDENCE_ASSERTION_COUNT from
  * core/evidence) and its package version; in-process callers (tests) get the
@@ -16,7 +15,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { typescriptAdapter } from '../../adapters/typescript/adapter';
 import { EVIDENCE_ASSERTION_COUNT } from '../../core/evidence';
 import { createCheckRunner, type CheckRunner } from '../services';
 import { createApplication, type ApplicationDependencies } from './create-application';
@@ -51,7 +49,6 @@ export function createDefaultCheckRunner(options: DefaultCheckRunnerOptions = {}
   return createCheckRunner({
     application: options.application ?? createApplication(),
     assertionEvidenceKey: options.assertionEvidenceKey ?? EVIDENCE_ASSERTION_COUNT,
-    coverageEvidenceAdapterId: typescriptAdapter.id,
     version: options.version ?? readVersion(),
   });
 }
