@@ -88,7 +88,7 @@ function jsonFinding(signals?: NondeterminismSignal[]): Record<string, unknown> 
 
 function sarifLog(signals?: NondeterminismSignal[]): Record<string, any> {
   const out = analysis(signals);
-  return JSON.parse(toSarif(out, evaluateRule(CT_DET_001, out), CT_DET_001)) as Record<string, any>;
+  return JSON.parse(toSarif(out, evaluateRule(CT_DET_001, out), CT_DET_001, '2.13.0')) as Record<string, any>;
 }
 
 describe('per-finding severity serialization — JSON reporter (present-only)', () => {

@@ -69,6 +69,9 @@ export const EVIDENCE_TYPES = [
 ] as const;
 export type EvidenceType = (typeof EVIDENCE_TYPES)[number];
 
+/** Neutral home for the assertion-count evidence key (EVIDENCE_TYPES[0]). */
+export const EVIDENCE_ASSERTION_COUNT = 'assertion_count';
+
 /**
  * D10 — HOW an assertion was established, along the syntax→execution axis.
  *

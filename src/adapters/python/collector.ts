@@ -3080,17 +3080,22 @@ function applyCoverageReport(
   }
 }
 
-export function collectAnalysis(
-  filePath: string,
-  options: {
-    coverageReport?: string;
-    declaredType?: TestType;
-    substrateProbe?: SubstrateProbe;
-    coverageMap?: string[];
-    perTestRun?: boolean;
-    analyzedRevision?: string;
-  } = {},
-): AnalysisOutput {
+/**
+ * Python collector-local options (WP-03 task 5): natively typed collector
+ * inputs, including `substrateProbe` — the Python test-only narrow seam that
+ * is intentionally NOT part of the public shared `AdapterOptions` contract.
+ */
+export interface PythonCollectorOptions {
+  coverageReport?: string;
+  declaredType?: TestType;
+  /** Test-only substrate seam (Phase 8 C5 flake fix); native type `SubstrateProbe`. */
+  substrateProbe?: SubstrateProbe;
+  coverageMap?: string[];
+  perTestRun?: boolean;
+  analyzedRevision?: string;
+}
+
+export function collectAnalysis(filePath: string, options: PythonCollectorOptions = {}): AnalysisOutput {
   const declaredType = options.declaredType ?? TestType.UNKNOWN;
   let sourceText: string;
   try {

@@ -10,7 +10,7 @@
 
 import type { ComparisonResult } from '../baseline/compare';
 import type { PolicyConditionResult, PolicyEvaluation } from '../policy/types';
-import { parseReportForView, repoRelativePath, type ReportViewInput } from './html';
+import { parseReportForView, repoRelativePath, type ReportViewInput } from './shared';
 
 type Json = Record<string, any>;
 type OutcomeCounts = Record<string, number>;

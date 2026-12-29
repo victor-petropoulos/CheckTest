@@ -46,10 +46,6 @@ import { EvidenceLocation } from '../core/evidence';
 import { EvaluationResult, EvaluationStatus, RuleFinding, RuleResult, TestEvaluation } from '../core/result';
 import { RuleMetadata } from '../core/rule';
 import { evaluationScopes } from './common';
-// shortcut: the collector's version IS the tool version — one source of truth
-// (support.ts:40), not a second constant to keep in sync. This is a constant-only
-// import; `support.ts` also imports `typescript`, which the CLI already loads.
-import { COLLECTOR_VERSION } from '../adapters/typescript/support';
 
 /** The SARIF format version this reporter emits. */
 export const SARIF_VERSION = '2.1.0';
@@ -207,7 +203,7 @@ export interface SarifRunInput {
 }
 
 /** One evaluated rule → one SARIF run (driver descriptor + diagnostics + results). */
-function serializeRun(analysis: AnalysisOutput, input: SarifRunInput): Json {
+function serializeRun(analysis: AnalysisOutput, input: SarifRunInput, productVersion: string): Json {
   const scopes = evaluationScopes(analysis, input.evaluation, input.evaluations ?? []);
   const results = scopes.flatMap((scope) =>
     scope.finding === null ? [] : [serializeResult(scope.finding, scope.test)],
@@ -219,7 +215,7 @@ function serializeRun(analysis: AnalysisOutput, input: SarifRunInput): Json {
     tool: {
       driver: {
         name: SARIF_TOOL_NAME,
-        version: COLLECTOR_VERSION,
+        version: productVersion,
         rules: [serializeRule(input.rule)],
       },
     },
@@ -240,11 +236,11 @@ function serializeRun(analysis: AnalysisOutput, input: SarifRunInput): Json {
  * exact same one-run log as before (byte-identical); a multi-rule call appends
  * one run per rule in `runs[]` (additive — the JSON envelope is unchanged).
  */
-export function toSarifRuns(analysis: AnalysisOutput, runs: readonly SarifRunInput[]): string {
+export function toSarifRuns(analysis: AnalysisOutput, runs: readonly SarifRunInput[], productVersion: string): string {
   const log: Json = {
     $schema: SARIF_SCHEMA_URI,
     version: SARIF_VERSION,
-    runs: runs.map((run) => serializeRun(analysis, run)),
+    runs: runs.map((run) => serializeRun(analysis, run, productVersion)),
   };
   return JSON.stringify(log, null, 2);
 }
@@ -256,6 +252,7 @@ export function toSarifRuns(analysis: AnalysisOutput, runs: readonly SarifRunInp
  * @param analysis envelope produced by the collector
  * @param evaluation the subject-level evaluation (fallback scope)
  * @param rule the evaluated rule, for the driver's rule descriptor
+ * @param productVersion CheckTest product version recorded as driver.version
  * @param evaluations one entry per `analysis.tests[]` declaration, in
  *   declaration order; falls back to the single subject-level scope exactly as
  *   `toJson` does, via the shared `evaluationScopes`.
@@ -264,7 +261,8 @@ export function toSarif(
   analysis: AnalysisOutput,
   evaluation: EvaluationResult,
   rule: RuleMetadata,
+  productVersion: string,
   evaluations: readonly TestEvaluation[] = [],
 ): string {
-  return toSarifRuns(analysis, [{ rule, evaluation, evaluations }]);
+  return toSarifRuns(analysis, [{ rule, evaluation, evaluations }], productVersion);
 }

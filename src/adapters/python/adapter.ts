@@ -17,36 +17,28 @@
  */
 
 import { SUPPORTED_ASSERTION_FORMS, SUPPORTED_FRAMEWORKS } from './capabilities';
-import { collectAnalysis, type SubstrateProbe } from './collector';
+import { collectAnalysis } from './collector';
 import { ANALYZER_ID, COLLECTOR_VERSION, PROVIDER_HINTS } from './support';
 import type { Adapter, AdapterOptions } from '../adapter';
 
-type PythonOptions = AdapterOptions & { analyzedRevision?: string };
-
-function forwardDeclaredType(options: PythonOptions | undefined): { declaredType?: AdapterOptions['declaredType'] } {
+function forwardDeclaredType(options: AdapterOptions | undefined): { declaredType?: AdapterOptions['declaredType'] } {
   return options?.declaredType !== undefined ? { declaredType: options.declaredType } : {};
 }
 
-function forwardCoverageReport(options: PythonOptions | undefined): { coverageReport?: string } {
+function forwardCoverageReport(options: AdapterOptions | undefined): { coverageReport?: string } {
   return options?.coverageReport !== undefined ? { coverageReport: options.coverageReport } : {};
 }
 
-function forwardCoverageMap(options: PythonOptions | undefined): { coverageMap?: string[] } {
+function forwardCoverageMap(options: AdapterOptions | undefined): { coverageMap?: string[] } {
   return options?.coverageMap !== undefined ? { coverageMap: options.coverageMap } : {};
 }
 
-function forwardPerTestRun(options: PythonOptions | undefined): { perTestRun?: boolean } {
+function forwardPerTestRun(options: AdapterOptions | undefined): { perTestRun?: boolean } {
   return options?.perTestRun !== undefined ? { perTestRun: options.perTestRun } : {};
 }
 
-function forwardAnalyzedRevision(options: PythonOptions | undefined): { analyzedRevision?: string } {
+function forwardAnalyzedRevision(options: AdapterOptions | undefined): { analyzedRevision?: string } {
   return options?.analyzedRevision !== undefined ? { analyzedRevision: options.analyzedRevision } : {};
-}
-
-function forwardSubstrateProbe(options: PythonOptions | undefined): { substrateProbe?: SubstrateProbe } {
-  return typeof options?.substrateProbe === 'object' && options?.substrateProbe !== null
-    ? { substrateProbe: options.substrateProbe as SubstrateProbe }
-    : {};
 }
 
 export const pythonAdapter: Adapter = {
@@ -79,24 +71,22 @@ export const pythonAdapter: Adapter = {
    */
   providerHints: PROVIDER_HINTS,
   /**
-   * Delegates to the collector, forwarding declaredType and coverageReport
-   * (D-20261112-5 Q2/Q1). The python collector's contract is
-   * `collectAnalysis(filePath, { coverageReport?, declaredType? })`.
+   * Delegates to the collector, forwarding the shared `AdapterOptions` fields
+   * (`declaredType`, `coverageReport`, `coverageMap`, `perTestRun`) plus
+   * `analyzedRevision` (DPC-4 freshness), which IS declared on `AdapterOptions`
+   * (src/adapters/adapter.ts `AdapterEvidence.analyzedRevision`) and is read
+   * natively without a cast (WP-03 task 6).
    *
-   * Phase 9 (task 1.5): also forwards `analyzedRevision` (DPC-4 freshness).
-   * `AdapterOptions` (src/adapters/adapter.ts) does not yet declare the field, so
-   * it is read via a narrow intersection cast; the shared contract follow-up
-   * adds it to `AdapterOptions` itself.
+   * `substrateProbe` is NOT forwarded: it lives only on the Python collector's
+   * local options (`PythonCollectorOptions`, narrow test-only seam), so tests
+   * needing it call the collector's `collectAnalysis` directly.
    */
-  collectAnalysis: (filePath, options) => {
-    const pythonOptions = options as PythonOptions | undefined;
-    return collectAnalysis(filePath, {
-      ...forwardDeclaredType(pythonOptions),
-      ...forwardCoverageReport(pythonOptions),
-      ...forwardCoverageMap(pythonOptions),
-      ...forwardPerTestRun(pythonOptions),
-      ...forwardAnalyzedRevision(pythonOptions),
-      ...forwardSubstrateProbe(pythonOptions),
-    });
-  },
+  collectAnalysis: (filePath, options) =>
+    collectAnalysis(filePath, {
+      ...forwardDeclaredType(options),
+      ...forwardCoverageReport(options),
+      ...forwardCoverageMap(options),
+      ...forwardPerTestRun(options),
+      ...forwardAnalyzedRevision(options),
+    }),
 };

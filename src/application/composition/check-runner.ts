@@ -8,16 +8,16 @@
  * D-20261112-6). Concrete adapter knowledge lives here, in the composition
  * module, never in the generic service (§7.2; OQ-4 Branch B).
  *
- * The CLI passes its own `assertionEvidenceKey` (the EVIDENCE_ASSERTION_COUNT
- * import stays in src/cli.ts — E-01 open, OQ-4 Branch B) and its package
- * version; in-process callers (tests) get the built-in defaults.
+ * The CLI passes its own `assertionEvidenceKey` (EVIDENCE_ASSERTION_COUNT from
+ * core/evidence) and its package version; in-process callers (tests) get the
+ * built-in defaults.
  */
 
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import { typescriptAdapter } from '../../adapters/typescript/adapter';
-import { EVIDENCE_ASSERTION_COUNT } from '../../adapters/typescript/support';
+import { EVIDENCE_ASSERTION_COUNT } from '../../core/evidence';
 import { createCheckRunner, type CheckRunner } from '../services';
 import { createApplication, type ApplicationDependencies } from './create-application';
 

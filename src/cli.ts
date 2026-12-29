@@ -47,7 +47,6 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import { resolveAdapter } from './adapters/registry';
-import { EVIDENCE_ASSERTION_COUNT } from './adapters/typescript/support';
 import { createApplication, createDefaultCheckRunner, type ApplicationDependencies } from './application/composition';
 import {
   resolveAnalysisAdapter,
@@ -57,7 +56,7 @@ import {
 } from './application/services';
 import { AnalysisOutput, AnalysisStatus, Completeness, TestType } from './core/analysis';
 import { CheckTestConfig, loadConfig, UsageError } from './core/config';
-import { Availability, Provenance } from './core/evidence';
+import { Availability, EVIDENCE_ASSERTION_COUNT, Provenance } from './core/evidence';
 import { RuleStatus, type RuleMetadata } from './core/rule';
 import { EvaluationStatus } from './core/result';
 import { REPORT_SCHEMA_VERSION } from './reporters/json';
@@ -101,7 +100,6 @@ const defaultApplication = createApplication();
 function checkRunnerFor(application: ApplicationDependencies): CheckRunner {
   return createDefaultCheckRunner({
     application,
-    // E-01 stays open (OQ-4 Branch B): the CLI owns the TSX warning's evidence key.
     assertionEvidenceKey: EVIDENCE_ASSERTION_COUNT,
     version: VERSION,
   });

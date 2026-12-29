@@ -6,7 +6,7 @@
       "tool": {
         "driver": {
           "name": "CheckTest",
-          "version": "0.1.0",
+          "version": "2.13.0",
           "rules": [
             {
               "id": "CT-INT-001",

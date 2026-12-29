@@ -419,6 +419,7 @@ function serializeReport(
     return toSarifRuns(
       analysis,
       runs.map((r) => ({ rule: r.rule, evaluation: r.evaluation, evaluations: r.scopes })),
+      version,
     );
   }
   const jsonReport = serializeJsonEnvelope(options, analysis, runs, first);
@@ -551,7 +552,10 @@ function runCheck(
   const analyzedRevision =
     options.coverageReport !== undefined ? (options.sourceRevision ?? options.config?.sourceRevision) : undefined;
   // §10 declared framework override (P2-12): the explicit --framework flag
-  // beats the config key.
+  // beats the config key. TS-adapter-local per WP-03 OQ-1 (absent from shared
+  // `AdapterOptions`): it rides in this pass-through bag unchanged (CheckApplication
+  // forwards `request.adapterOptions` as-is) and is read only by typescriptAdapter
+  // via its local `TypeScriptAdapterOptions` — no new service field.
   const frameworkOverride = options.framework ?? options.config?.frameworkOverride;
   const adapterOptions = {
     declaredType: options.type,

@@ -75,66 +75,74 @@ export interface AdapterCapabilities {
 }
 
 /**
- * Per-call inputs to `collectAnalysis`.
- *
- * WHY an options object rather than a positional argument: the existing
- * TypeScript collector takes `(filePath, declaredType?)`
- * (`src/adapters/typescript/collector.ts`). A named bag keeps the contract
- * stable when the next adapter needs one more input — adding an optional
- * field to a bag does not change any call signature, while a third positional
- * parameter would. The TypeScript adapter maps this bag onto its current
- * positional parameter in Task 12: `options?.declaredType ?? TestType.UNKNOWN`,
- * which preserves today's behaviour exactly (UNKNOWN is the declared default,
- * and the type is never inferred — SPEC:450-458).
+ * Common invocation inputs to `collectAnalysis` (WP-03 task 3): the concerns
+ * shared by every language adapter and owned by the caller.
  */
-export interface AdapterOptions {
+export interface AdapterInvocation {
   /**
    * Caller-declared test type. Never inferred by the adapter: an undeclared
    * type stays UNKNOWN so classification is explicit or absent, never guessed.
+   * Owner: caller (`check-run.ts` / `cli.ts`). Consumer: every adapter
+   * (`options?.declaredType ?? TestType.UNKNOWN`).
    */
   readonly declaredType?: TestType;
+}
 
-  /**
-   * Test seam (Phase 8 C5 flake fix): overrides which native substrate module
-   * resolves inside the python collector. Production callers never set it —
-   * jest.mock('tree-sitter') under runInBand leaks a throwing factory across
-   * suites, so substrate-failure tests inject this probe instead.
-   */
-  readonly substrateProbe?: unknown;
-
+/**
+ * External-evidence inputs to `collectAnalysis` (WP-03 task 3): caller-supplied
+ * evidence inputs. Owner: caller (`check-run.ts` / `cli.ts`), threaded
+ * unchanged through `CheckRequest.adapterOptions`. Consumer: the Python
+ * adapter/collector today; adapters that do not consume a field ignore it.
+ */
+export interface AdapterEvidence {
   /**
    * Path to a coverage report the ADAPTER may parse itself (lcov /
-   * coverage.py JSON for the Python collector; D-20261112-5 Q1). Adapters
-   * that do not consume it ignore this field — the TypeScript collector
-   * takes none, and core providers still apply their own reports
-   * post-analysis (src/cli.ts applyCoverageReport is unchanged).
+   * coverage.py JSON for the Python collector; D-20261112-5 Q1). Consumer:
+   * python collector `applyCoverageReport`. The TypeScript adapter ignores it —
+   * the TypeScript collector takes none, and core providers apply their own
+   * reports post-analysis (src/cli.ts applyCoverageReport is unchanged).
    */
   readonly coverageReport?: string;
 
-  /** Raw "from=to" strings, already validated by CLI parseArgs. */
+  /**
+   * Raw "from=to" strings, already validated by CLI parseArgs. Consumer:
+   * python collector coverage mapping (`parseCoverageMapEntries`).
+   */
   readonly coverageMap?: string[];
+
+  /**
+   * Per-test coverage attribution attestation. Consumer: python collector
+   * `applyCoverageReport` (`options.perTestRun === true`).
+   */
   readonly perTestRun?: boolean;
 
   /**
    * The revision the analysis run is attributed to, for adapter-owned coverage
-   * freshness (python collector: `pythonCoverageFreshness`). Adapters that do
-   * not consume it ignore this field. Declared as part of the shared contract so
-   * the CLI can thread it without a cast (Phase 9 task 1.5 left it a
-   * python-local intersection; plan-D task 7 follow-up hoists it here).
+   * freshness (python collector: `pythonCoverageFreshness`). Declared directly
+   * on this shared contract so callers thread it without a cast. Consumer:
+   * python collector coverage freshness; TypeScript adapter ignores it.
    */
   readonly analyzedRevision?: string;
-
-  /**
-   * §10 declared per-file framework override (P2-12): a DECLARED framework
-   * identity supplied by the caller (`--framework` flag / `frameworkOverride`
-   * config key), beating per-file detection — no heuristic, no runtime
-   * execution, off by default. Adapters that do not consume it ignore this
-   * field; the TypeScript collector applies it ahead of `detectFrameworkDetail`
-   * and fail-closes through its existing unsupported-framework path when the
-   * declared value is outside the adapter's allowlist.
-   */
-  readonly frameworkOverride?: string;
 }
+
+/**
+ * Per-call options accepted by the shared `Adapter` contract (WP-03 task 3):
+ * the composition of common invocation (`AdapterInvocation`) and external
+ * evidence (`AdapterEvidence`) only.
+ *
+ * Deliberately absent from the public shared contract:
+ * - `substrateProbe` — Python test-only seam; survives only on the Python
+ *   collector's local options type (narrow seam in `python/collector.ts`).
+ * - `frameworkOverride` — owned locally by the TypeScript adapter (OQ-1 owner
+ *   ruling); typed on `TypeScriptAdapterOptions` in `typescript/adapter.ts`.
+ *
+ * WHY an options object rather than a positional argument: a named bag keeps
+ * the contract stable as inputs evolve without adding positional parameters.
+ * The TypeScript adapter maps `options?.declaredType ?? TestType.UNKNOWN`
+ * onto its positional collector parameter (UNKNOWN is the declared default,
+ * never inferred — SPEC:450-458).
+ */
+export type AdapterOptions = AdapterInvocation & AdapterEvidence;
 
 /**
  * The formal Adapter contract (ADR-033): a structural contract, not a class

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { runIdentity } from './reporters/json';
+import { runIdentity } from './core/identity';
 
 export type DecidedBy = 'flag' | 'manifest' | 'extension' | 'unsupported';
 

@@ -28,7 +28,24 @@ import { TestType } from '../../core/analysis';
 import { SUPPORTED_ASSERTION_FORMS, SUPPORTED_FRAMEWORKS } from './capabilities';
 import { collectAnalysis } from './collector';
 import { ANALYZER_ID, COLLECTOR_VERSION } from './support';
-import type { Adapter } from '../adapter';
+import type { Adapter, AdapterOptions } from '../adapter';
+
+/**
+ * TypeScript-adapter-local options (WP-03 OQ-1 owner ruling): the shared
+ * `AdapterOptions` plus `frameworkOverride`, which is owned by the TS adapter
+ * and no longer declared on the public shared `AdapterOptions`.
+ */
+export type TypeScriptAdapterOptions = AdapterOptions & {
+  /**
+   * §10 declared per-file framework override (P2-12): a DECLARED framework
+   * identity supplied by the caller (`--framework` flag / `frameworkOverride`
+   * config key), beating per-file detection — no heuristic, no runtime
+   * execution, off by default. Applied ahead of `detectFrameworkDetail` and
+   * fail-closed through the collector's unsupported-framework path when the
+   * declared value is outside the adapter's allowlist.
+   */
+  readonly frameworkOverride?: string;
+};
 
 export const typescriptAdapter: Adapter = {
   /** Task 11 reviewer-accepted mapping: the collector's evidence `source` id (support.ts:40). */
@@ -69,6 +86,6 @@ export const typescriptAdapter: Adapter = {
    */
   providerHints: ['istanbul', 'c8', 'stryker'],
   /** Delegates to the unchanged collector; the type stays caller-declared. */
-  collectAnalysis: (filePath, options) =>
+  collectAnalysis: (filePath: string, options?: TypeScriptAdapterOptions) =>
     collectAnalysis(filePath, options?.declaredType ?? TestType.UNKNOWN, options?.frameworkOverride),
 };

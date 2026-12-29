@@ -10,7 +10,6 @@
 
 import { AnalysisOutput } from '../core/analysis';
 import { EvaluationResult, TestEvaluation } from '../core/result';
-import { CT_MUT_001 } from '../rules/ct-mut-001';
 
 /**
  * The scope list BOTH reporters serialize: one entry per evaluation the caller
@@ -36,7 +35,7 @@ export function evaluationScopes(
       },
     ];
   }
-  // File-level evidence (CT-MUT-001's mutation_score): attached to the subject
+  // File-level evidence (mutation_score): attached to the subject
   // envelope by applyMutationReport and never to a per-declaration scope. The
   // subject-level verdict would otherwise be computed (cli.ts evaluateRule) and
   // then dropped from ruleResults whenever the file declares tests. Surface it
@@ -48,7 +47,7 @@ export function evaluationScopes(
     analysis.tests !== undefined &&
     analysis.tests.length > 0 &&
     evaluation.finding !== null &&
-    evaluation.finding.rule_id === CT_MUT_001.id &&
+    evaluation.finding.evidence.includes('mutation_score') &&
     analysis.evidence.mutation_score !== undefined &&
     analysis.tests.every((scope) => scope.evidence?.mutation_score === undefined);
   if (hasFileLevelMutationEvidence) {

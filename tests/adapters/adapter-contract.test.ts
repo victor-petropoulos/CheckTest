@@ -25,7 +25,7 @@ import {
   SUPPORTED_FRAMEWORKS as PY_SUPPORTED_FRAMEWORKS,
 } from '../../src/adapters/python/capabilities';
 import { TestType } from '../../src/core/analysis';
-import type { Adapter } from '../../src/adapters/adapter';
+import type { Adapter, AdapterOptions } from '../../src/adapters/adapter';
 
 /** Known fixture, same oracle path the integration suites use. */
 const FIXTURE = join(__dirname, '..', 'fixtures', 'ct-int-001', 'case-24-vitest-standard', 'sample.test.ts');
@@ -94,5 +94,31 @@ describe('python adapter — Adapter contract conformance (Phase 8 task C4)', ()
     expect(pythonAdapter.capabilities.frameworks).toBe(PY_SUPPORTED_FRAMEWORKS);
     expect(pythonAdapter.capabilities.assertionForms).toBe(PY_SUPPORTED_ASSERTION_FORMS);
     expect([...pythonAdapter.capabilities.frameworks]).toEqual(['pytest', 'unittest']);
+  });
+});
+
+describe('WP-03 shared AdapterOptions boundary (task 8)', () => {
+  it('excludes substrateProbe and frameworkOverride from the public AdapterOptions type', () => {
+    // Compile-time pins: tsc / ts-jest fail if either key re-enters AdapterOptions.
+    // @ts-expect-error substrateProbe is the Python collector-local narrow seam (PythonCollectorOptions)
+    const probeOptions: AdapterOptions = { substrateProbe: {} };
+    // @ts-expect-error frameworkOverride is TS-adapter-local (TypeScriptAdapterOptions, OQ-1)
+    const fwOptions: AdapterOptions = { frameworkOverride: 'vitest' };
+    expect(probeOptions).toBeDefined();
+    expect(fwOptions).toBeDefined();
+  });
+
+  it('pythonAdapter ignores a smuggled substrateProbe (never forwards it to the collector)', () => {
+    const smuggled = {
+      declaredType: TestType.UNIT,
+      substrateProbe: {
+        require: () => {
+          throw new Error('pythonAdapter must not forward substrateProbe to the collector');
+        },
+      },
+    };
+    expect(pythonAdapter.collectAnalysis(pyFixture('pytest_sample.py'), smuggled)).toEqual(
+      pythonAdapter.collectAnalysis(pyFixture('pytest_sample.py'), { declaredType: TestType.UNIT }),
+    );
   });
 });

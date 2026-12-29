@@ -46,7 +46,6 @@ import {
 } from '../../src/core/evidence';
 import { RuleMetadata } from '../../src/core/rule';
 import { RuleResult } from '../../src/core/result';
-import { COLLECTOR_VERSION } from '../../src/adapters/typescript/support';
 import { collectAnalysis } from '../../src/adapters/typescript/collector';
 import { CT_INT_001 } from '../../src/rules/ct-int-001';
 import { createDefaultCheckRunner } from '../../src/application/composition';
@@ -113,12 +112,13 @@ function analysis(status: AnalysisStatus, options: AnalysisOptions = {}): Analys
   };
 }
 
+const PRODUCT_VERSION = '2.13.0';
+
 /** The full log the CLI would emit, parsed. */
 function sarif(output: AnalysisOutput, rule: RuleMetadata = RULE): Record<string, any> {
-  return JSON.parse(toSarif(output, evaluateRule(rule, output), rule, evaluateTests(rule, output))) as Record<
-    string,
-    any
-  >;
+  return JSON.parse(
+    toSarif(output, evaluateRule(rule, output), rule, PRODUCT_VERSION, evaluateTests(rule, output)),
+  ) as Record<string, any>;
 }
 
 /** The first result of the single run. */
@@ -134,11 +134,11 @@ describe('toSarif — envelope', () => {
     expect(log.version).toBe('2.1.0');
   });
 
-  it('names the tool driver CheckTest with the COLLECTOR_VERSION', () => {
+  it('names the tool driver CheckTest with the product version', () => {
     const driver = sarif(analysis(AnalysisStatus.SUCCESS)).runs[0].tool.driver;
     expect(driver.name).toBe(SARIF_TOOL_NAME);
     expect(driver.name).toBe('CheckTest');
-    expect(driver.version).toBe(COLLECTOR_VERSION);
+    expect(driver.version).toBe(PRODUCT_VERSION);
   });
 
   it('declares the rule with id and short description', () => {
@@ -155,7 +155,7 @@ describe('toSarif — envelope', () => {
 
   it('defaults evaluations to a single subject-level scope (legacy envelope)', () => {
     const output = analysis(AnalysisStatus.SUCCESS);
-    const log = JSON.parse(toSarif(output, evaluateRule(RULE, output), RULE)) as Record<string, any>;
+    const log = JSON.parse(toSarif(output, evaluateRule(RULE, output), RULE, PRODUCT_VERSION)) as Record<string, any>;
     // Same absent-vs-empty fallback as toJson (shared evaluationScopes).
     expect(log.runs[0].results).toHaveLength(1);
     expect(log.runs[0].results[0].properties.result).toBe(RuleResult.PASS);
@@ -244,7 +244,7 @@ describe('toSarif — locations', () => {
     const file = join(root, 'case-24-vitest-standard', 'sample.test.ts');
     const output = collectAnalysis(file, TestType.UNIT);
     const log = JSON.parse(
-      toSarif(output, evaluateRule(CT_INT_001, output), CT_INT_001, evaluateTests(CT_INT_001, output)),
+      toSarif(output, evaluateRule(CT_INT_001, output), CT_INT_001, PRODUCT_VERSION, evaluateTests(CT_INT_001, output)),
     ) as Record<string, any>;
     for (const r of log.runs[0].results) {
       for (const loc of r.locations ?? []) {
@@ -344,7 +344,7 @@ describe('toSarif — test identity (F8: SARIF loses test identity)', () => {
     const file = join(root, 'case-24-vitest-standard', 'sample.test.ts');
     const output = collectAnalysis(file, TestType.UNIT);
     const log = JSON.parse(
-      toSarif(output, evaluateRule(CT_INT_001, output), CT_INT_001, evaluateTests(CT_INT_001, output)),
+      toSarif(output, evaluateRule(CT_INT_001, output), CT_INT_001, PRODUCT_VERSION, evaluateTests(CT_INT_001, output)),
     ) as Record<string, any>;
     const r = log.runs[0].results[0];
     // The collector's new format reaches the SARIF result verbatim.
@@ -360,8 +360,8 @@ describe('toSarif — determinism', () => {
   it('two runs on identical input are byte-identical', () => {
     const output = analysis(AnalysisStatus.SUCCESS, { location: { file: 'sample.test.ts', line: 5 } });
     const rule = RULE;
-    const first = toSarif(output, evaluateRule(rule, output), rule, evaluateTests(rule, output));
-    const second = toSarif(output, evaluateRule(rule, output), rule, evaluateTests(rule, output));
+    const first = toSarif(output, evaluateRule(rule, output), rule, PRODUCT_VERSION, evaluateTests(rule, output));
+    const second = toSarif(output, evaluateRule(rule, output), rule, PRODUCT_VERSION, evaluateTests(rule, output));
     expect(second).toBe(first);
   });
 });
@@ -429,7 +429,13 @@ describe('toSarif — representative golden (case-24, real collector pipeline)',
     const output = collectAnalysis(file, TestType.UNIT);
     // The collector stamps the absolute input path into the location uri; the
     // golden normalizes the fixture root to a token so it stays machine-portable.
-    const actual = toSarif(output, evaluateRule(CT_INT_001, output), CT_INT_001, evaluateTests(CT_INT_001, output))
+    const actual = toSarif(
+      output,
+      evaluateRule(CT_INT_001, output),
+      CT_INT_001,
+      PRODUCT_VERSION,
+      evaluateTests(CT_INT_001, output),
+    )
       .split(root)
       .join('<fixture-root>');
     const golden = readFileSync(join(__dirname, 'fixtures', 'case-24.sarif.json'), 'utf8');
@@ -629,10 +635,12 @@ describe('toSarifRuns — additive multi-rule runs[] (P3-25)', () => {
 
   it('single-rule toSarifRuns is byte-identical to toSarif (defaults unchanged)', () => {
     const output = analysis(AnalysisStatus.SUCCESS);
-    const single = toSarifRuns(output, [
-      { rule: RULE, evaluation: evaluateRule(RULE, output), evaluations: evaluateTests(RULE, output) },
-    ]);
-    const legacy = toSarif(output, evaluateRule(RULE, output), RULE, evaluateTests(RULE, output));
+    const single = toSarifRuns(
+      output,
+      [{ rule: RULE, evaluation: evaluateRule(RULE, output), evaluations: evaluateTests(RULE, output) }],
+      PRODUCT_VERSION,
+    );
+    const legacy = toSarif(output, evaluateRule(RULE, output), RULE, PRODUCT_VERSION, evaluateTests(RULE, output));
     expect(single).toBe(legacy);
   });
 
@@ -640,10 +648,14 @@ describe('toSarifRuns — additive multi-rule runs[] (P3-25)', () => {
     const ruleB: RuleMetadata = { ...RULE, id: 'CT-TEST-003', name: 'second-reporter-rule' };
     const output = analysis(AnalysisStatus.SUCCESS, { value: 1 });
     const log = JSON.parse(
-      toSarifRuns(output, [
-        { rule: RULE, evaluation: evaluateRule(RULE, output), evaluations: evaluateTests(RULE, output) },
-        { rule: ruleB, evaluation: evaluateRule(ruleB, output), evaluations: evaluateTests(ruleB, output) },
-      ]),
+      toSarifRuns(
+        output,
+        [
+          { rule: RULE, evaluation: evaluateRule(RULE, output), evaluations: evaluateTests(RULE, output) },
+          { rule: ruleB, evaluation: evaluateRule(ruleB, output), evaluations: evaluateTests(ruleB, output) },
+        ],
+        PRODUCT_VERSION,
+      ),
     ) as Record<string, any>;
     expect(log.runs).toHaveLength(2);
     expect(log.runs.map((r: any) => r.tool.driver.rules[0].id)).toEqual([RULE.id, ruleB.id]);
@@ -658,10 +670,14 @@ describe('toSarifRuns — additive multi-rule runs[] (P3-25)', () => {
     const output = analysis(AnalysisStatus.SUCCESS, { value: 1 });
     const ruleB: RuleMetadata = { ...RULE, id: 'CT-TEST-003', name: 'second-reporter-rule' };
     const log = JSON.parse(
-      toSarifRuns(output, [
-        { rule: RULE, evaluation: evaluateRule(RULE, output), evaluations: evaluateTests(RULE, output) },
-        { rule: ruleB, evaluation: evaluateRule(ruleB, output), evaluations: evaluateTests(ruleB, output) },
-      ]),
+      toSarifRuns(
+        output,
+        [
+          { rule: RULE, evaluation: evaluateRule(RULE, output), evaluations: evaluateTests(RULE, output) },
+          { rule: ruleB, evaluation: evaluateRule(ruleB, output), evaluations: evaluateTests(ruleB, output) },
+        ],
+        PRODUCT_VERSION,
+      ),
     );
     expect(validate(log)).toBe(true);
     expect(validate.errors).toBeNull();
