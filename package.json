@@ -41,7 +41,7 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"schemas/**/*.json\"",
     "prepublishOnly": "npm run build && rm -rf dist/tmp",
-    "gate": "npm test -- --coverage && npm run typecheck && npm run build && sh scripts/gate-checkchange.sh check --base origin/master --coverage-file coverage/coverage-final.json --json"
+    "gate": "npm test -- --coverage && npm run typecheck && npm run build && env -u NODE_ENV npx tsx scripts/architecture-fitness-check.ts && sh scripts/gate-checkchange.sh check --base origin/master --coverage-file coverage/coverage-final.json --json"
   },
   "devDependencies": {
     "@stryker-mutator/core": "^10.1.1",
