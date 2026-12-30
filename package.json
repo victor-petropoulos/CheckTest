@@ -1,6 +1,6 @@
 {
   "name": "checktest-cli",
-  "version": "2.14.1",
+  "version": "2.14.2",
   "description": "Static test-quality analysis: deterministic evidence collector + rule engine",
   "license": "MIT",
   "repository": {
@@ -20,6 +20,7 @@
     "docs/supported-syntax.md",
     "docs/rules/catalog.md",
     "docs/adr/ADR-049-advisory-flaky-signal-jest-ingestion.md",
+    "docs/architecture/architecture-qualification.md",
     "docs/architecture.md",
     "docs/evaluation-model.md",
     "docs/exit-codes.md",
@@ -55,7 +56,11 @@
     "typescript": "^6.0.3"
   },
   "overrides": {
-    "cross-spawn": "7.1.1"
+    "cross-spawn": "7.1.1",
+    "qs": "6.16.1",
+    "semver@6": "6.3.2",
+    "semver@7": "7.8.6",
+    "minimatch@>=7": "11.0.8"
   },
   "optionalDependencies": {
     "tree-sitter": "^0.22.4",
